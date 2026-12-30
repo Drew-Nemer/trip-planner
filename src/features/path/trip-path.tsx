@@ -1,7 +1,6 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useRouter } from "next/navigation";
 import {
   type CSSProperties,
   type PointerEvent,
@@ -24,6 +23,7 @@ import {
   stopFor,
   stopNow,
 } from "@/features/board/stops";
+import { partOfDay } from "@/features/itinerary/loose-time";
 import { stampOf } from "@/features/itinerary/over";
 import type { Said } from "@/features/leaving/steps";
 import { keepPlace } from "@/features/navigation/trip-place";
@@ -238,10 +238,7 @@ export function TripPath({
   plans,
   timings,
   said,
-  outfits,
 }: {
-  /** The page to dress someone on, for a trip without plans. */
-  outfits: string;
   /** The day to open on, if someone asked for one. */
   asked: string | undefined;
   /** `plans` are the ones the first of the walkers goes to. */
@@ -264,7 +261,6 @@ export function TripPath({
   const calm = useReducedMotion();
   const openPlan = useOpenPlan();
   const startAdding = useStartAdding();
-  const router = useRouter();
 
   const [floor, setFloor] = useState<number | null>(null);
   const foot = (floor ?? height - 140) - size.plate - size.road / 2 - 16;
@@ -1037,7 +1033,9 @@ export function TripPath({
               const stop = stops[index];
               const maybe = stop.plan.status === "idea";
               const room = Math.min(wide - BETWEEN, size.widest);
-              const when = stop.time && formatTime(stop.time);
+              const when = stop.time
+                ? formatTime(stop.time)
+                : partOfDay(stop.plan);
               const leave = leaving?.stop === stop && leaving.at;
               const skipped = stop.plan.status === "skipped";
               const over = isOver(stop, plans, now);
@@ -1187,9 +1185,8 @@ export function TripPath({
                     onClick={({ detail }) => {
                       // A drag ends in a click too, the Enter key has none.
                       if (detail > 0 && !tapped.current) return;
-                      if (worn) router.push(worn.href);
-                      else if (stop) openPlan(stop.plan.id, "outfits");
-                      else router.push(outfits);
+                      // They stand for the plan they are at, like all of it.
+                      if (stop) openPlan(stop.plan.id);
                     }}
                   >
                     <span className={styles.shadow} aria-hidden />
@@ -1256,7 +1253,9 @@ export function TripPath({
                 return {
                   id: stop.id,
                   name: stop.name,
-                  hour: stop.time && formatTime(stop.time),
+                  hour: stop.time
+                    ? formatTime(stop.time)
+                    : partOfDay(stop.plan),
                   maybe: stop.plan.status === "idea",
                   over: isOver(stop, plans, now),
                   picture: image && (

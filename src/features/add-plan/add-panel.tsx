@@ -238,6 +238,8 @@ export function AddPanel(to: AddingTo) {
 
   const dialog = useModal(isOpen);
   useAboveKeyboard(dialog, isOpen);
+  /** The line had the keyboard when a finger came down. */
+  const wasTyping = useRef(false);
   // In the same moment as the tap, or a phone won't bring its keyboard up.
   const isPlacing = plan.where !== null;
   useEffect(() => {
@@ -461,9 +463,16 @@ export function AddPanel(to: AddingTo) {
         }
         setDone(null);
       }}
+      onPointerDownCapture={() => {
+        wasTyping.current = document.activeElement === line.current;
+      }}
       onClick={(event) => {
         // A click on the dialog itself is a click beside the card.
-        if (event.target === dialog.current) dialog.current?.close();
+        if (event.target !== dialog.current) return;
+        // Halfway through a line it only puts the keyboard away, as a finger
+        // that misses the card by a little must not close it.
+        if (wasTyping.current && text.trim()) line.current?.blur();
+        else dialog.current?.close();
       }}
     >
       <div className={styles.card}>

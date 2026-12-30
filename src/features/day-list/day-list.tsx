@@ -165,7 +165,6 @@ export async function DayList({
     show,
     timings,
     withLooks,
-    pickedFor,
     wornFor,
     toPackFor,
     problemWith: (plan) => rowWords(problemOf(findings, plan.id)),
