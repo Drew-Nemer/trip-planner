@@ -43,6 +43,7 @@ export function bookedDraft(
     place: null,
     outside: null,
     // Its number and the rest are kept from the booking itself.
+    isDayOpen: false,
     note: null,
     arrives: null,
   };
