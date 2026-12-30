@@ -3,6 +3,8 @@
    from the sky (under the strip) to her feet (above whatever lies at the
    bottom). So nothing waits for the page to be measured. */
 .screen {
+  /* Her outline, while nothing is chosen, in the color of Trip. */
+  --dashes: #302c7c;
   position: relative;
   height: 100dvh;
   overflow: hidden;
@@ -276,8 +278,6 @@
   top: calc(var(--tall) * var(--down));
   pointer-events: none;
   will-change: transform;
-  /* Her outline, while nothing is chosen, in the color of Trip. */
-  --dashes: #302c7c;
 }
 /* The drawing has some empty space below the soles. */
 .her > div {
