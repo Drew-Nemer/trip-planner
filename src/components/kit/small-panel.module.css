@@ -24,7 +24,7 @@ dialog.panel.panel {
   backdrop-filter: blur(12px);
 }
 /* The menu behind the three dots can be longer than the sheet is tall. */
-dialog.panel.panel:has([data-slot="dropdown-menu-content"]) {
+dialog.panel.panel[data-menu-out] {
   overflow: visible;
 }
 @media (width >= 40rem) {
