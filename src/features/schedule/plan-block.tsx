@@ -5,7 +5,6 @@ import type { CSSProperties, PointerEvent } from "react";
 import { MOST_STANDING } from "@/features/day-list/row-style";
 import { Stands } from "@/features/day-list/stands";
 import { useLooks } from "@/features/outfits/pick-look/looks-here";
-import { ToLook } from "@/features/outfits/to-look";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { Face } from "@/features/spaces/face";
 import { Goers } from "@/features/who-goes/faces";
@@ -206,14 +205,9 @@ export function PlanBlock({
         </span>
       </OpenPlan>
       {(hasFigure || isHeld) && plan.changes.length > 0 && (
-        <ToLook
-          plan={plan}
-          worn={plan.worn}
-          label={`See the look for ${plan.short}`}
-          className={stands}
-        >
+        <OpenPlan id={plan.id} isExtra className={stands}>
           <Stands outfits={changes} className={styles.figure} />
-        </ToLook>
+        </OpenPlan>
       )}
       {(hasFigure || isHeld) && plan.isBare && (
         <MissingLook plan={plan} isUrgent={isUrgent} className={stands} />

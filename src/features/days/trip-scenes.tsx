@@ -190,7 +190,6 @@ export function TripScenes({
             timings={days.timings}
             plans={days.travellers[0].plans}
             said={said}
-            outfits={days.travellers[0].links.outfits}
           />
         </>
       )}

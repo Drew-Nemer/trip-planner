@@ -47,8 +47,6 @@ export const MARKERS = [
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
-  /** "+ Look" on a plan, or whoever stands on it. */
-  "plan-look",
   /** How far it is to bed, at the end of a day. */
   "plan-back",
   /** The view button at the top of Trip: Path, Calendar, Map and Bookings. */
@@ -326,7 +324,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-move",
         area: "plan",
         title: "Tap any plan",
-        body: "You see when to get ready and leave, what you’re wearing and the booking. Swipe the picture for the map.",
+        body: "In every view a tap opens the plan itself, also on a person beside it. Tap its name to change it, or the day and time under it.",
       },
       {
         area: "plan",
@@ -335,8 +333,8 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "plan",
-        title: "Change anything with the three dots",
-        body: "Edit shows what is known, one thing per row. Add is for what isn’t. Everything saves itself, and you can undo it.",
+        title: "Change the rest with Edit",
+        body: "It shows what is known, one thing per row. Add is for what isn’t. Everything saves itself, and you can undo it.",
       },
     ],
   },
@@ -349,7 +347,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-move",
         area: "plan",
-        title: "Tap the plan, then its times",
+        title: "Tap the plan, then its day and time",
         body: "Pick the day, turn the wheel for the time, and tap Done. Move, behind the three dots, does the same. You can undo it.",
       },
     ],
@@ -418,7 +416,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "plan",
         title: "One plan is different?",
-        body: "Tap it, then the three dots, then Edit, then Add, then Getting there. There you can also say how long it takes and when to leave.",
+        body: "Tap it, then Edit, then Add, then Getting there. There you can also say how long it takes and when to leave.",
       },
     ],
   },
@@ -453,10 +451,10 @@ export const HOW_TOS: Guide[] = [
     group: "trip",
     steps: [
       {
-        target: "plan-look",
+        target: "plan-move",
         area: "plan",
-        title: "Tap “+ Look” on a plan",
-        body: "Tap one of the looks you have to wear it, or New look to dress the figure for it. Tap whoever stands on a plan to change it.",
+        title: "Tap the plan, then Outfit",
+        body: "Tap one of the looks you have to wear it, or New look to dress the figure for it. The arrow at the top brings you back to the plan.",
       },
     ],
   },
@@ -500,7 +498,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "path",
         title: "Tap what you want to see",
-        body: "A picture opens its plan, and the suitcase opens Packing. Tap yourself to change what you’re wearing.",
+        body: "A picture opens its plan, and the suitcase opens Packing. Tap Outfit to change what you’re wearing.",
       },
       {
         area: "path",
@@ -529,8 +527,8 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "path",
-        title: "Tap someone to dress them",
-        body: "What they’re wearing at that stop opens, ready to change. Nothing chosen yet? Pick a look. You can also drag them along the road.",
+        title: "Tap whoever walks there",
+        body: "The plan they’re at opens, and Outfit in there changes what they wear. You can also drag them along the road.",
       },
     ],
   },

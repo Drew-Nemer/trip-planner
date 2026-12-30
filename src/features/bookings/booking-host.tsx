@@ -91,7 +91,21 @@ export function BookingHost({
   const ticket = tickets.find(({ plan }) => plan.id === opened);
   const dialog = useModal(Boolean(ticket));
   const close = () => dialog.current?.close();
-  const host = useMemo(() => ({ opened, open: setOpened }), [opened]);
+  const host = useMemo(
+    () => ({
+      opened,
+      open: (planId: string) => {
+        const { plan, picture } =
+          tickets.find((one) => one.plan.id === planId) ?? {};
+        // A stay has one page of its own, wherever it is tapped. Only one with
+        // a picture of its code still opens as a ticket, to hold that out.
+        const isStay = plan?.category === "lodging" && !picture;
+        setOpened(isStay ? null : planId);
+        if (isStay) openPlan(planId);
+      },
+    }),
+    [opened, openPlan, tickets],
+  );
 
   return (
     <OpenedContext value={host}>
@@ -119,7 +133,7 @@ export function BookingHost({
             // A click on the dialog element itself is a click on the backdrop.
             if (event.target !== dialog.current) return;
             const other = bookingUnder(event.clientX, event.clientY);
-            if (other) setOpened(other);
+            if (other) host.open(other);
             else close();
           }}
         >
