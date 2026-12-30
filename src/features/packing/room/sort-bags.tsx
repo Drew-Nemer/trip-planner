@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Bag } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import {
@@ -55,7 +56,13 @@ export function SortBags({
   named?: boolean;
   onDone?: () => void;
 }) {
-  const { spaceKey, tripId, bags, more, run } = usePacking();
+  const { spaceKey, tripId, bags, more, run: runs } = usePacking();
+  const [isBusy, setBusy] = useState(false);
+  /** One at a time: a second tap while a bag is made would make another. */
+  const run: typeof runs = (text, action, undo) => {
+    setBusy(true);
+    runs(text, () => action().finally(() => setBusy(false)), undo);
+  };
   const isTheirs = (one: Bag) =>
     !bag.person_id || !one.person_id || one.person_id === bag.person_id;
   const free = [...standing(bags), ...more].filter(
@@ -116,6 +123,7 @@ export function SortBags({
               )}
               // The field keeps the cursor, for the next thing to type.
               onMouseDown={(event) => event.preventDefault()}
+              disabled={isBusy}
               onClick={() => putIn(kind, own)}
             >
               <span

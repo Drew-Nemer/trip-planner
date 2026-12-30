@@ -6,13 +6,28 @@ import { fileItem } from "./words";
 export type Starter = {
   key: string;
   label: string;
-  items: { name: string; category: PackingCategory; quantity?: number }[];
+  items: {
+    name: string;
+    category: PackingCategory;
+    quantity?: number;
+    /** What fewer people bring; see `Offer`. */
+    extra?: boolean;
+  }[];
 };
 
-const starter = (key: string, label: string, names: string[]): Starter => ({
+const starter = (
+  key: string,
+  label: string,
+  names: string[],
+  more: string[] = [],
+): Starter => ({
   key,
   label,
-  items: names.map((name) => ({ name, category: fileItem(name).category })),
+  items: [...names, ...more].map((name) => ({
+    name,
+    category: fileItem(name).category,
+    extra: more.includes(name),
+  })),
 });
 
 /**
@@ -54,19 +69,91 @@ export const STARTERS: Starter[] = [
     "Q-tips",
     "Tampons",
   ]),
-  starter("hair-makeup", "Hair and makeup", [
-    "Blow dryer",
-    "Hairbrush",
-    "Curling iron",
-    "Straightener",
-    "Heat protectant",
-    "Hairspray",
-    "Dry shampoo",
-    "Hair ties",
-    "Makeup bag",
-    "Makeup remover",
-    "Perfume",
-  ]),
+  starter(
+    "hair",
+    "Hair",
+    ["Hairbrush", "Blow dryer", "Hair ties"],
+    [
+      "Straightener",
+      "Curling iron",
+      "Hot comb",
+      "Hot brush",
+      "Hair rollers",
+      "Heat protectant",
+      "Hairspray",
+      "Dry shampoo",
+      "Hair gel",
+      "Mousse",
+      "Edge control",
+      "Hair oil",
+      "Leave-in conditioner",
+      "Hair clips",
+      "Bobby pins",
+      "Bonnet",
+      "Wig",
+      "Wig cap",
+    ],
+  ),
+  starter(
+    "makeup",
+    "Makeup",
+    [
+      "Makeup bag",
+      "Makeup remover",
+      "Foundation",
+      "Concealer",
+      "Setting powder",
+      "Blush",
+      "Eyeshadow",
+      "Eyeliner",
+      "Mascara",
+      "Lipstick",
+    ],
+    [
+      "False lashes",
+      "Lip gloss",
+      "Setting spray",
+      "Makeup brushes",
+      "Tweezers",
+      "Perfume",
+    ],
+  ),
+  starter(
+    "skin",
+    "Skin",
+    ["Face wash", "Face moisturizer", "Body lotion", "Sunscreen", "Lip balm"],
+    [
+      "Toner",
+      "Serum",
+      "Eye cream",
+      "Face mask",
+      "Face wipes",
+      "Hand cream",
+      "Cotton pads",
+    ],
+  ),
+  starter(
+    "electronics",
+    "Electronics",
+    [
+      "iPhone",
+      "Computer",
+      "iPad",
+      "Phone tripod",
+      "Portable charger",
+      "Charging blocks",
+      "Cables",
+      "Headphones",
+    ],
+    [
+      "Selfie stick",
+      "Second tripod",
+      "Small light",
+      "Camera",
+      "Camera lens",
+      "Memory card",
+    ],
+  ),
   starter("health", "Health and glasses", [
     "Medication",
     "Vitamins",
@@ -133,11 +220,11 @@ export type ReadyList = { key: string; label: string; offers: Offer[] };
 const plain = (list: Starter): ReadyList => ({
   key: list.key,
   label: list.label,
-  offers: list.items.map(({ name, quantity = 1 }) => ({
+  offers: list.items.map(({ name, quantity = 1, extra = false }) => ({
     name,
     quantity,
     shared: false,
-    extra: false,
+    extra,
   })),
 });
 

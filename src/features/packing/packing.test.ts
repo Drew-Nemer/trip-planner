@@ -457,7 +457,7 @@ describe("listNamed", () => {
     const named = (typed: string) => listNamed(typed, 4)?.label;
     expect(named("toiletries")).toBe("Toiletries");
     expect(named("Toil")).toBe("Toiletries");
-    expect(named("makeup")).toBe("Hair and makeup");
+    expect(named("makeup")).toBe("Makeup");
     expect(named("road trip")).toBe("Road trip");
   });
 

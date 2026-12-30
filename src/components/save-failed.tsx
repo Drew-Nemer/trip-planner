@@ -103,7 +103,16 @@ export async function withSignal<Result>(
  * signal, shows a short notice instead of replacing the screen, so whatever
  * was typed is still there to send again.
  */
-export async function saved(save: () => Promise<unknown>): Promise<boolean> {
+export const saved = (save: () => Promise<unknown>): Promise<boolean> =>
+  savedOr(save, (detail) =>
+    window.dispatchEvent(new CustomEvent(SAVE_FAILED, { detail })),
+  );
+
+/** The same for what tells of a failure in its own way: `lost` gets the why. */
+export async function savedOr(
+  save: () => Promise<unknown>,
+  lost: (why: string) => unknown,
+): Promise<boolean> {
   try {
     await withSignal(save);
     announceSaved();
@@ -112,9 +121,7 @@ export async function saved(save: () => Promise<unknown>): Promise<boolean> {
     // Moving to another page is how some saves finish; let those through.
     unstable_rethrow(error);
     console.error(error);
-    window.dispatchEvent(
-      new CustomEvent(SAVE_FAILED, { detail: whyNotSaved(error) }),
-    );
+    lost(whyNotSaved(error));
     // Most failed saves are a lost connection; find out, so the app can say.
     void checkConnection();
     return false;

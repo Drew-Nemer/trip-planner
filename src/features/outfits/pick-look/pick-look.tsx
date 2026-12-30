@@ -14,6 +14,7 @@ import { Rail, RailItem } from "@/components/kit/rail";
 import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { undone } from "@/components/undone";
 import type { OpenableLook } from "@/features/plan-panel/types";
 import { figureOf } from "@/features/spaces/avatar";
 import { TwoFaces } from "@/features/spaces/face";
@@ -103,12 +104,11 @@ export function PickLook({
       toast(words, {
         action: {
           label: "Undo",
-          onClick: () => {
-            setWorn(worn);
-            return saved(() =>
-              wearFor(spaceKey, plan.id, { on: off, off: on }),
-            );
-          },
+          onClick: () =>
+            undone(
+              () => wearFor(spaceKey, plan.id, { on: off, off: on }),
+              () => setWorn(worn),
+            ),
         },
       });
       // Taking one off is mostly to pick another, so the row stays.

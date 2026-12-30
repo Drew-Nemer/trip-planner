@@ -13,7 +13,8 @@ import { ShelfThing } from "@/components/kit/day";
 import { SheetPanel } from "@/components/sheet";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-import { guessCategory, PACKING_CATEGORIES } from "../categories";
+import { guessCategory } from "../categories";
+import { HEADINGS, type HeadingKey, headingOf } from "../headings";
 import { Drawn } from "../room/drawn";
 import { Offer } from "../room/type-in";
 import { usePacking } from "../selection";
@@ -34,6 +35,8 @@ type Props = {
   keep?: readonly string[];
   /** Adds one line as someone would type it, such as "9 Socks". */
   onAdd: (line: string, how: { shared: boolean }) => void;
+  /** Adds several at once, and says whether that worked. */
+  onAddMany: (some: Suggestion[]) => Promise<boolean>;
   /** Other ways to add, on the heading's line, also with nothing to suggest. */
   children?: ReactNode;
   className?: string;
@@ -65,6 +68,7 @@ function Suggestions({
   who,
   keep,
   onAdd,
+  onAddMany,
   children,
   className,
 }: Props) {
@@ -153,6 +157,7 @@ function Suggestions({
             found={found}
             turnedDown={turnedDown}
             onAdd={add}
+            onAddMany={onAddMany}
             onTurn={turn}
           />
         </SheetPanel>
@@ -172,6 +177,11 @@ function Heading({ title, children }: { title?: string; children: ReactNode }) {
   );
 }
 
+const LINK =
+  "min-h-11 shrink-0 cursor-pointer text-sm font-semibold underline-offset-4 hover:underline";
+const TILES =
+  "grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-x-2 gap-y-4";
+
 /** A way to add more, as words on the heading's line. */
 export function HeadingLink({
   onClick,
@@ -181,11 +191,7 @@ export function HeadingLink({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      className="min-h-11 shrink-0 cursor-pointer text-sm font-semibold underline-offset-4 hover:underline"
-      onClick={onClick}
-    >
+    <button type="button" className={LINK} onClick={onClick}>
       {children}
     </button>
   );
@@ -216,104 +222,194 @@ const GROUP_NAMES: Partial<Record<Group, string>> = {
   journey: "For the way there",
   usual: "You packed these before",
 };
-const OFTEN_NAMES = { women: "Women’s things", men: "Men’s things" };
+
+/** Kept together, whatever each of them is offered for. */
+const TOGETHER: HeadingKey[] = ["electronics"];
+
+function headingFrom({ name, group }: Suggestion): string {
+  const { key, label } = headingOf(name);
+  return TOGETHER.includes(key) ? label : (GROUP_NAMES[group] ?? label);
+}
+
+/** One heading: what most people bring, and what only waits to be tapped. */
+type Under = { label: string; most: Suggestion[]; more: Suggestion[] };
 
 /** In the order things are suggested; the everyday ones by what they are. */
-function groupsOf(found: Suggestion[]): [string, Suggestion[]][] {
-  const groups = new Map<string, Suggestion[]>();
-  const names = [
+export function groupsOf(found: Suggestion[]): Under[] {
+  const groups = new Map<string, Under>();
+  for (const label of [
     ...Object.values(GROUP_NAMES),
-    ...Object.values(PACKING_CATEGORIES).map(({ label }) => label),
-    ...Object.values(OFTEN_NAMES),
-  ];
-  for (const name of names) groups.set(name, []);
-  for (const one of found) {
-    const name = one.often
-      ? OFTEN_NAMES[one.often]
-      : (GROUP_NAMES[one.group] ??
-        PACKING_CATEGORIES[guessCategory(one.name)].label);
-    groups.get(name)?.push(one);
+    ...Object.values(HEADINGS),
+  ]) {
+    groups.set(label, { label, most: [], more: [] });
   }
-  return [...groups].filter(([, some]) => some.length > 0);
+  for (const one of found) {
+    const isMore = one.isExtra || one.often !== null;
+    groups.get(headingFrom(one))?.[isMore ? "more" : "most"].push(one);
+  }
+  return [...groups.values()].filter(
+    ({ most, more }) => most.length + more.length > 0,
+  );
 }
 
 /**
  * Everything there is to suggest. It stays as it was when it was opened, so
  * nothing moves under a finger: what is added gets a tick, and what is turned
- * down waits there in case that was a slip.
+ * down waits there in case that was a slip. A button adds what can be seen
+ * above it and nothing else; what fewer people bring waits behind "6 more".
  */
 export function All({
   found,
   turnedDown,
   onAdd,
+  onAddMany,
+  onAddRest,
   onTurn,
 }: {
   found: Suggestion[];
   turnedDown: string[];
   onAdd: (one: Suggestion) => void;
+  /** Adds a whole group, and says whether that worked. */
+  onAddMany: (some: Suggestion[]) => Promise<boolean>;
+  /** The same for all that is left, with one button at the bottom. */
+  onAddRest?: (some: Suggestion[]) => Promise<boolean>;
   onTurn: (name: string, isDown: boolean) => void;
 }) {
   const [groups] = useState(() => groupsOf(found));
   const [added, setAdded] = useState<string[]>([]);
+  const [opened, setOpened] = useState<string[]>([]);
+  const [isAdding, setAdding] = useState(false);
+  const left = (some: Suggestion[]) =>
+    some.filter(
+      ({ name }) => !added.includes(name) && !turnedDown.includes(name),
+    );
+  const rest = left(groups.flatMap(({ most }) => most));
+
+  async function addMany(
+    some: Suggestion[],
+    how: (some: Suggestion[]) => Promise<boolean>,
+  ) {
+    setAdding(true);
+    const worked = await how(some);
+    setAdding(false);
+    if (worked) {
+      setAdded((now) => [...now, ...some.map(({ name }) => name)]);
+    }
+  }
+
+  const tile = (one: Suggestion) => (
+    <li key={one.name} className={TILE}>
+      {added.includes(one.name) ? (
+        <Quiet one={one} badge={<Check strokeWidth={3} />} />
+      ) : turnedDown.includes(one.name) ? (
+        <button
+          type="button"
+          aria-label={`Bring back ${one.name}`}
+          className="block w-full cursor-pointer"
+          onClick={() => onTurn(one.name, false)}
+        >
+          <Quiet
+            one={one}
+            says="Not this trip"
+            badge={<RotateCcw strokeWidth={3} />}
+            className="opacity-50"
+          />
+        </button>
+      ) : (
+        <Offer
+          name={one.name}
+          why={one.why ?? undefined}
+          className="w-full!"
+          onAdd={() => {
+            focusNext();
+            setAdded((now) => [...now, one.name]);
+            onAdd(one);
+          }}
+          onTurnDown={() => {
+            focusNext();
+            onTurn(one.name, true);
+          }}
+        />
+      )}
+    </li>
+  );
+
   return (
-    <div data-offers>
-      {groups.map(([label, some]) => (
-        <section key={label} aria-label={label} className="mb-6">
-          <h3 className="mb-2 text-sm font-semibold text-muted-foreground">
-            {label}
-          </h3>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-x-2 gap-y-4">
-            {some.map((one) => (
-              <li key={one.name} className={TILE}>
-                {added.includes(one.name) ? (
-                  <Quiet one={one} badge={<Check strokeWidth={3} />} />
-                ) : turnedDown.includes(one.name) ? (
+    <>
+      <div data-offers>
+        {groups.map(({ label, most, more }) => {
+          const still = left(most);
+          const isOpen = opened.includes(label);
+          const showMore = more.length > 0 && !isOpen && (
+            <button
+              type="button"
+              aria-label={`${more.length} more under ${label}`}
+              className={LINK}
+              onClick={() => setOpened((now) => [...now, label])}
+            >
+              {more.length} more
+            </button>
+          );
+          return (
+            <section key={label} aria-label={label} className="mb-4">
+              <header className="flex min-h-11 items-center gap-4">
+                <h3 className="mr-auto text-sm font-semibold text-muted-foreground">
+                  {label}
+                </h3>
+                {still.length > 1 && (
                   <button
                     type="button"
-                    aria-label={`Bring back ${one.name}`}
-                    className="block w-full cursor-pointer"
-                    onClick={() => onTurn(one.name, false)}
+                    aria-label={`Add these ${still.length} under ${label}`}
+                    className={LINK}
+                    disabled={isAdding}
+                    onClick={() => addMany(still, onAddMany)}
                   >
-                    <Quiet
-                      one={one}
-                      says="Not this trip"
-                      badge={<RotateCcw strokeWidth={3} />}
-                      className="opacity-50"
-                    />
+                    Add these {still.length}
                   </button>
-                ) : (
-                  <Offer
-                    name={one.name}
-                    why={one.why ?? undefined}
-                    className="w-full!"
-                    onAdd={() => {
-                      focusNext();
-                      setAdded((now) => [...now, one.name]);
-                      onAdd(one);
-                    }}
-                    onTurnDown={() => {
-                      focusNext();
-                      onTurn(one.name, true);
-                    }}
-                  />
                 )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      <p className="text-xs text-muted-foreground">
-        Weather by{" "}
-        <a
-          href="https://open-meteo.com/"
-          target="_blank"
-          rel="noreferrer"
-          className="underline"
-        >
-          Open-Meteo
-        </a>
-      </p>
-    </div>
+                {most.length === 0 && showMore}
+              </header>
+              {most.length > 0 && <ul className={TILES}>{most.map(tile)}</ul>}
+              {most.length > 0 && showMore}
+              {isOpen && (
+                <ul
+                  aria-label={`More under ${label}`}
+                  className={cn(
+                    TILES,
+                    most.length > 0 && "mt-4 border-t border-border pt-4",
+                  )}
+                >
+                  {more.map(tile)}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+        <p className="text-xs text-muted-foreground">
+          Weather by{" "}
+          <a
+            href="https://open-meteo.com/"
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            Open-Meteo
+          </a>
+        </p>
+      </div>
+      {onAddRest && rest.length > 1 && (
+        <div className="sticky bottom-0 -mx-5 -mb-5 mt-4 border-t border-border bg-card px-5 py-3 sm:-mx-6 sm:-mb-6 sm:px-6">
+          <button
+            type="button"
+            className="btn btn-primary w-full"
+            disabled={isAdding}
+            onClick={() => addMany(rest, onAddRest)}
+          >
+            {isAdding ? "Adding…" : `Add all ${rest.length}`}
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
