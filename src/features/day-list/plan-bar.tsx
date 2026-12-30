@@ -9,7 +9,8 @@ import { detailOf } from "./detail";
 import {
   HALF_STANDING_ROOM,
   MOST_STANDING,
-  SKY_BAR,
+  SHEET_DASHED,
+  SKY_OVER,
   SKY_SOFT,
   SKY_TO_GET,
   SKY_WRONG,
@@ -23,8 +24,8 @@ const GONE = "group-data-over/row:hidden";
 
 /**
  * One plan: its picture, its name and where it is, and whoever goes to it
- * standing at the end in what they wear. The bar has no color of its own;
- * the picture says what kind of plan it is. Tapping any of it opens the plan,
+ * standing at the end in what they wear. It has no box of its own on the day's
+ * sheet; the picture says what kind of plan it is. Tapping any of it opens the plan,
  * whoever stands there as well: they are dressed from inside it.
  */
 export function PlanBar({
@@ -78,9 +79,9 @@ export function PlanBar({
     <div className="relative h-full">
       <OpenPlan
         id={plan.id}
-        className={`press flex w-full cursor-pointer items-center gap-2.5 py-1.5 pl-2.25 text-left ${SKY_BAR} ${room} ${
+        className={`press flex cursor-pointer items-center gap-2.5 py-1.5 text-left ${room} ${
           dressed ? "min-h-18" : "min-h-13.5"
-        } ${maybe ? "border-[1.5px] border-dashed border-[#302c7c]/60!" : ""}`}
+        } ${maybe ? `${SHEET_DASHED} w-[calc(100%-0.75rem)] border-[#302c7c]/60 pl-0.5` : "w-full rounded-[1.125rem] pl-2.25"}`}
       >
         {/* The guide points at the plan itself: Move is inside it. */}
         <span
@@ -105,7 +106,7 @@ export function PlanBar({
             }
           >
             <span
-              className={`as-typed min-w-0 ${half ? "line-clamp-3" : "line-clamp-2"} text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "text-[#5c5c68]" : ""}`}
+              className={`as-typed min-w-0 ${half ? "line-clamp-3" : "line-clamp-2"} text-[1.03rem] leading-[1.3125rem] font-extrabold break-words ${skipped ? "text-[#5c5c68]" : SKY_OVER}`}
             >
               {plan.title}
               {skipped && <span className="sr-only">, skipped</span>}

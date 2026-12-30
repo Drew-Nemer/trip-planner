@@ -3,16 +3,17 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PlanImage } from "@/features/photos/own-photos";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
-import { SKY_PILL, SKY_TO_GET } from "./row-style";
+import { SKY_OVER, SKY_SOFT, SKY_TO_GET } from "./row-style";
 
 /**
- * A moment, straight on the sky with no box: a small picture and a few
- * words. The words take the row's ink, white at night. Tapping it opens the
- * plan it belongs to.
+ * One line on the day's sheet: a small picture and a few words. What only
+ * helps with a plan, such as leaving for it, is softer than the plans are.
+ * Tapping it opens the plan it belongs to.
  */
 export function SkyLine({
   picture,
   own = false,
+  isPlan = false,
   opens,
   night,
   href,
@@ -23,6 +24,8 @@ export function SkyLine({
   picture: StaticImageData;
   /** True when the line is the plan itself, so its own photo may stand here. */
   own?: boolean;
+  /** True for a plan that is only a moment, such as checking out. */
+  isPlan?: boolean;
   /** The plan it opens. */
   opens?: string;
   /** For a stay: the night its way there is shown for. */
@@ -53,7 +56,7 @@ export function SkyLine({
       )}
       <span
         data-tour={tour}
-        className={`as-typed min-w-0 py-0.5 text-sm leading-[1.125rem] font-bold break-words group-data-frost/row:px-2 ${SKY_PILL}`}
+        className={`as-typed min-w-0 py-0.5 text-sm leading-[1.125rem] break-words ${isPlan ? `font-bold ${SKY_OVER}` : `font-medium ${SKY_SOFT}`}`}
       >
         {children}
       </span>
@@ -81,7 +84,7 @@ export function SkyLine({
   );
 }
 
-/** A word that stands out on a line: frosted, so its color reads anywhere. */
+/** A word that stands out on a line. */
 export function LineTag({
   tone,
   children,
@@ -92,7 +95,7 @@ export function LineTag({
 }) {
   return (
     <span
-      className={`as-typed max-w-36 shrink-0 truncate rounded-[0.4375rem] bg-white/86 px-1.75 text-xs leading-5 font-extrabold ${tone === "settled" ? "text-[#094d48]" : SKY_TO_GET}`}
+      className={`as-typed max-w-36 shrink-0 truncate text-xs leading-4.75 font-extrabold ${tone === "settled" ? "rounded-[0.4375rem] bg-[#0f766e]/13 px-1.75 text-[#094d48]" : SKY_TO_GET}`}
     >
       {children}
     </span>

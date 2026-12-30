@@ -45,7 +45,16 @@ import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatTime, formatWeekday } from "@/lib/dates";
 import { besideOf, makeRoom } from "./beside";
 import { glide } from "./glide";
-import { clamp, type Hill, LEAST, mix, see, share, under } from "./hill";
+import {
+  clamp,
+  type Hill,
+  LEAST,
+  mix,
+  namedNext,
+  see,
+  share,
+  under,
+} from "./hill";
 import { LANDS, paint, slabsOn, treesFor } from "./paint";
 import { dayStoodOn, isRide, type PathDay } from "./path-days";
 import {
@@ -151,6 +160,10 @@ const PLATE = { tall: 38 + 12, line: 16 };
 
 /** Between one plate and the next, or their names read as one line. */
 const BETWEEN = 12;
+
+/** How far below the front row things begin to fade, and over what way. */
+const LOW = 96;
+const FADE = 46;
 
 /** What a plate says: its building shows which place she checks out of. */
 const nameOn = ({ name, checkOut, plan }: Stop) =>
@@ -574,14 +587,14 @@ export function TripPath({
     const put = (
       key: string,
       at: { x: number; y: number },
-      { front = 0, by = 0, least = 0, low = 96 } = {},
+      { front = 0, by = 0, least = 0, low = LOW } = {},
     ) => {
       const node = nodes.current.get(key);
       if (!node) return;
       const seen = see(hill, at);
       const there =
         share(seen.y, horizon + 34, horizon + 104) *
-        (1 - share(seen.y, foot + low, foot + low + 46));
+        (1 - share(seen.y, foot + low, foot + low + FADE));
       const gone = there < 0.03 || seen.y > height + 200;
       node.style.visibility = gone ? "hidden" : "visible";
       if (gone) return;
@@ -896,7 +909,7 @@ export function TripPath({
     strip.current?.slideTo(time.current, "instant");
   };
 
-  /** The next day the road leads to, while it is not in sight. */
+  /** The next day the road leads to, until the last one is in sight. */
   const [ahead, setAhead] = useState<{ day: number; y: number }>();
   const signs = useMemo(
     () =>
@@ -909,7 +922,11 @@ export function TripPath({
     const box = scroller.current;
     if (!box) return;
     const hill = hillFor(box.scrollTop);
-    setAhead(signs.find(({ y }) => see(hill, { x: 0, y }).y > foot + 60));
+    const down = signs.map(({ y }) => see(hill, { x: 0, y }).y);
+    // A sign further down than this fades away behind the strip.
+    setAhead(
+      signs[namedNext(down, { read: foot + 60, seen: foot + LOW + FADE / 2 })],
+    );
   }, [hillFor, signs, foot]);
   useLayoutEffect(look, [look]);
   /** They walk to its first plan; a day without any is only shown. */

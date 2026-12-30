@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { type NotePiece, notePieces } from "./note-pieces";
-import { Pen } from "./parts";
+import { Opens } from "./parts";
 
 /**
  * A note as it was typed. A tap on it changes it, and one on a web address or
@@ -15,7 +15,7 @@ export function NoteText({
 }: {
   text: string;
   className: string;
-  /** Before the words. With it, a pencil stands after them. */
+  /** Before the words. With it, an arrow stands after them. */
   icon?: ReactNode;
   onOpen: () => void;
 }) {
@@ -34,7 +34,7 @@ export function NoteText({
             <Piece key={piece.at} piece={piece} />
           ))}
         </p>
-        {icon && <Pen />}
+        {icon && <Opens />}
       </div>
     </div>
   );

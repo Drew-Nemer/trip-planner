@@ -574,7 +574,7 @@
 }
 .plan .title {
   font-size: var(--name);
-  line-height: 1.19;
+  line-height: var(--leading, 1.19);
   -webkit-line-clamp: var(--lines);
 }
 .plan[data-broken] .title {

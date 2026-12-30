@@ -15,8 +15,10 @@ import { useBackCloses } from "@/components/use-back-closes";
 import { useGoOn } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
 import { hasClosed, useModal } from "@/components/use-modal";
+import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { LooksHere } from "@/features/outfits/pick-look/looks-here";
 import { pageLeft, planToReopen } from "./come-back";
+import { useFieldInSight } from "./field-in-sight";
 import { type LeavePlan, OpenedPlan } from "./opened-plan";
 import type { OpenablePlan, PanelView, TripFacts } from "./types";
 import { whereTyped } from "./use-plan-edits";
@@ -145,6 +147,8 @@ export function PanelHost({
   const plan =
     opened && plans.find(({ activity }) => activity.id === opened.id);
   const dialog = useModal(Boolean(plan));
+  useAboveKeyboard(dialog, Boolean(plan));
+  useFieldInSight(dialog, Boolean(plan));
   const keys = useKeysFirst();
   useGoOn("plan-", (part) => {
     const { planId, view } = whereTyped(part);

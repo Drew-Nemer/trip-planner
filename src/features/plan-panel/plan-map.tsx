@@ -97,7 +97,7 @@ export function PlanMap({
   const ends: Placed[] = start ? [start, activity] : [activity];
   const map =
     seen && box
-      ? layMap(ends, box, { x: 76, top: 84, bottom: 66 })
+      ? layMap(ends, box, { x: 76, top: 70, bottom: 58 })
       : { tiles: [], spots: [] };
 
   const to = findOnMap ?? `${activity.lat},${activity.lon}`;

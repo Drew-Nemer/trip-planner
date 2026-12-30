@@ -2,6 +2,7 @@
 
 import { ExternalLink } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useRef } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { mapLink } from "@/features/itinerary/maps";
 import { findPlaces } from "@/features/places/find-actions";
 import type { KnownPlace } from "@/features/places/known";
@@ -9,7 +10,7 @@ import { isAt } from "@/features/places/picking";
 import { type PickedPlace, usePlaces } from "@/features/places/use-places";
 import { useSuggestedPlaces } from "@/features/places/use-suggested";
 import type { Activity } from "@/lib/database.types";
-import { hasTwoPlaces, OutLink } from "./edit-side";
+import { ACTION, hasTwoPlaces, OutLink } from "./edit-side";
 import { placedBeside, placelessOf } from "./placeless";
 import { SavedText, type SavedTextHandle } from "./saved-text";
 import type { OpenablePlan, TripFacts } from "./types";
@@ -47,11 +48,21 @@ export function PlacePart({
           town usually help.
         </p>
       )}
-      {plan.findOnMap && (
-        <OutLink href={mapLink(plan.findOnMap)} icon={ExternalLink}>
-          Open in Maps
-        </OutLink>
-      )}
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        {plan.findOnMap && (
+          <OutLink href={mapLink(plan.findOnMap)} icon={ExternalLink}>
+            Open in Maps
+          </OutLink>
+        )}
+        {/* For a taxi, or a message to someone who comes along. */}
+        {location && (
+          <CopyButton
+            text={location}
+            label="Copy the address"
+            className={ACTION}
+          />
+        )}
+      </div>
     </>
   );
   return hasTwoPlaces(activity) ? (

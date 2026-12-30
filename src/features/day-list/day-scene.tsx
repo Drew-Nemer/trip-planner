@@ -187,6 +187,7 @@ export function buildRows(
       },
       <SkyLine
         picture={OBJECTS.suitcase}
+        isPlan
         opens={stay.id}
         // Its way there is last night's.
         night={addDays(plan.day, -1)}
@@ -511,7 +512,7 @@ function Name({ after, children }: { after?: ReactNode; children: ReactNode }) {
 /** On a line that goes to the bags and the last look around. */
 function PackUp() {
   return (
-    <span className="ml-auto shrink-0 rounded-[0.625rem] border border-white/85 bg-white/86 px-2.5 text-[0.8125rem] leading-7.5 font-bold text-[#302c7c]">
+    <span className="ml-auto shrink-0 rounded-[0.625rem] bg-[#302c7c]/9 px-2.5 text-[0.8125rem] leading-7.5 font-bold text-[#302c7c]">
       Pack up
     </span>
   );
@@ -520,7 +521,7 @@ function PackUp() {
 /** How far it is, small under the line that says how long it takes. */
 function Far({ children }: { children: ReactNode }) {
   return (
-    <span className="line-clamp-2 text-[0.8125rem] leading-4 font-semibold">
+    <span className="line-clamp-2 text-[0.8125rem] leading-4 font-medium">
       {children}
     </span>
   );
@@ -567,6 +568,7 @@ function Moment({ plan }: { plan: Activity }) {
       // The place itself, with its photo, is at the end of the day.
       picture={checkIn ? key : planObject(plan)}
       own={!checkIn}
+      isPlan
       opens={plan.id}
       tour="plan-move"
       aside={

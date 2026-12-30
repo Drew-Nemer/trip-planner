@@ -43,6 +43,20 @@ export function under(hill: Hill, { x, y }: Point): Point {
   return { x: (x - hill.middle) / scale, y: low };
 }
 
+/**
+ * Which day the board names, by how far down the screen their signs stand:
+ * the first whose row one cannot read yet. Once the last sign is in sight there
+ * is nothing left to point to, and the board would only stand in front of it.
+ */
+export function namedNext(
+  signs: number[],
+  { read, seen }: { read: number; seen: number },
+): number {
+  const last = signs.at(-1);
+  if (last === undefined || last <= seen) return -1;
+  return signs.findIndex((y) => y > read);
+}
+
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value));
