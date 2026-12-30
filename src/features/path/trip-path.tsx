@@ -1382,7 +1382,7 @@ export function TripPath({
                     <span className={styles.shadow} aria-hidden />
                     <span
                       key={wornId ?? "none"}
-                      className={styles.turn}
+                      className={styles.outfit}
                       data-still={calm ? "" : undefined}
                     >
                       <OutfitFigure

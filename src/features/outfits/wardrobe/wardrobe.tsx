@@ -100,7 +100,7 @@ export function wardrobeTitle(props: WardrobeProps): {
     one: {
       name: person.name,
       before: {
-        label: `Show ${next.name}’s looks`,
+        label: `Show ${next.name}’s outfits`,
         href: hrefFor(props, { person: next, day: null }),
         picture: <TwoFaces front={person} behind={next} />,
       },
@@ -170,7 +170,7 @@ export function OthersLines(props: WardrobeProps) {
       <ViewLine
         key={one.id}
         picture={<FaceOf figure={figureOf(one.avatar)} />}
-        label={`${one.name}’s looks`}
+        label={`${one.name}’s outfits`}
         href={
           look
             ? routes.outfit(spaceKey, trip.id, look.id)
@@ -214,7 +214,7 @@ export function ShelvesBeside(props: WardrobeProps) {
   return (
     <nav
       className={styles.beside}
-      aria-label="All looks"
+      aria-label="All outfits"
       // On a very wide screen the room gives two columns of days more width.
       data-columns={props.shelves.length >= MANY_DAYS ? 2 : undefined}
     >
@@ -374,7 +374,7 @@ function AddHere({
     <StartLook
       wornFor={{ day, place: placeAtEnd(part, places) }}
       wearer={person?.id ?? null}
-      label={`Add a look for ${formatWeekday(day)} ${label.toLowerCase()}`}
+      label={`Add an outfit for ${formatWeekday(day)} ${label.toLowerCase()}`}
       className={`${frost("button")} ${styles.addButton} press`}
     >
       <Plus className="size-5.5" strokeWidth={2.2} aria-hidden />

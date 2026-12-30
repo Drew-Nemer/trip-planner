@@ -184,6 +184,9 @@
   left: calc(var(--mid) + 74 * var(--u));
   transform: translate(-50%, -100%);
 }
+.stage:has(.actions > *) .lockPlace {
+  --over: 54px;
+}
 /* The bag, on the rug on her other side. Its feet stand on the drawing's line
    580, and it never touches the edge of the screen. */
 .bagPlace {

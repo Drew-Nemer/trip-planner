@@ -79,7 +79,7 @@ export const Scene = memo(function Scene({
                 className={styles.person}
                 draggable={false}
                 tabIndex={isMiddle ? undefined : -1}
-                aria-label={`Change ${one.name ? `${one.name}’s look` : "the look"} for ${slide.title}`}
+                aria-label={`Change ${one.name ? `${one.name}’s outfit` : "the outfit"} for ${slide.title}`}
               >
                 <OutfitFigure
                   pieces={one.choices[showing[one.outfitId] ?? one.counts]}
@@ -116,7 +116,7 @@ function NobodyYet({
       <StartLook
         wornFor={{ day: toDress.day, place: toDress.place }}
         wearer={toDress.wearer}
-        label="Dress the first look"
+        label="Dress the first outfit"
         className={styles.person}
       >
         {outline}
@@ -127,7 +127,7 @@ function NobodyYet({
     <ToLook
       {...toDress}
       worn={started ? [started] : []}
-      label={`Choose a look for ${title}`}
+      label={`Choose an outfit for ${title}`}
       className={styles.person}
     >
       {outline}

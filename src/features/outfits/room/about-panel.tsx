@@ -297,7 +297,7 @@ export function AboutPanel({
           ) : (
             <PanelName
               key={look.name}
-              label="Name of the look"
+              label="Name of the outfit"
               name={look.name}
               ownName={look.ownName}
               kept={typed}

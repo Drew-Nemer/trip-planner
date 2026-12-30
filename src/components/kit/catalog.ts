@@ -366,7 +366,7 @@ export const KIT: KitEntry[] = [
     name: "toast(), toastUndo() and Toaster",
     verdict: "improved",
     purpose:
-      "Says what the app just did and offers Undo, then leaves by itself.",
+      "Says what the app just did and offers Undo, which waits for the next tap.",
     usedIn: [
       "After every move, pack, add and delete",
       "A save that did not work: Retry",
@@ -377,7 +377,7 @@ export const KIT: KitEntry[] = [
       "src/components/kit/toast.tsx",
       "src/components/kit/toast-store.ts",
     ],
-    note: "toastUndo() adds up quick ones of a kind: “3 packed”, and one Undo takes back all three. Back and closing a panel leave it standing.",
+    note: "toastUndo() adds up quick ones of a kind: “3 packed”, and one Undo takes back all three. It stands just above the menu, and at the head of the page while a panel, a drawer or a line to type in is open down there. Back and closing a panel leave it standing.",
   },
   {
     id: "tooltip",

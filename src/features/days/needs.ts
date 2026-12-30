@@ -605,7 +605,7 @@ function pickLook(facts: NeedFacts): Need[] {
       id: `look-${stop.plan.id}`,
       first: false,
       at: stampOfStop(stop),
-      title: `Pick a look ${whatFor(stop.plan)}`,
+      title: `Pick an outfit ${whatFor(stop.plan)}`,
       line: [
         capital(dayWords(stop.day, now.today)),
         stop.time && formatTime(stop.time),
@@ -680,14 +680,35 @@ const KINDS = [
 ];
 
 /**
+ * The ones that are about this very moment. What there is to pack, to choose
+ * and to do has pages of its own, and can wait until she goes there.
+ */
+const RIGHT_NOW = [
+  place,
+  whenItLeaves,
+  leaving,
+  ask,
+  stayNote,
+  offer,
+  weatherAhead,
+  (facts: NeedFacts) => leave(facts).filter(({ first }) => first),
+];
+
+/**
  * Everything that needs her now, the soonest first. Nothing once the trip is
  * over: what was not done then no longer matters.
  */
-export function needsOf(facts: NeedFacts): Need[] {
+export function needsOf(
+  facts: NeedFacts,
+  /** Only what cannot wait, for a phone, where one plan stands in front. */
+  onlyNow = false,
+): Need[] {
   if (facts.now.today > facts.trip.end_date) return [];
-  return KINDS.flatMap((kind) => kind(facts)).sort(
-    (a, b) => Number(b.first) - Number(a.first) || a.at.localeCompare(b.at),
-  );
+  return (onlyNow ? RIGHT_NOW : KINDS)
+    .flatMap((kind) => kind(facts))
+    .sort(
+      (a, b) => Number(b.first) - Number(a.first) || a.at.localeCompare(b.at),
+    );
 }
 
 /** What was set aside: on which day, in which order, and how far. */

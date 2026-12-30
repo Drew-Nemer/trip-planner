@@ -8,7 +8,7 @@ import packPicture from "./pictures/add-to-pack.webp";
 
 const PICTURES: Record<Adds, { name: string; picture: typeof planPicture }> = {
   plan: { name: "Plan", picture: planPicture },
-  look: { name: "Look", picture: lookPicture },
+  look: { name: "Outfit", picture: lookPicture },
   pack: { name: "To pack", picture: packPicture },
   todo: { name: "To-do", picture: todoPicture },
 };

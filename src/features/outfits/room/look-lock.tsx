@@ -5,25 +5,36 @@ import { frost, Padlock } from "@/components/kit/day";
 import { useRoom } from "./dressing";
 import styles from "./look-lock.module.css";
 
-/** How long the lock says why nothing changed, in milliseconds. */
-const STAYS = 2600;
+/** What the lock says, and for how long, in milliseconds. */
+const CLOSED = {
+  words: "Locked, so nothing changes by mistake. Tap it again for the closet.",
+  stays: 5500,
+};
+const REFUSED = { words: "Tap the lock to change it", stays: 2600 };
 
 /**
  * The lock on a look, a brass padlock that stands beside her feet. She closes
  * it when the look is ready, and it closes by itself once every piece is
- * packed. While it is closed nothing goes on or comes off; whoever tries sees
- * it rattle and say so. It is the only lock on the page, and a tap opens it
- * again. Place it with `className` and say how large it is with `--lock`.
+ * packed. The closet goes away then, so the lock says why. While it is closed
+ * nothing goes on or comes off; whoever tries sees it rattle and say so. It is
+ * the only lock on the page, and a tap opens it again. Place it with `className` and say how large it is with `--lock`.
  */
 export function LookLock({ className }: { className?: string }) {
   const { locked, toggleLock, refused, bare } = useRoom();
-  const [saying, setSaying] = useState(false);
+  const [was, setWas] = useState({ locked, refused });
+  const [saying, setSaying] = useState<typeof CLOSED | null>(null);
+  if (was.locked !== locked) {
+    setWas({ locked, refused });
+    setSaying(locked ? { ...CLOSED } : null);
+  } else if (was.refused !== refused) {
+    setWas({ locked, refused });
+    setSaying({ ...REFUSED });
+  }
   useEffect(() => {
-    if (refused === 0) return;
-    setSaying(true);
-    const timer = setTimeout(() => setSaying(false), STAYS);
+    if (!saying) return;
+    const timer = setTimeout(() => setSaying(null), saying.stays);
     return () => clearTimeout(timer);
-  }, [refused]);
+  }, [saying]);
 
   // Nothing on her yet is nothing to keep.
   if (bare && !locked) return null;
@@ -32,18 +43,23 @@ export function LookLock({ className }: { className?: string }) {
       <div className="relative">
         <button
           type="button"
-          aria-label={locked ? "Unlock this look" : "Lock this look"}
+          aria-label={
+            locked ? "Locked. Unlock this outfit" : "Lock this outfit"
+          }
           title={
-            locked ? "Unlock it to change the look" : "Lock it, it’s ready"
+            locked ? "Unlock it to change the outfit" : "Lock it, it’s ready"
           }
           className={`press ${styles.lock}`}
           onClick={toggleLock}
         >
           <Padlock closed={locked} tugs={refused} className={styles.brass} />
+          <span className={styles.word} aria-hidden>
+            {locked ? "Locked" : "Lock"}
+          </span>
         </button>
         {saying && locked && (
           <output className={`${frost("words")} ${styles.why}`}>
-            Tap the lock to change it
+            {saying.words}
           </output>
         )}
       </div>

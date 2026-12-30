@@ -156,7 +156,7 @@ export function Carousel({
   const nextTo = (at: number, which: "before" | "after") =>
     slides[at] && {
       name: inShort(slides[at].title, BESIDE_LETTERS),
-      label: `The look ${which}, ${slides[at].title}, ${slides[at].when}`,
+      label: `The outfit ${which}, ${slides[at].title}, ${slides[at].when}`,
       onPick: () => glide.goTo(at),
     };
   const [first] = slide.dressed;
@@ -234,7 +234,7 @@ export function Carousel({
       />
       <section
         ref={stage}
-        aria-label="Looks, one at a time"
+        aria-label="Outfits, one at a time"
         aria-roledescription="carousel"
         className={styles.stage}
         data-light={slide.light}
@@ -264,7 +264,7 @@ export function Carousel({
             type="button"
             className={cn(frost("button"), styles.arrow)}
             data-side="before"
-            aria-label="The look before"
+            aria-label="The outfit before"
             onClick={() => glide.step(-1)}
           >
             <ChevronLeft className="size-6" aria-hidden />
@@ -275,7 +275,7 @@ export function Carousel({
             type="button"
             className={cn(frost("button"), styles.arrow)}
             data-side="after"
-            aria-label="The look after"
+            aria-label="The outfit after"
             onClick={() => glide.step(1)}
           >
             <ChevronRight className="size-6" aria-hidden />

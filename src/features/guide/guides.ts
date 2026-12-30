@@ -96,6 +96,12 @@ export type Guide = {
   title: string;
   /** One line under the title in the Help list. */
   summary: string;
+  /**
+   * What else somebody might type to find it, in their words and not the
+   * app's: “luggage” for bags. The most telling first, because it counts most.
+   * The title and the summary count anyway.
+   */
+  also: string;
   /** Where Help files it: under a part of the app, or what works everywhere. */
   group: "trip" | "outfits" | "packing" | "todos" | "anywhere";
   steps: Step[];
@@ -106,13 +112,14 @@ export const TOUR: Guide = {
   id: "tour",
   title: "Take the tour",
   summary: "About 30 seconds",
+  also: "start begin new tutorial introduction guide learn basics",
   group: "anywhere",
   steps: [
     {
       target: "nav-areas",
       area: "trip",
       title: "Your three places",
-      body: "The house is your trip, the hanger what you’ll wear, the suitcase what you’ll bring.",
+      body: "Trip has your plans, Outfits what you’ll wear, and Packing what you’ll bring.",
     },
     {
       target: "plan-paste",
@@ -123,7 +130,7 @@ export const TOUR: Guide = {
     {
       target: "outfits-add",
       area: "outfits",
-      title: "Add a look",
+      title: "Add an outfit",
       body: "Dress the figure for a plan. What you put on goes on the packing list by itself.",
     },
     {
@@ -150,6 +157,7 @@ export const HOW_TOS: Guide[] = [
     id: "add-plan",
     title: "Add a plan",
     summary: "Type it the way you’d say it",
+    also: "new event activity reservation restaurant dinner lunch create type dictate microphone schedule",
     group: "trip",
     steps: [
       {
@@ -175,6 +183,7 @@ export const HOW_TOS: Guide[] = [
     id: "one-or-several",
     title: "One plan or several?",
     summary: "What counts as one plan",
+    also: "event split combine merge separate steps routine",
     group: "trip",
     steps: [
       {
@@ -198,7 +207,8 @@ export const HOW_TOS: Guide[] = [
   {
     id: "tell-it",
     title: "Say several things at once",
-    summary: "Plans, looks, packing, or a question",
+    summary: "Plans, outfits, packing, or a question",
+    also: "voice dictate dictation microphone speak talk ai assistant ask change",
     group: "trip",
     steps: [
       {
@@ -223,6 +233,7 @@ export const HOW_TOS: Guide[] = [
     id: "paste",
     title: "Paste a confirmation",
     summary: "A booking email becomes plans",
+    also: "import flight email booking airline train hotel ticket reservation screenshot photo picture pdf gmail forward copy",
     group: "trip",
     steps: [
       {
@@ -247,6 +258,7 @@ export const HOW_TOS: Guide[] = [
     id: "not-booked",
     title: "Finish a plan later",
     summary: "What the ticket with a question mark means",
+    also: "unbooked book reservation missing red warning",
     group: "trip",
     steps: [
       {
@@ -260,6 +272,7 @@ export const HOW_TOS: Guide[] = [
     id: "maybe",
     title: "Keep a maybe",
     summary: "Hold a few options, decide later",
+    also: "option undecided choice backup vote either or",
     group: "trip",
     steps: [
       {
@@ -279,6 +292,7 @@ export const HOW_TOS: Guide[] = [
     id: "ideas",
     title: "Keep ideas until you know when",
     summary: "A place for “we should do that”",
+    also: "wish wishlist someday bucket save place no date without unscheduled",
     group: "trip",
     steps: [
       {
@@ -303,6 +317,7 @@ export const HOW_TOS: Guide[] = [
     id: "stay",
     title: "Add where you’re staying",
     summary: "Check-in, check-out and the booking",
+    also: "hotel lodge lodging airbnb motel room house cabin accommodation where sleep address wifi door code",
     group: "trip",
     steps: [
       {
@@ -327,6 +342,7 @@ export const HOW_TOS: Guide[] = [
     id: "open-plan",
     title: "Open a plan",
     summary: "Its times, outfit, map and booking",
+    also: "event details edit change notes note address website phone",
     group: "trip",
     steps: [
       {
@@ -349,8 +365,9 @@ export const HOW_TOS: Guide[] = [
   },
   {
     id: "move-plan",
-    title: "Move a plan to another day",
+    title: "Change a plan’s day or time",
     summary: "Two taps, and you can undo it",
+    also: "move reschedule another date hour edit wrong earlier later drag",
     group: "trip",
     steps: [
       {
@@ -365,6 +382,7 @@ export const HOW_TOS: Guide[] = [
     id: "running-late",
     title: "Running late",
     summary: "See what still works, and move the rest",
+    also: "delay delayed behind schedule traffic",
     group: "trip",
     steps: [
       {
@@ -383,6 +401,7 @@ export const HOW_TOS: Guide[] = [
     id: "arrivals",
     title: "Let it mark when you arrive",
     summary: "Check-in and check-out, too",
+    also: "location gps checked in tracking privacy automatic",
     group: "trip",
     steps: [
       {
@@ -400,6 +419,7 @@ export const HOW_TOS: Guide[] = [
     id: "skip-plan",
     title: "Skip a plan, or do it later",
     summary: "For when the day went another way",
+    also: "cancel cancelled missed postpone reschedule done over",
     group: "trip",
     steps: [
       {
@@ -411,9 +431,25 @@ export const HOW_TOS: Guide[] = [
     ],
   },
   {
+    id: "delete-plan",
+    title: "Delete a plan",
+    summary: "And get it back if you didn’t mean to",
+    also: "remove erase trash cancel undo restore mistake accident",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-move",
+        area: "plan",
+        title: "Tap the plan, then the three dots",
+        body: "Delete is in there. Didn’t mean to? Tap Undo in the dark strip before you tap anything else, and the plan is back.",
+      },
+    ],
+  },
+  {
     id: "getting-around",
     title: "Say how you get around",
     summary: "By car, shuttle, train or on foot, and how far it is",
+    also: "drive driving transport travel uber taxi bus walk walking distance miles minutes leave by",
     group: "trip",
     steps: [
       {
@@ -438,6 +474,7 @@ export const HOW_TOS: Guide[] = [
     id: "back-to-stay",
     title: "Get back to where you’re staying",
     summary: "How far it is, and the way there",
+    also: "hotel directions navigate map route maps home base distance",
     group: "trip",
     steps: [
       {
@@ -462,13 +499,14 @@ export const HOW_TOS: Guide[] = [
     id: "plan-outfit",
     title: "Wear an outfit to a plan",
     summary: "Or keep a few to choose from",
+    also: "choose clothes dress wear look",
     group: "trip",
     steps: [
       {
         target: "plan-move",
         area: "plan",
         title: "Tap the plan, then the hanger",
-        body: "Tap one of the looks you have to wear it, or New look to dress the figure for it. The arrow at the top brings you back to the plan.",
+        body: "Tap one of your outfits to wear it, or New outfit to dress the figure for it. The arrow at the top brings you back to the plan.",
       },
     ],
   },
@@ -476,6 +514,7 @@ export const HOW_TOS: Guide[] = [
     id: "calendar-view",
     title: "See the trip in four ways",
     summary: "As a path, a calendar, a map or tickets",
+    also: "view layout week month zoom switch schedule timeline",
     group: "trip",
     steps: [
       {
@@ -501,6 +540,7 @@ export const HOW_TOS: Guide[] = [
     id: "one-day",
     title: "Go from day to day",
     summary: "One day on the screen, with what you’ll wear",
+    also: "today tomorrow next previous swipe agenda daily",
     group: "trip",
     steps: [
       {
@@ -511,13 +551,13 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "path",
-        title: "Tap what you want to see",
-        body: "A picture opens its plan, and the suitcase opens Packing. Tap Outfit to change what you’re wearing.",
+        title: "Tap a plan to open it",
+        body: "On a phone, slide the pictures at the bottom: the name at the top and what you’re wearing go with the one in the middle. Tap Outfit to change clothes.",
       },
       {
         area: "path",
-        title: "See what’s left to do",
-        body: "When something is, a card at the bottom says so. The black button does it, and the one beside it puts it off. On a phone, swiping right or left does the same.",
+        title: "See what can’t wait",
+        body: "When it’s time to leave or to check in, a card at the bottom says so. The black button does it, and the one beside it puts it off.",
       },
     ],
   },
@@ -525,6 +565,7 @@ export const HOW_TOS: Guide[] = [
     id: "walk-path",
     title: "Walk through the trip",
     summary: "What’s next, and what you’ll wear there",
+    also: "path road trail whole overview now building figure",
     group: "trip",
     steps: [
       {
@@ -550,6 +591,7 @@ export const HOW_TOS: Guide[] = [
     id: "map",
     title: "See where everything is",
     summary: "Your plans on a map, and the way between",
+    also: "pin location route distance play address",
     group: "trip",
     steps: [
       {
@@ -574,6 +616,7 @@ export const HOW_TOS: Guide[] = [
     id: "scenery",
     title: "Change the scenery",
     summary: "Mountains, a beach, a city",
+    also: "background theme picture wallpaper snow landscape color",
     group: "trip",
     steps: [
       {
@@ -588,6 +631,7 @@ export const HOW_TOS: Guide[] = [
     id: "one-kind",
     title: "See only one kind of plan",
     summary: "Just the food, or just the travel",
+    also: "filter hide show category restaurant only",
     group: "trip",
     steps: [
       {
@@ -607,6 +651,7 @@ export const HOW_TOS: Guide[] = [
     id: "bookings",
     title: "Show a ticket at the desk",
     summary: "Every booking number in one place",
+    also: "booking number confirmation code reservation barcode qr boarding pass flight train hotel",
     group: "trip",
     steps: [
       {
@@ -633,6 +678,7 @@ export const HOW_TOS: Guide[] = [
     id: "day-check",
     title: "Check nothing is missing",
     summary: "Until the day you leave",
+    also: "mistake problem overlap conflict wrong warning forgot check",
     group: "trip",
     steps: [
       {
@@ -647,6 +693,7 @@ export const HOW_TOS: Guide[] = [
     id: "pets",
     title: "Leave the pets with a sitter",
     summary: "Send what they need, in one message",
+    also: "dog cat animal sitter feeding vet",
     group: "trip",
     steps: [
       {
@@ -671,6 +718,7 @@ export const HOW_TOS: Guide[] = [
     id: "stops",
     title: "Add another stop",
     summary: "For a trip to more than one place",
+    also: "destination city place multiple second road trip",
     group: "trip",
     steps: [
       {
@@ -685,6 +733,7 @@ export const HOW_TOS: Guide[] = [
     id: "calendar",
     title: "Add the trip to your own calendar",
     summary: "It keeps itself up to date",
+    also: "google apple ical iphone subscribe sync export",
     group: "trip",
     steps: [
       {
@@ -699,6 +748,7 @@ export const HOW_TOS: Guide[] = [
     id: "trip-settings",
     title: "Change the trip’s name or dates",
     summary: "Both are in Trip settings",
+    also: "rename date cover edit whole vacation delete",
     group: "trip",
     steps: [
       {
@@ -713,18 +763,19 @@ export const HOW_TOS: Guide[] = [
     id: "build-outfit",
     title: "Build an outfit",
     summary: "Say what it’s for, then dress the figure",
+    also: "clothes clothing dress shoes jewelry makeup wig accessories wear create new look closet",
     group: "outfits",
     steps: [
       {
         target: "outfits-add",
         area: "outfits",
-        title: "Start a look",
+        title: "Start an outfit",
         body: "Tap here, pick the day and the plan it’s for, or no plan, and tap Dress it. A name is optional: it goes by its plan until you give it one.",
       },
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap a look to dress it",
+        title: "Tap an outfit to dress it",
         body: "Then tap the black plus at the top and type, like “black turtleneck”. It’s on the figure and the packing list at once.",
       },
       {
@@ -738,13 +789,14 @@ export const HOW_TOS: Guide[] = [
     id: "undressed",
     title: "See which plans need an outfit",
     summary: "And choose one on the spot",
+    also: "empty missing hanger no clothes nothing to wear",
     group: "outfits",
     steps: [
       {
         target: "outfit-undressed",
         area: "outfits",
         title: "Look for an empty hanger",
-        body: "Each one is a plan with nothing to wear yet. Tap it to pick a look you already have, or to start a new one.",
+        body: "Each one is a plan with nothing to wear yet. Tap it to pick an outfit you already have, or to start a new one.",
       },
     ],
   },
@@ -752,81 +804,87 @@ export const HOW_TOS: Guide[] = [
     id: "change-outfit",
     title: "Change an outfit",
     summary: "Its pieces, name, plans and notes",
+    also: "look clothes edit swap shoes remove delete rename",
     group: "outfits",
     steps: [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap the look",
+        title: "Tap the outfit",
         body: "Tap or drag clothes on and off. Tap its name at the top for its plans and notes. Delete is behind the three dots there.",
       },
     ],
   },
   {
     id: "move-look",
-    title: "Move a look to another day",
+    title: "Move an outfit to another day",
     summary: "Drag it there, and you can undo it",
+    also: "look drag swap reschedule change",
     group: "outfits",
     steps: [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Drag the look to where it goes",
+        title: "Drag the outfit to where it goes",
         body: "With a finger, hold it a moment first. Drop it on another day, or on a plan’s hanger to wear it there.",
       },
       {
         area: "outfits",
         title: "Or do it without dragging",
-        body: "Tap the look, then its name at the top. Under Worn to, pick another day, a plan, or a time of day.",
+        body: "Tap the outfit, then its name at the top. Under Worn to, pick another day, a plan, or a time of day.",
       },
     ],
   },
   {
     id: "lock-look",
-    title: "Keep a finished look as it is",
+    title: "Keep a finished outfit as it is",
     summary: "Lock it, so nothing changes by accident",
+    also: "look padlock accident freeze finish protect",
     group: "outfits",
     steps: [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Open the look, then close its lock",
+        title: "Open it, then close its lock",
         body: "It’s the brass padlock by the feet. Nothing goes on or comes off until you tap it again. Once everything is packed, it locks by itself.",
       },
     ],
   },
   {
     id: "swipe-looks",
-    title: "Swipe through your looks",
+    title: "Swipe through your outfits",
     summary: "One at a time, in the place you’ll wear it",
+    also: "look carousel browse flip gallery all",
     group: "outfits",
     steps: [
       {
         target: "outfits-view",
         area: "outfits",
         title: "Choose Carousel here",
-        body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn, or a face at the top for someone else’s looks.",
+        body: "Swipe for the next outfit, or tap one in the row at the bottom. Tap the figure to change what’s worn, or a face at the top for someone else’s outfits.",
       },
     ],
   },
   {
     id: "pack-look",
-    title: "Pack a look while you dress",
+    title: "Pack an outfit while you dress",
     summary: "Into the small suitcase beside the figure",
+    also: "look clothes suitcase bag",
     group: "outfits",
     steps: [
       {
         target: "outfit-figure",
         area: "outfits",
-        title: "Tap the suitcase in the look",
-        body: "It stands by the feet. Tap a piece to put it in, or “Pack all”, or drag pieces onto it. The last one shuts the suitcase and locks the look.",
+        title: "Open it, then tap the suitcase",
+        body: "It stands by the feet. Tap a piece to put it in, or “Pack all”, or drag pieces onto it. The last one shuts the suitcase and locks the outfit.",
       },
     ],
   },
   {
     id: "look-without-plan",
-    title: "Add a look with no plan",
+    title: "Add an outfit with no plan",
     summary: "Anywhere between getting up and bed",
+    also: "look extra comfy pajamas sleep lounge",
     group: "outfits",
     steps: [
       {
@@ -838,7 +896,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "outfits",
         title: "Tap the plus on a shelf",
-        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap its name at the top.",
+        body: "The outfit goes there, with no plan needed. To move it earlier or later, open it and tap its name at the top.",
       },
     ],
   },
@@ -846,6 +904,7 @@ export const HOW_TOS: Guide[] = [
     id: "what-to-bring",
     title: "See what to bring",
     summary: "A list for your plans and the weather",
+    also: "pack packing suggest suggestions list ideas weather checklist start essentials",
     group: "packing",
     steps: [
       {
@@ -865,6 +924,7 @@ export const HOW_TOS: Guide[] = [
     id: "pack-fast",
     title: "Add things fast",
     summary: "Several at once, sorted for you",
+    also: "pack packing item list toiletries medicine charger dictate type new",
     group: "packing",
     steps: [
       {
@@ -889,6 +949,7 @@ export const HOW_TOS: Guide[] = [
     id: "swipe-to-pack",
     title: "Tap or slide to pack",
     summary: "Into the bag, and out again",
+    also: "packing check tick off unpack take out undo mark done",
     group: "packing",
     steps: [
       {
@@ -905,21 +966,22 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Tap Edit to change it",
-        body: "It stands beside Undo after a tap, for its name, bag or look. Resting your finger on the thing, or a right-click, opens the same.",
+        body: "It stands beside Undo after a tap, for its name, bag or outfit. Resting your finger on the thing, or a right-click, opens the same.",
       },
     ],
   },
   {
     id: "packing-list",
     title: "See it all as a list",
-    summary: "By kind, by bag or by look",
+    summary: "By kind, by bag or by outfit",
+    also: "checklist view sort group category item",
     group: "packing",
     steps: [
       {
         target: "packing-views",
         area: "packing",
         title: "Tap here, then List",
-        body: "Group by sorts it by kind, bag or person. By look shows each outfit with its own things.",
+        body: "Group by sorts it by kind, bag or person. By outfit shows each one with its own things.",
       },
       {
         area: "packing",
@@ -932,6 +994,7 @@ export const HOW_TOS: Guide[] = [
     id: "bags",
     title: "Put things in bags",
     summary: "One at a time, or several in one go",
+    also: "suitcase luggage carry-on backpack purse tote duffel garment pocket pouch move change",
     group: "packing",
     steps: [
       {
@@ -957,6 +1020,7 @@ export const HOW_TOS: Guide[] = [
     id: "hide-packed",
     title: "Hide what’s packed",
     summary: "See only what’s left",
+    also: "filter left still to pack remaining unpacked",
     group: "packing",
     steps: [
       {
@@ -971,6 +1035,7 @@ export const HOW_TOS: Guide[] = [
     id: "repack",
     title: "Repack for the way home",
     summary: "The same list with fresh ticks",
+    also: "return going back leave unpack souvenir",
     group: "packing",
     steps: [
       {
@@ -996,6 +1061,7 @@ export const HOW_TOS: Guide[] = [
     id: "check-out",
     title: "Leave nothing behind",
     summary: "The evening before, and the last look round",
+    also: "checkout forgot forget hotel room souvenir last day leaving",
     group: "packing",
     steps: [
       {
@@ -1019,6 +1085,7 @@ export const HOW_TOS: Guide[] = [
     id: "todos",
     title: "Keep a to-do list",
     summary: "What to sort out before you go",
+    also: "todo task checklist reminder errand before due",
     group: "todos",
     steps: [
       {
@@ -1039,6 +1106,7 @@ export const HOW_TOS: Guide[] = [
     id: "looks-like",
     title: "Change how someone looks",
     summary: "Build, skin, hair and name",
+    also: "avatar body character figure profile person skin tone",
     group: "anywhere",
     steps: [
       {
@@ -1056,6 +1124,7 @@ export const HOW_TOS: Guide[] = [
     id: "home-screen",
     title: "Put it on your Home Screen",
     summary: "Open it like any app on an iPhone",
+    also: "install download app icon shortcut add iphone",
     group: "anywhere",
     steps: [
       {
@@ -1077,6 +1146,7 @@ export const HOW_TOS: Guide[] = [
     id: REMINDERS,
     title: "Get told when it’s time to go",
     summary: "Reminders on your iPhone, if you want",
+    also: "notification alert alarm push notify remind bell",
     group: "anywhere",
     steps: [
       {
@@ -1098,11 +1168,12 @@ export const HOW_TOS: Guide[] = [
     id: "no-signal",
     title: "Use it with no signal",
     summary: "What still works, and what waits",
+    also: "offline wifi internet connection service airplane reception",
     group: "anywhere",
     steps: [
       {
         title: "Your whole trip is saved here",
-        body: "Open it once while you’re connected. After that its days, looks, bags and photos open on this device without a signal.",
+        body: "Open it once while you’re connected. After that its days, outfits, bags and photos open on this device without a signal.",
       },
       {
         title: "Packing waits for a signal",
@@ -1114,6 +1185,7 @@ export const HOW_TOS: Guide[] = [
     id: "invite",
     title: "Plan with someone",
     summary: "Add them and send one link",
+    also: "share friend partner boyfriend girlfriend family together link join people person",
     group: "anywhere",
     steps: [
       {

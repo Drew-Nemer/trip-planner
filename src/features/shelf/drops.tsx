@@ -25,9 +25,9 @@ export function GapDrop({
       ref={ref}
       aria-hidden
       className={cn(
-        "pointer-events-none absolute inset-y-1 right-2.5 left-14 rounded-[1.125rem]",
+        "pointer-events-none absolute inset-y-1 right-4 left-17.5 rounded-[1.125rem]",
         armed && "border-2 border-dashed border-[#302c7c]/45 bg-white/20",
-        over && "border-solid border-[#302c7c] bg-white/55",
+        over && "border-solid border-[#302c7c] bg-[#302c7c]/10",
       )}
     />
   );
@@ -100,6 +100,8 @@ export function MovablePlan({
     type: PLAN,
     lift: "hold",
     face: children,
+    // On the day's sheet it has no box; in the hand it needs one.
+    faceClass: "rounded-[1.125rem] bg-white",
   });
   return (
     <div {...pull} data-empty={carried ? "" : undefined}>

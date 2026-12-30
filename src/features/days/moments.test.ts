@@ -5,7 +5,15 @@ import { stampOf } from "@/features/itinerary/over";
 import { whereInDay } from "@/features/now/where";
 import type { PlanTiming } from "@/features/travel/timing";
 import type { Activity } from "@/lib/database.types";
-import { type Clock, factOf, momentOf, shortFactOf } from "./moments";
+import {
+  type Clock,
+  factOf,
+  frontOf,
+  leadOf,
+  momentOf,
+  rowOf,
+  shortFactOf,
+} from "./moments";
 
 const plan = (id: string, over: Partial<Activity>) =>
   ({
@@ -102,6 +110,69 @@ describe("momentOf", () => {
     const moment = momentOf({ ...day, stops: ideas }, null, facts);
     expect(moment.heading).toBeNull();
     expect(names(moment.after)).toEqual(["Hot tub"]);
+  });
+});
+
+describe("the plan in front on a phone", () => {
+  const DAY = "2027-01-02";
+  /** The same day, with an outfit for the plans named here. */
+  const dressed = (...ids: string[]) =>
+    stops.map((stop) => ({
+      ...stop,
+      outfit: ids.includes(stop.name) ? `for ${stop.name}` : null,
+    }));
+  const leadOn = (clock: Clock, ...ids: string[]) =>
+    leadOf(
+      DAY,
+      momentOf({ day: DAY, stops: dressed(...ids) }, clock, facts),
+      clock,
+    )?.name;
+
+  it("is the first one she dresses for, on a day to come", () => {
+    const before = at("2027-01-01", 12);
+    expect(leadOn(before, "Dinner")).toBe("Dinner");
+    expect(leadOn(before, "Ski", "Dinner")).toBe("Ski");
+    expect(leadOn(before, "Hot tub")).toBe("Coffee");
+    expect(leadOn(before)).toBe("Coffee");
+  });
+
+  it("is what comes next today, whatever she wears to it", () => {
+    expect(leadOn(at(DAY, 10, 15), "Dinner")).toBe("Ski");
+  });
+
+  it("has her in its own outfit or in the one she still wears", () => {
+    const row = dressed("Coffee", "Hot tub", "Dinner");
+    const wears = row.map((stop) => frontOf(row, stop, null, facts).wears);
+    expect(wears).toEqual([
+      "for Coffee",
+      "for Coffee",
+      "for Hot tub",
+      "for Dinner",
+    ]);
+  });
+
+  it("never has her in what is for later", () => {
+    const row = dressed("Dinner");
+    expect(frontOf(row, row[0], null, facts).wears).toBeNull();
+  });
+
+  it("says when to come in, what was called off and what is only an idea", () => {
+    const lines = (over: Partial<Activity>, clock: Clock = null) => {
+      const stop = { ...stops[0], plan: { ...coffee, ...over } };
+      return frontOf([stop], stop, clock, facts).lines;
+    };
+    const lodge = { category: "lodging", start_time: "15:00:00" } as const;
+    expect(lines(lodge)).toEqual(["Check in, 9 AM"]);
+    expect(lines({ status: "skipped" })).toEqual(["9 AM", "Skipped"]);
+    expect(lines({ status: "idea" })).toEqual(["9 AM", "Still an idea"]);
+  });
+
+  it("closes the day with the bed they go back to", () => {
+    const tonight = plan("Check in at Pine Lodge", { category: "lodging" });
+    const row = rowOf({ ...day, tonight });
+    expect(names(row)).toEqual([...names(stops), "Pine Lodge"]);
+    expect(frontOf(row, row[4], null, facts).lines).toEqual(["Tonight"]);
+    expect(rowOf({ ...day, tonight: null })).toBe(stops);
   });
 });
 

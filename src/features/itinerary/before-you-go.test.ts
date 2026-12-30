@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
-import { beforeYouGo } from "./before-you-go";
+import { beforeYouGo, firstToCheck } from "./before-you-go";
 import { findingHref } from "./finding";
 import { checkTrip } from "./trip-check";
 
@@ -108,6 +108,24 @@ describe("beforeYouGo", () => {
       "2026-12-28",
     );
     expect(two?.line).toBe("2 things to check before you go");
+  });
+
+  it("says in a line what the first thing to check is", () => {
+    const first = (...more: Activity[]) => {
+      const plans = [...settled(), ...more];
+      const block = beforeYouGo(trip, plans, "2026-12-28");
+      return firstToCheck(block?.pressing ?? []);
+    };
+    expect(first()).toBeNull();
+    const coach = { category: "travel", travel_mode: "bus" } as const;
+    expect(first(plan({ title: "Coach to Stowe", ...coach }))).toBe(
+      "Coach to Stowe: not marked booked",
+    );
+    // About the whole trip there is no plan to name.
+    const late = ["2027-01-05", "2027-01-06"].map((day) =>
+      plan({ title: "Skating", day }),
+    );
+    expect(first(...late)).toBe("2 plans are after the trip ends");
   });
 
   it("keeps notes out of the count", () => {

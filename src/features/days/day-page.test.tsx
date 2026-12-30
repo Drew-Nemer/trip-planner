@@ -6,7 +6,7 @@ import { buildItinerary } from "@/features/itinerary/days";
 import type { Activity } from "@/lib/database.types";
 import { DayPage } from "./day-page";
 import { shapeOf } from "./land";
-import { momentOf } from "./moments";
+import { frontOf, leadOf, momentOf } from "./moments";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/features/plan-panel/panel-host", () => ({
@@ -33,24 +33,28 @@ const plan = (hour: number, over: Partial<Activity> = {}) =>
     ...over,
   }) as Activity;
 
-/** Where the links on Saturday's page lead that open the list of plans. */
-function linksOn(plans: Activity[]) {
+/** Saturday's page. */
+function pageOf(plans: Activity[], isWide: boolean) {
   const stops =
     stopsOf(buildItinerary(trip, plans), [], null).find(
       ({ day }) => day === SATURDAY,
     )?.stops ?? [];
   const day = { day: SATURDAY, stops, tonight: null };
-  const moment = momentOf(day, null, { trip, plans, timings: new Map() });
+  const facts = { trip, plans, timings: new Map() };
+  const moment = momentOf(day, null, facts);
+  const lead = leadOf(SATURDAY, moment, null);
   const links = {
     plan: "/s/key/t/trip",
     outfits: "/outfits",
     packing: "/pack",
   };
-  const page = renderToStaticMarkup(
+  return renderToStaticMarkup(
     <DayPage
       day={day}
       index={1}
       moment={moment}
+      front={lead && frontOf(stops, lead, null, facts)}
+      row={stops.map((stop) => ({ stop, over: false, toPack: 0 }))}
       shape={shapeOf({
         before: moment.before.length,
         heading: moment.heading !== null,
@@ -76,13 +80,20 @@ function linksOn(plans: Activity[]) {
       bag={{ packed: 0, total: 0 }}
       bagOnWide={false}
       late={null}
+      isWide={isWide}
       isHere
       isAway={false}
+      onFront={() => {}}
       onDress={() => false}
     />,
   );
-  return [...page.matchAll(/href="(\/s\/key[^"]*)"/g)].map(([, href]) => href);
 }
+
+/** Where the links on it lead that open the list of plans. */
+const linksOn = (plans: Activity[]) =>
+  [...pageOf(plans, true).matchAll(/href="(\/s\/key[^"]*)"/g)].map(
+    ([, href]) => href,
+  );
 
 describe("from one day to the list of its plans", () => {
   it("opens on that day behind the count of the other plans", () => {
@@ -94,5 +105,44 @@ describe("from one day to the list of its plans", () => {
   it("opens on that day behind its ideas", () => {
     const ideas = [plan(10, { status: "idea" })];
     expect(linksOn(ideas)).toEqual([`/s/key/t/trip?day=${SATURDAY}`]);
+  });
+});
+
+describe("the row of a day's plans on a phone", () => {
+  /** What the row says, one plan after the other, the one in front marked. */
+  const rowOn = (plans: Activity[]) =>
+    [
+      ...(pageOf(plans, false)
+        .split("data-row")[1]
+        ?.matchAll(/<button[^>]*>/g) ?? []),
+    ].map(([button]) => {
+      const label = /aria-label="([^"]*)"/.exec(button)?.[1];
+      return button.includes('aria-current="true"') ? `[${label}]` : label;
+    });
+
+  it("has every plan of a long day, and one in front", () => {
+    const hours = [8, 10, 12, 14, 16, 18, 20];
+    const row = rowOn(hours.map((at) => plan(at)));
+    expect(row).toHaveLength(7);
+    expect(row[0]).toBe("[Plan at 8, 8 AM]");
+    expect(row[6]).toBe("Plan at 20, 8 PM");
+  });
+
+  it("says what is only an idea and what was called off", () => {
+    const row = rowOn([
+      plan(8),
+      plan(10, { status: "idea" }),
+      plan(12, { status: "skipped" }),
+    ]);
+    expect(row[1]).toBe("Plan at 10, 10 AM, not decided yet");
+    expect(row[2]).toBe("Skipped: Plan at 12, 12 PM");
+  });
+
+  it("begins with a place for a plan while nothing is decided", () => {
+    expect(rowOn([])).toEqual(["Add a plan on Saturday"]);
+    expect(rowOn([plan(10, { status: "idea" })])).toEqual([
+      "Add a plan on Saturday",
+      "Plan at 10, 10 AM, not decided yet",
+    ]);
   });
 });
