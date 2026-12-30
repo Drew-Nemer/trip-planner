@@ -662,7 +662,7 @@ export const HOW_TOS: Guide[] = [
         target: "booking-ticket",
         area: "bookings",
         title: "Tap a ticket to open it",
-        body: "When, where and the way there. A tap on the booking number copies it. Is there a code to scan? Add a picture of the ticket, and it shows large.",
+        body: "When, where and the way there. A tap on the booking number copies it. For a code to scan, tap Edit, then the booking, and Add a picture of the ticket.",
       },
       {
         target: "plan-paste",

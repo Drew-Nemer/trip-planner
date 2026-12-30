@@ -13,6 +13,7 @@ import Image from "next/image";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { readTyped } from "@/components/kept-typing";
+import { OwnTicketPicture } from "@/features/bookings/ticket-code";
 import {
   ACTIVITY_CATEGORIES,
   ACTIVITY_CATEGORY_VALUES,
@@ -266,8 +267,11 @@ const WEBSITE = "Website";
 export function BookingPart({
   activity,
   trip,
+  ticket,
   startsOnMore = false,
 }: Pick<Part, "activity" | "trip"> & {
+  /** The picture of its ticket. */
+  ticket: string | null;
   /** What is seldom needed stands open, to be filled in. */
   startsOnMore?: boolean;
 }) {
@@ -350,6 +354,16 @@ export function BookingPart({
         autoCapitalize="characters"
         onSave={(typed) => change({ confirmation: typed })}
       />
+      {/* Before it is booked there is no ticket to take a picture of. */}
+      {(ticket || (hasEntry && !over && (confirmation || booked))) && (
+        <div className="-my-2 text-[#302c7c]">
+          <OwnTicketPicture
+            planId={activity.id}
+            spaceKey={trip.spaceKey}
+            picture={ticket}
+          />
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {/* A number says so already. The word stays, so that nothing below
             it moves away from under a finger. */}

@@ -252,6 +252,7 @@ export function OpenedPlan({
             <BookingPart
               activity={shown}
               trip={trip}
+              ticket={plan.ticket}
               startsOnMore={view === "contact"}
             />
           )}
