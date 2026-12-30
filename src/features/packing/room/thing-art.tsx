@@ -13,6 +13,7 @@ import {
 import { slotByName, slotFor } from "@/features/outfits/garments";
 import type { PackingItem } from "@/lib/database.types";
 import { PACKING_CATEGORIES } from "../categories";
+import { whatItIs } from "../details";
 import { isSomethingElse } from "../words";
 import { ObjectPicture } from "./object-picture";
 import { type ObjectDrawing, objectNamed, objectOf } from "./objects";
@@ -29,6 +30,8 @@ export type ThingArt = {
   alike?: string;
   /** Only an icon, for want of a drawing. */
   isIcon?: true;
+  /** Drawn from its look, which can be changed. */
+  hasLook?: true;
 };
 
 /** Flat drawings that are a top, so the figure's own drawing is as good. */
@@ -104,30 +107,30 @@ export function artFor(
   item: Pick<PackingItem, "name" | "category" | "look"> &
     Parameters<typeof slotFor>[0],
 ): ThingArt {
-  if (isSomethingElse(item.name)) return iconOf(PACKING_CATEGORIES.other.icon);
-  const named = objectNamed(item.name);
+  const what = whatItIs(item);
+  if (isSomethingElse(what)) return iconOf(PACKING_CATEGORIES.other.icon);
+  const named = objectNamed(what);
   if (named) return drawObject(named);
 
   // A trash bag is no purse: what the list doesn't know looks like nothing in
   // particular, until someone says what it is.
   const isUnknown = item.category === "other" && !item.slot && !item.look;
-  if (isUnknown)
-    return iconOf(iconFor(item.name, PACKING_CATEGORIES.other.icon));
+  if (isUnknown) return iconOf(iconFor(what, PACKING_CATEGORIES.other.icon));
 
   const look = lookWith(item.name, slotFor(item), item.look);
-  const flat = garmentShapeFor(item.name);
+  const flat = garmentShapeFor(what);
   // Clothes the figure has no drawing for (a swimsuit, pajamas) come out as a
   // plain top there, so the flat drawing or the thing's own icon says more.
   const isGuess =
     look?.draw === "top" &&
     (flat
       ? !TOPS.has(flat)
-      : slotByName(item.name) !== "top" &&
-        iconFor(item.name, Package) !== Package);
+      : slotByName(what) !== "top" && iconFor(what, Package) !== Package);
   if (look && !isGuess) {
     return {
       picture: <LookPicture look={look} className="size-full" />,
       ...sizeOf(look),
+      hasLook: true,
     };
   }
   if (flat) {
@@ -147,5 +150,5 @@ export function artFor(
   const usual = objectOf(item.category);
   if (usual) return drawObject(usual);
 
-  return iconOf(iconFor(item.name, PACKING_CATEGORIES[item.category].icon));
+  return iconOf(iconFor(what, PACKING_CATEGORIES[item.category].icon));
 }
