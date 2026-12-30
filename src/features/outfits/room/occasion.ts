@@ -79,7 +79,8 @@ export function occasionOf({
     picture: pickPicture(subjects, OBJECTS) ?? undefined,
     mood: moodOf(subjects),
     air: tripForecast(spaceKey, tripId, activities).then(
-      (forecast) => forecast && airFor(forecast, outfit, plan ? [plan] : []),
+      (forecast) =>
+        forecast && airFor(forecast, outfit, plan ? [plan, ...plans] : plans),
       () => null,
     ),
   };

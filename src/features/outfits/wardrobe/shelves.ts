@@ -48,16 +48,19 @@ export function mainPlan(plans: Activity[]): Activity | null {
 /**
  * What a look is for on one of its days, the first when none is named: the
  * plan its own name speaks of ("Pub dinner"), or else what the day is about.
- * So a look for the skiing is not for the breakfast before it.
+ * So a look for the skiing is not for the breakfast before it. A look without
+ * a name is called after its first plan, so it is for that one.
  */
 export function lookFor(
   { plans, own_name: name }: Pick<OutfitView, "plans" | "own_name">,
   day: string | undefined = plans[0]?.day,
 ): Activity | null {
   const those = plans.filter((plan) => plan.day === day);
-  const said = name
-    ? planPictures({ title: name, category: guessActivityCategory(name) })
-    : [];
+  if (!name) return those.filter(isOn).sort(byTime)[0] ?? null;
+  const said = planPictures({
+    title: name,
+    category: guessActivityCategory(name),
+  });
   for (const subject of said) {
     const spoken = those.find((plan) => planPictures(plan).includes(subject));
     if (spoken) return spoken;
