@@ -3,6 +3,7 @@ import { Bodoni_Moda, Plus_Jakarta_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { Toaster } from "@/components/kit/toast";
 import { SaveFailedNotice } from "@/components/save-failed";
+import { WHOLE_PAGE } from "@/features/support/whole-page";
 import { APP_NAME, APP_TAGLINE } from "@/lib/app";
 import "./globals.css";
 
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${jakarta.variable} ${bodoni.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
+        <script async src={WHOLE_PAGE} />
         {children}
         <SaveFailedNotice />
         <Toaster />

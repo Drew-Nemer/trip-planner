@@ -19,6 +19,9 @@ const AGAIN_MS = 5000;
 /** For how long a slow line is taken to be slow. */
 const STILL_SLOW_MS = 60 * 1000;
 
+/** For how long a newer worker lets the one before it finish. */
+const HANDOVER_MS = 5000;
+
 /** The pictures of "No signal", fetched while there is one. */
 const NO_SIGNAL = ["lodge", "night", "night-wide"].map(
   (name) => `/offline/${name}.webp`,
@@ -33,6 +36,9 @@ self.addEventListener("install", (event) => {
       .then((cache) => cache.addAll(NO_SIGNAL))
       .catch(() => {}),
   );
+  // A newer one comes while a page is opening. Safari ends the one before it
+  // at once then, together with every file it was fetching for that page.
+  if (self.registration.active) event.waitUntil(wait(HANDOVER_MS));
 });
 
 self.addEventListener("activate", (event) => {
@@ -62,7 +68,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/scenery/") ||
     NO_SIGNAL.includes(url.pathname)
   ) {
-    event.respondWith(asset(request));
+    event.respondWith(asset(event));
   } else if (url.pathname === "/_next/image") {
     event.respondWith(smaller(request, url));
   } else if (PHOTO.test(url.pathname + url.search)) {
@@ -97,12 +103,17 @@ self.addEventListener("message", (event) => {
 });
 
 /** Built files never change under the same name, so the copy is as good. */
-async function asset(request) {
+async function asset(event) {
+  const { request } = event;
   const cache = await caches.open(ASSETS);
   const kept = await cache.match(request);
   if (kept) return kept;
   const response = await fetch(request);
-  if (response.ok) cache.put(request, response.clone());
+  // Without waiting for all of it, Safari may end this worker halfway, when a
+  // newer one is there, and the page gets half a file.
+  if (response.ok) {
+    event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
+  }
   return response;
 }
 
