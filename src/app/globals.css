@@ -678,6 +678,15 @@
       0 14px 26px -12px rgb(10 10 20 / 0.6);
     -webkit-backdrop-filter: blur(24px) saturate(1.6);
     backdrop-filter: blur(24px) saturate(1.6);
+    transition:
+      opacity 150ms,
+      visibility 150ms;
+    /* What is typed into needs the room above a phone's keyboard. */
+    &[data-away] {
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
     /* A finger that slides along it takes the highlight with it. */
     & .area-bar {
       border-radius: 17px;
@@ -773,6 +782,11 @@
   }
   textarea.input {
     @apply py-3;
+  }
+  /* With its own look, a date or a time on an iPhone is as wide as it likes,
+     and two side by side ran into each other. The same height without it. */
+  input.input:is([type="date"], [type="time"]) {
+    @apply min-w-0 appearance-none py-2.75;
   }
   /* A list to choose from, with the app's own arrow instead of the browser's. */
   select.input {
@@ -933,11 +947,28 @@ dialog.sheet > div > form:last-child > fieldset > [data-foot] {
 /* One plan, opened: a card between the bars on a phone, a panel down the
    right side of a computer, where the plans beside it stay in view. */
 dialog.plan-panel {
-  @apply mx-auto mt-auto mb-[calc(var(--frame-bottom)+0.625rem)] max-h-[calc(100dvh-var(--frame-bottom)-1.25rem-env(safe-area-inset-top))] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-[28px] p-0 text-foreground md:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-[23.75rem];
+  @apply mx-auto mt-auto mb-[calc(var(--frame-bottom)+0.625rem)] w-[calc(100%-1.25rem)] max-w-[26rem] overflow-y-auto overscroll-contain rounded-[28px] p-0 text-foreground md:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-[23.75rem];
   background: #fbfcfd;
   box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
   scrollbar-width: none;
   animation: plan-panel-in 180ms ease-out;
+}
+/* While something is typed on a phone it stands on the keyboard, which covers
+   the bar below it, and is no higher than what is in sight: see
+   `useAboveKeyboard`. */
+@media (width < 64rem) {
+  dialog.plan-panel {
+    bottom: max(0px, var(--keyboard, 0px) - var(--frame-bottom));
+    max-height: min(
+      100dvh -
+      var(--frame-bottom) -
+      1.25rem -
+      env(safe-area-inset-top),
+      var(--in-view, 100dvh) -
+      1.25rem -
+      env(safe-area-inset-top)
+    );
+  }
 }
 @media (min-width: 64rem) {
   dialog.plan-panel::backdrop {

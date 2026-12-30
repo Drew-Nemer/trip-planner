@@ -71,7 +71,7 @@ export function DressInPlace({
   return (
     <Dressing {...dressingFor(look)}>
       <OnThePath
-        name={look.outfit.name ?? "Look"}
+        name={look.outfit.name ?? "Outfit"}
         counts={shownChoice(look.outfit) - 1}
         outfitsHref={outfitsHref}
         stands={stands}

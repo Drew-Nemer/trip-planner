@@ -47,6 +47,7 @@ import {
   sureBagFor,
 } from "./room/where";
 import { secondTaps } from "./second-tap";
+import { isWearing } from "./wearing";
 
 /**
  * What changes about some things, by id, shown before it is saved. A thing
@@ -77,11 +78,6 @@ type Notice = {
   undo?: () => void;
   /** The one thing it is about, which can be changed from here. */
   about?: string;
-  /**
-   * A tap on a picture packs the thing. Someone who then taps "Edit" meant to
-   * change it, so its tick is taken back first.
-   */
-  takeBack?: () => void;
   /** What one tap ticked, for its next part to be added to. */
   ticked?: Ticked;
   /** It says that Undo didn't work, and stays to try again. */
@@ -125,6 +121,8 @@ type Selection = {
   leg: Leg;
   /** Every item on the trip, `packed` being its tick for that leg. */
   items: PackingItem[];
+  /** Those someone has on when they leave: not packed, and not left to pack. */
+  wearing: ReadonlySet<string>;
   /** What was on that list and is not coming after all. */
   gone: PackingItem[];
   /** The bags coming on this trip, and which lies in which. */
@@ -241,6 +239,7 @@ export function PackingSelection({
   leg,
   readAt,
   items: savedItems,
+  worn,
   gone,
   bags,
   more,
@@ -255,6 +254,8 @@ export function PackingSelection({
   readAt: string;
   /** Every item on the trip, so a move can be undone. */
   items: PackingItem[];
+  /** What the look for the ride there is made of: see `wornThere`. */
+  worn: string[];
   /** What was on that list and is not coming after all. */
   gone: PackingItem[];
   /** The bags coming on this trip, and which lies in which. */
@@ -286,6 +287,12 @@ export function PackingSelection({
   // A move shows at once and is saved behind it. If saving fails, the things
   // go back to where they were.
   const [items, showChanges] = useOptimistic(kept, withChanges);
+  const wearing = useMemo(() => {
+    const those = new Set(worn);
+    return new Set(
+      items.filter((item) => isWearing(item, those)).map(({ id }) => id),
+    );
+  }, [items, worn]);
   const [editing, edit] = useState<string | null>(null);
   /**
    * Takes something back. When that can't be saved, the notice says why and
@@ -406,9 +413,6 @@ export function PackingSelection({
       // A question about another thing gives way to what is done now.
       setAsking(null);
       changed();
-      const isPicture =
-        carried.current < CARRIED_FAR &&
-        tapped.current?.closest("[data-thing]") != null;
       setNotice((now) => {
         const before = isNextPart ? now?.ticked : undefined;
         const all = [...new Set([...(before?.ids ?? []), ...ids])];
@@ -422,12 +426,6 @@ export function PackingSelection({
             ? `Packed ${things(all.length)}${at ? ` in ${at}` : ""}`
             : text,
           about: before ? undefined : onlyOne(some),
-          takeBack: isPicture
-            ? () => {
-                if (ids.length > 0) keepTick(ids, !packed, leg);
-                putBack?.();
-              }
-            : undefined,
           ticked: { ids: all, putBack: back, into: at },
           undo: () => {
             if (all.length > 0) keepTick(all, !packed, leg);
@@ -659,6 +657,7 @@ export function PackingSelection({
       ends,
       leg,
       items,
+      wearing,
       gone,
       bags,
       more,
@@ -687,6 +686,7 @@ export function PackingSelection({
       ends,
       leg,
       items,
+      wearing,
       gone,
       bags,
       more,
@@ -756,7 +756,6 @@ export function PackingSelection({
                       className={NOTICE_BUTTON}
                       onClick={() => {
                         said.current.clear();
-                        notice.takeBack?.();
                         edit(notice.about ?? null);
                         setNotice(null);
                       }}

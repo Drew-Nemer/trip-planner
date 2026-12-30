@@ -3,7 +3,7 @@ import { HAIR_STYLES } from "../croquis/croquis";
 import { SLOT_VALUES, slotFor } from "../garments";
 import { newPiece } from "../typed";
 import { hairSaid, withHair } from "./hair-note";
-import { FIRST, shortName, shortNames } from "./names";
+import { FIRST, kindNames, shortName, shortNames } from "./names";
 
 describe("short names on hangers", () => {
   it.each([
@@ -39,6 +39,24 @@ describe("short names on hangers", () => {
     expect(side("Black turtleneck", "Black turtleneck")).toEqual([
       "Turtleneck",
       "Turtleneck",
+    ]);
+  });
+});
+
+describe("the word under a picture of what she has on", () => {
+  const on = (...names: string[]) => [
+    ...kindNames(names.map((name, id) => ({ id: `${id}`, name }))).values(),
+  ];
+  it("is what the piece is", () => {
+    expect(
+      on("Camel wool coat", "Black heeled boots", "Tights, black", "Red"),
+    ).toEqual(["Coat", "Boots", "Tights", "Red"]);
+  });
+  it("tells two of one kind apart", () => {
+    expect(on("Cream sweater", "Grey sweater", "Blue jeans")).toEqual([
+      "Cream",
+      "Grey",
+      "Jeans",
     ]);
   });
 });

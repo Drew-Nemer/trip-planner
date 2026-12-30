@@ -173,7 +173,7 @@ describe("needsOf", () => {
 
   it("then for a look on the first day without one", () => {
     expect(needsOf(facts(SAT, [12])).at(-1)).toMatchObject({
-      title: "Pick a look for brunch",
+      title: "Pick an outfit for brunch",
       line: "Tomorrow, 1 PM",
       act: { does: "open", plan: "Brunch", view: "outfits" },
     });
@@ -201,7 +201,7 @@ describe("needsOf", () => {
   it("starts packing seven days before", () => {
     expect(titles(facts("2026-12-25", [12]))[0]).toBe("Pack the gold necklace");
     expect(titles(facts("2026-12-24", [12]))).toEqual([
-      "Pick a look for brunch",
+      "Pick an outfit for brunch",
     ]);
     expect(titles(facts("2026-12-01", [12]))).toEqual([]);
   });
@@ -212,7 +212,7 @@ describe("needsOf", () => {
       "Pack the gold necklace",
       "Pack the clutch",
       "Leave by 7:10 PM",
-      "Pick a look for brunch",
+      "Pick an outfit for brunch",
     ]);
     const early = needsOf(facts(SAT, [17, 30])).find(
       ({ picture }) => picture.of === "thing",
@@ -256,7 +256,7 @@ describe("needsOf", () => {
     });
     const done = facts(SUN, [10, 15]);
     done.leavings = done.leavings.map((one) => ({ ...one, done: true }));
-    expect(titles(done)).toEqual(["Pick a look for brunch"]);
+    expect(titles(done)).toEqual(["Pick an outfit for brunch"]);
   });
 
   it("asks whether they are out of the room before the last look at it", () => {
@@ -371,7 +371,7 @@ describe("needsOf", () => {
     expect(titles(facts("2026-12-31", [9], { todos, looks: {} }))).toEqual([
       "Buy ski wax",
       "Book the spa",
-      "Pick a look for brunch",
+      "Pick an outfit for brunch",
     ]);
     const onTrip = titles(facts(SAT, [9], { todos, looks: {} }));
     expect(onTrip).toContain("Book the spa");
@@ -408,6 +408,19 @@ describe("needsOf", () => {
     expect(titles(facts("2026-12-30", [15], { weather }))).not.toContain(
       weather.text,
     );
+  });
+
+  it("keeps to what can't wait on a phone, where one plan is in front", () => {
+    const onPhone = (given: NeedFacts) =>
+      needsOf(given, true).map(({ title }) => title);
+    const todos = [todo("Book the spa", SAT)];
+    expect(onPhone(facts(SAT, [12], { todos }))).toEqual([]);
+    expect(onPhone(facts(SAT, [17, 30], { todos }))).toEqual([]);
+    expect(onPhone(facts(SAT, [18, 45], { todos }))[0]).toBe(
+      "Leave by 7:10 PM",
+    );
+    expect(onPhone(facts(SUN, [10, 30]))[0]).toBe("Leaving Pine Lodge");
+    expect(onPhone(facts("2026-12-01", [9], { checks: 3 }))).toEqual([]);
   });
 
   it("has nothing after the trip", () => {

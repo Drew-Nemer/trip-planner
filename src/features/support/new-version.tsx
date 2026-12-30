@@ -5,7 +5,8 @@ import { useConnected, useOutdated } from "@/components/connection";
 import { frost } from "@/components/kit/day";
 import { cn } from "@/lib/utils";
 import { ticket } from "./objects";
-import { isSaving } from "./underway";
+import { isSavedCopy, latestHref } from "./saved-copy";
+import { isSaving, tellWorker } from "./underway";
 import { useSaving } from "./use-saving";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
@@ -24,6 +25,17 @@ function busy(typedIn: Set<Field>): boolean {
 }
 
 /**
+ * Loads the page from the app itself. A saved copy is still the old version,
+ * and right after a release the app takes longer than it has to otherwise.
+ */
+function loadNewest() {
+  tellWorker({ type: "newest" });
+  const { pathname, search } = location;
+  if (!isSavedCopy()) location.reload();
+  else location.replace(latestHref(pathname, new URLSearchParams(search)));
+}
+
+/**
  * Says that a newer version of the app is ready, and waits for a tap. The
  * page never reloads under her fingers. Only when the app comes back from
  * the background, with nothing half typed, does it take the new one quietly.
@@ -32,6 +44,7 @@ export function NewVersion() {
   const outdated = useOutdated();
   const online = useConnected();
   const [later, setLater] = useState(false);
+  const [loading, setLoading] = useState(false);
   const saving = useSaving();
 
   const typedIn = useRef(new Set<Field>());
@@ -72,20 +85,25 @@ export function NewVersion() {
       <span className="min-w-0 flex-1 font-semibold">
         A newer version is ready
       </span>
-      <button
-        type="button"
-        className="min-h-11 cursor-pointer px-1 font-medium text-muted-foreground"
-        onClick={() => setLater(true)}
-      >
-        Later
-      </button>
+      {!loading && (
+        <button
+          type="button"
+          className="min-h-11 cursor-pointer px-1 font-medium text-muted-foreground"
+          onClick={() => setLater(true)}
+        >
+          Later
+        </button>
+      )}
       <button
         type="button"
         className="btn btn-primary px-4"
-        disabled={saving}
-        onClick={() => location.reload()}
+        disabled={saving || loading}
+        onClick={() => {
+          setLoading(true);
+          loadNewest();
+        }}
       >
-        {saving ? "Saving…" : "Refresh"}
+        {saving ? "Saving…" : loading ? "Loading…" : "Refresh"}
       </button>
     </output>
   );

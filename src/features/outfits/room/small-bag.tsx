@@ -76,8 +76,8 @@ export function SmallBag({
           data-shut={missing === 0 ? "" : undefined}
           aria-label={
             missing === 0
-              ? `${name}, this whole look is in. Open it`
-              : `${name}, ${missing} of this look still to pack. Open it`
+              ? `${name}, this whole outfit is in. Open it`
+              : `${name}, ${missing} of this outfit still to pack. Open it`
           }
           className={styles.case}
         >
@@ -111,7 +111,7 @@ export function SmallBag({
         alignOffset={-18}
         sideOffset={6}
         collisionPadding={14}
-        aria-label="What is packed of this look"
+        aria-label="What is packed of this outfit"
         className={styles.panel}
       >
         <BagPanel />

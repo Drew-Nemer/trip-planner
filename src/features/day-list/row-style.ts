@@ -13,19 +13,27 @@ export const LIST_WIDTH =
 /** The time on the left, then the rest. */
 export const ROW_COLUMNS = `${LIST_WIDTH} z-2 grid grid-cols-[3.125rem_minmax(0,1fr)] gap-x-2 pr-2.5 pl-1.5`;
 
-/** Frosted white: clearer once it is over, a little less so at night. */
-export const SKY_GLASS =
-  "border border-white/85 bg-white/86 shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_14px_30px_-18px_rgb(34_58_74/0.55)] group-data-over/row:bg-white/62 group-data-over/row:group-data-dark/row:bg-white/78";
+/**
+ * What a day's plans are written on: one white sheet from its first to its
+ * last, so no plan needs a box of its own. No blur: only the sky's own soft
+ * color is behind it.
+ */
+export const DAY_SHEET =
+  "rounded-3xl border border-white/85 bg-white/90 shadow-[inset_0_1px_0_rgb(255_255_255/0.9),0_14px_30px_-18px_rgb(34_58_74/0.55)]";
 
-/** A plan. No blur: only the sky's own soft color is behind it. */
-export const SKY_BAR = `${SKY_GLASS} rounded-[1.125rem] text-[#111114]`;
+/** How far the words of a line start from the edge of the sheet. */
+export const WORDS_AT = "pl-[3.6875rem]";
+/** The hairline under a plan, from where the words start. */
+export const HAIRLINE = "bg-[#302c7c]/18";
 
-/** Behind words that stand where neither ink nor white reads well. */
-export const SKY_PILL =
-  "group-data-frost/row:rounded-xl group-data-frost/row:bg-white/80 group-data-frost/row:text-[#111114]";
+/** Not sure, or not added yet: a dashed place on the sheet. */
+export const SHEET_DASHED =
+  "mx-1.5 rounded-[1.125rem] border-[1.5px] border-dashed";
 
-/** Small words in a bar: soft, but never pale. */
+/** Small words on the sheet: soft, but never pale. */
 export const SKY_SOFT = "text-[#4a4a55]";
+/** A plan's name once it is over. */
+export const SKY_OVER = "group-data-over/row:text-[#5c5c68]";
 /** Something wrong, readable on every bar by day and by night. */
 export const SKY_WRONG = "text-[#a3190f]";
 /**

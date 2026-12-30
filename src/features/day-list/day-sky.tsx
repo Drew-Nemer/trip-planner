@@ -31,13 +31,16 @@ import { formatDrive } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
 import { formatTime } from "@/lib/dates";
 import {
+  DAY_SHEET,
+  HAIRLINE,
   LIST_WIDTH,
   ROW_COLUMNS,
-  SKY_BAR,
+  SHEET_DASHED,
   SKY_SOFT,
   STANDING_ROOM,
   shortClock,
   toClock,
+  WORDS_AT,
 } from "./row-style";
 import {
   type Bar,
@@ -49,6 +52,7 @@ import {
   openHeight,
   type SceneRow,
   saysFree,
+  sheetRows,
   withDraft,
   withNow,
   withPlaced,
@@ -149,7 +153,15 @@ export function DaySky({
     inkOn(sun, sky.opens, opensAt) === "frost" ? opensAt : sky.opens;
   const wearing = lookWornBy(sky.rows, worn);
   const leaving = pending ? `plan-${pending.id}` : null;
-  const sunIn = today ? null : sunRow(sky.rows, sun);
+  const sheet = sheetRows(sky.rows);
+  const onSheet = (index: number) =>
+    sheet !== null && index >= sheet.first && index <= sheet.last;
+  const sunIn = today
+    ? null
+    : sunRow(
+        sky.rows.filter((_, index) => !onSheet(index)),
+        sun,
+      );
   const [weekday, date] = name.split(", ");
 
   return (
@@ -197,7 +209,21 @@ export function DaySky({
           </div>
         )}
       </header>
-      <ol>
+      {/* One column, where each row has its line. That way the sheet can lie
+          behind as many of them as it needs to, and no plan is ever moved.
+          It comes first, so it covers clouds and towers but no words. */}
+      <ol className="grid grid-cols-1">
+        {sheet && (
+          <li
+            aria-hidden
+            className="pointer-events-none relative z-2 grid"
+            style={{ gridArea: `${sheet.first + 1} / 1 / ${sheet.last + 2}` }}
+          >
+            <div className={ROW_COLUMNS}>
+              <div className={`col-start-2 ${DAY_SHEET}`} />
+            </div>
+          </li>
+        )}
         {sky.rows.map((row, index) => (
           <Row
             key={row.key}
@@ -207,15 +233,25 @@ export function DaySky({
             sun={sun}
             over={isRowOver(row, past, now)}
             order={index}
+            onSheet={onSheet(index)}
+            starts={index === sheet?.first}
+            ends={index === sheet?.last}
             withSun={row.key === sunIn}
             leaving={row.key === leaving && !(row.type === "bar" && row.beside)}
             drop={open ? dropOn(row, day, past) : null}
           >
             {row.type === "now" ? (
-              <NowLine row={row} sun={sun} wearing={wearing} late={late} />
+              <NowLine
+                row={row}
+                sun={sun}
+                onSheet={onSheet(index)}
+                wearing={wearing}
+                late={late}
+              />
             ) : row.type === "open" ? (
               <Open
                 row={row}
+                onSheet={onSheet(index)}
                 over={row.until !== null && row.until <= past}
                 fromNow={sky.rows[index - 1]?.type === "now"}
                 firstSteps={firstSteps}
@@ -364,7 +400,11 @@ function Bars({
   if (!row.beside) return draw(row);
   const dark = isDark(sun, (row.from + row.to) / 2) ? "" : undefined;
   return (
-    <div className="grid grid-cols-2 gap-1.5">
+    <div className="relative grid grid-cols-2 gap-1.5">
+      <span
+        aria-hidden
+        className={`absolute inset-y-2 left-1/2 w-px ${HAIRLINE}`}
+      />
       {[row, row.beside].map((bar) => (
         <div
           key={bar.key}
@@ -409,10 +449,23 @@ function sunRow(rows: LaidRow[], sun: SunTimes): string | null {
   );
 }
 
+/** A maybe and a plan being typed have a dashed line around them already. */
+const isDashed = (row: LaidRow) =>
+  row.type === "draft" || (row.type === "bar" && row.maybe);
+
+/** Whether a hairline parts a plan from what comes after it on the sheet. */
+const hasHairline = (row: LaidRow | undefined, after: LaidRow | undefined) =>
+  row?.type === "bar" &&
+  after !== undefined &&
+  after.type !== "now" &&
+  !isDashed(row) &&
+  !isDashed(after);
+
 /**
- * One row and the stretch of sky behind it. What is written straight on the
- * sky takes ink or white, whichever can be read on that stretch, and stands
- * on something frosted in the short while after sunset when neither can.
+ * One row and the stretch of sky behind it. On the day's sheet it is always
+ * written in ink. What is written straight on the sky takes ink or white,
+ * whichever can be read on that stretch, and stands on something frosted in
+ * the short while after sunset when neither can.
  */
 function Row({
   row,
@@ -421,6 +474,9 @@ function Row({
   sun,
   over,
   order,
+  onSheet,
+  starts,
+  ends,
   withSun,
   leaving,
   drop,
@@ -432,6 +488,12 @@ function Row({
   sun: SunTimes;
   over: boolean;
   order: number;
+  /** The day's sheet is behind it. */
+  onSheet: boolean;
+  /** The sheet begins with it. */
+  starts: boolean;
+  /** The sheet ends with it. */
+  ends: boolean;
   withSun: boolean;
   /** It was just picked up and put somewhere else. */
   leaving: boolean;
@@ -447,8 +509,11 @@ function Row({
   // Free time that starts just before sunset keeps the last light behind its
   // words, and the sun goes down below them.
   const held =
-    row.type === "open" && readable === "frost" && openHeight(row) > 2 * WORDS;
-  const ink = held ? inkOn(sun, from, from) : readable;
+    !onSheet &&
+    row.type === "open" &&
+    readable === "frost" &&
+    openHeight(row) > 2 * WORDS;
+  const ink = onSheet ? "ink" : held ? inkOn(sun, from, from) : readable;
   const labelInk = inkOn(sun, from, from + span * LABEL);
   const middle = from + span / 2;
   const light = from >= sun.rise - 20 && to <= sun.set - 30;
@@ -472,6 +537,9 @@ function Row({
     after?.type === "bar" &&
     !after.beside &&
     after.standing;
+  // A line of words needs some air at the edges and under a hairline.
+  const isLine = row.type === "line";
+  const air = `${isLine && (starts || hasHairline(before, row)) ? "pt-1.5" : ""} ${isLine && ends ? "pb-1.5" : ""}`;
 
   return (
     <li
@@ -482,9 +550,10 @@ function Row({
       data-dark={isDark(sun, middle) ? "" : undefined}
       data-frost={ink === "frost" ? "" : undefined}
       className={`group/row relative scroll-mt-[calc(var(--frame-top)+3rem)] ${
-        row.type === "bar" || row.type === "draft" ? `py-1.25 ${headroom}` : ""
+        row.type === "bar" || row.type === "draft" ? `py-1.25 ${headroom}` : air
       }`}
       style={{
+        gridArea: `${order + 1} / 1`,
         background: held
           ? `${skyBetween(sun, from, to)} 0 ${WORDS}px / 100% calc(100% - ${WORDS}px) no-repeat ${skyAt(sun, from)}`
           : skyBetween(sun, from, to),
@@ -506,10 +575,16 @@ function Row({
           <TimeLabel row={row} ink={labelInk} />
         )}
         <div
-          className={`col-start-2 min-w-0 ${under ? STANDING_ROOM[under] : ""}`}
+          className={`col-start-2 min-w-0 ${isLine ? STANDING_ROOM[under || 0] : ""}`}
         >
           {children}
         </div>
+        {!ends && hasHairline(row, after) && (
+          <span
+            aria-hidden
+            className={`absolute right-6 -bottom-1.25 left-[7.6875rem] h-px ${HAIRLINE}`}
+          />
+        )}
       </div>
     </li>
   );
@@ -582,15 +657,17 @@ function AddTime({ to }: { to: string }) {
   );
 }
 
-/** Time to spare, which is only more sky, with a way to put a plan in it. */
+/** Time to spare, which is only more room, with a way to put a plan in it. */
 function Open({
   row,
+  onSheet,
   over,
   fromNow,
   firstSteps,
   onAdd,
 }: {
   row: LaidRow & OpenRow;
+  onSheet: boolean;
   /** It has gone by, so there is nothing left to say about it. */
   over: boolean;
   /** It starts at the line that marks now. */
@@ -619,6 +696,8 @@ function Open({
   }
   // The day has no hour it begins at, so a first stretch has no length.
   const minutes = row.until === null || row.first ? null : row.until - row.at;
+  const length =
+    minutes !== null && `${row.known ? "" : "about "}${formatDrive(minutes)}`;
   const words =
     row.until !== null
       ? `${row.waiting ? "Wait" : "Free"} until ${say(row.until)}`
@@ -629,29 +708,40 @@ function Open({
           : `${row.known ? "Free after" : "Free from about"} ${say(row.at)}`;
   return (
     <div
-      className="flex items-start justify-between gap-3 pt-1.5"
+      className={`flex items-start justify-between gap-3 pt-1.5 ${onSheet ? "pr-2" : ""}`}
       style={{ minHeight: height }}
     >
-      <div className="as-typed min-w-0 pt-2.5 pl-2.5 group-data-frost/row:mt-1.5 group-data-frost/row:rounded-2xl group-data-frost/row:bg-white/80 group-data-frost/row:px-3 group-data-frost/row:py-1 group-data-frost/row:text-[#111114]">
-        <p className="text-base leading-6 font-extrabold">
+      {onSheet ? (
+        // Like a line: what it is, and under it how long.
+        <p
+          className={`as-typed flex min-h-11 min-w-0 flex-col justify-center text-sm leading-[1.125rem] font-bold ${WORDS_AT} ${SKY_SOFT}`}
+        >
           {words}
-          {minutes !== null && (
-            <span className="text-sm font-bold">
-              ,{" "}
-              <span className="whitespace-nowrap">
-                {row.known ? "" : "about "}
-                {formatDrive(minutes)}
-              </span>
+          {length && (
+            <span className="text-[0.8125rem] leading-4 font-medium">
+              <span className="sr-only">, </span>
+              {length}
             </span>
           )}
         </p>
-      </div>
+      ) : (
+        <div className="as-typed min-w-0 pt-2.5 pl-2.5 group-data-frost/row:mt-1.5 group-data-frost/row:rounded-2xl group-data-frost/row:bg-white/80 group-data-frost/row:px-3 group-data-frost/row:py-1 group-data-frost/row:text-[#111114]">
+          <p className="text-base leading-6 font-extrabold">
+            {words}
+            {length && (
+              <span className="text-sm font-bold">
+                , <span className="whitespace-nowrap">{length}</span>
+              </span>
+            )}
+          </p>
+        </div>
+      )}
       <button
         type="button"
         data-tour="plan-add"
         aria-label={`Add a plan ${row.until === null && row.first ? "on this day" : `at ${say(offeredAt(row))}`}`}
         onClick={onAdd}
-        className="press grid h-11 w-12 shrink-0 cursor-pointer place-items-center rounded-[0.9375rem] border border-white/90 bg-white/80 text-[#111114]"
+        className={`press grid h-11 w-12 shrink-0 cursor-pointer place-items-center rounded-[0.9375rem] ${onSheet ? "bg-[#302c7c]/9 text-[#302c7c]" : "border border-white/90 bg-white/80 text-[#111114]"}`}
       >
         <Plus className="size-4.5" strokeWidth={2.6} aria-hidden />
       </button>
@@ -663,23 +753,26 @@ function Open({
 function NowLine({
   row,
   sun,
+  onSheet,
   wearing,
   late,
 }: {
   row: LaidRow & Extract<SceneRow, { type: "now" }>;
   sun: SunTimes;
+  onSheet: boolean;
   wearing: string[];
   late: ReactNode;
 }) {
   const bright = row.at >= sun.rise && row.at < sun.set - 30;
-  const teal = bright ? "#0f766e" : "#5eead4";
+  const withSun = bright && !onSheet;
+  const teal = bright || onSheet ? "#0f766e" : "#5eead4";
   const stands = !row.close && wearing.length > 0;
   return (
     <div
       id="now"
-      className={`relative ${stands ? "h-29" : bright ? "h-16 has-[button]:h-18" : "h-9 has-[button]:h-18"} group/now mb-3 scroll-mt-(--frame-top)`}
+      className={`relative ${stands ? "h-29" : withSun ? "h-16 has-[button]:h-18" : "h-9 has-[button]:h-18"} group/now mb-3 scroll-mt-(--frame-top)`}
     >
-      {bright && (
+      {withSun && (
         <Sun className={`left-[27%] ${stands ? "top-14" : "top-7"}`} />
       )}
       {stands && (
@@ -687,9 +780,13 @@ function NowLine({
           <Stands outfits={wearing} className="h-22" />
         </span>
       )}
-      <span className="absolute bottom-7 left-0 z-1">{late}</span>
       <span
-        className={`absolute right-0 bottom-1.5 text-sm leading-5 font-extrabold ${bright ? "group-data-frost/row:rounded-lg group-data-frost/row:bg-white/80 group-data-frost/row:px-1.5 group-data-frost/row:text-[#111114]" : "rounded-lg bg-white/86 px-1.5 text-[#111114]"}`}
+        className={`absolute bottom-7 z-1 ${onSheet ? "left-2.5" : "left-0"}`}
+      >
+        {late}
+      </span>
+      <span
+        className={`absolute bottom-1.5 text-sm leading-5 font-extrabold ${onSheet ? "right-3.5" : "right-0"} ${bright || onSheet ? "group-data-frost/row:rounded-lg group-data-frost/row:bg-white/80 group-data-frost/row:px-1.5 group-data-frost/row:text-[#111114]" : "rounded-lg bg-white/86 px-1.5 text-[#111114]"}`}
       >
         Now{row.left !== null && `, ${formatDrive(row.left)} left here`}
       </span>
@@ -712,7 +809,7 @@ function DraftBar({ draft }: { draft: ShownDraft }) {
   return (
     <div
       id="draft"
-      className={`relative flex min-h-14 scroll-mt-[calc(var(--frame-top)+5rem)] items-center gap-2.75 py-1.5 pr-3 pl-2.25 ${SKY_BAR} border-[1.5px] border-dashed border-[#302c7c]!`}
+      className={`relative flex min-h-14 scroll-mt-[calc(var(--frame-top)+5rem)] items-center gap-2.75 py-1.5 pr-3 pl-0.5 ${SHEET_DASHED} border-[#302c7c]`}
     >
       <Image
         src={draft.picture}

@@ -174,13 +174,13 @@ function DinnerTable({ snow }: { snow: boolean }) {
       </svg>
       <span
         aria-hidden
-        className={`absolute bottom-3 h-[22px] w-[156px] bg-[radial-gradient(closest-side,rgb(40_20_20/0.45),transparent)] ${LEFT_OF_MIDDLE}`}
+        className={`absolute bottom-2 h-[22px] w-[34%] bg-[radial-gradient(closest-side,rgb(40_20_20/0.45),transparent)] ${LEFT_OF_MIDDLE}`}
       />
       <Image
         src={table}
         alt=""
         unoptimized
-        className={`absolute bottom-4 w-[168px] max-w-none ${LEFT_OF_MIDDLE}`}
+        className={`absolute bottom-3 h-[57%] w-auto max-w-none ${LEFT_OF_MIDDLE}`}
       />
     </>
   );
@@ -231,13 +231,13 @@ function Station() {
         <rect y="219" width="370" height="3" fill="#d8ccb8" />
       </svg>
       {/* Two cars, the first one half out of the picture. */}
-      {["-ml-[206px]", "-ml-[53px]"].map((from) => (
+      {["-ml-[159px]", "-ml-[41px]"].map((from) => (
         <Image
           key={from}
           src={train}
           alt=""
           unoptimized
-          className={`absolute bottom-[60px] left-[30%] w-[176px] max-w-none ${from}`}
+          className={`absolute bottom-[60px] left-[30%] w-[136px] max-w-none ${from}`}
         />
       ))}
     </>
@@ -270,7 +270,7 @@ function Landscape({ plan, withRoom }: { plan: Activity; withRoom: boolean }) {
         src={planObject(plan)}
         alt=""
         unoptimized
-        className={`absolute bottom-6 size-40 object-contain ${withRoom ? LEFT_OF_MIDDLE : "left-1/2 -translate-x-1/2"}`}
+        className={`absolute bottom-[9%] aspect-square h-[62%] w-auto object-contain ${withRoom ? LEFT_OF_MIDDLE : "left-1/2 -translate-x-1/2"}`}
       />
     </div>
   );

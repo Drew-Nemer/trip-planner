@@ -38,6 +38,8 @@ type ForWorker =
   | { type: "wait"; waiting: boolean }
   /** The next page is wanted from its copy, not from the app. */
   | { type: "slow" }
+  /** The next page is wanted from the app, and may take a while. */
+  | { type: "newest" }
   /** Save what is out of date, the open page first. */
   | { type: "keep"; open: string; pages: string[]; when: KeepWhen }
   /** Throw away what is kept of one household. */

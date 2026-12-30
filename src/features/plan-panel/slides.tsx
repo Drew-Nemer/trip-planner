@@ -19,11 +19,14 @@ export type Slide = {
 export function Slides({
   slides,
   pale,
+  isTall,
   children,
 }: {
   slides: Slide[];
   /** The colour is gone from a plan that was skipped. */
   pale: boolean;
+  /** Somebody stands in it, and what they wear should be seen. */
+  isTall: boolean;
   /** Laid over whichever one shows, such as the buttons in its corners. */
   children?: ReactNode;
 }) {
@@ -51,7 +54,7 @@ export function Slides({
   };
 
   return (
-    <div className="relative h-[262px] lg:h-[274px]">
+    <div className={`relative ${isTall ? "h-[212px]" : "h-[172px]"}`}>
       <div
         ref={track}
         className={`flex h-full rounded-t-[27px] snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] ${

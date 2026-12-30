@@ -5,6 +5,7 @@ import {
   goesInBag,
   isOrganizer,
   readKind,
+  withInside,
 } from "../bags";
 import { guessCategory } from "../categories";
 import { inNoBag } from "../group";
@@ -106,6 +107,25 @@ export function waitsFor(
     isOrganizer(bag)
       ? guess(item)?.id === bag.id
       : !bag.person_id || !item.person_id || item.person_id === bag.person_id,
+  );
+}
+
+/**
+ * Whether a bag is done: something is meant for it, all of that is in, and
+ * nothing without a bag could still go in it. While things are given a bag one
+ * by one as they are packed, all of it is in after every one of them.
+ */
+export function isDone(
+  bag: BagOnTrip,
+  items: PackingItem[],
+  bags: BagOnTrip[],
+): boolean {
+  const within = withInside(bags, bag.id);
+  const mine = items.filter((item) => within.has(item.bag_id ?? ""));
+  return (
+    mine.length > 0 &&
+    mine.every((item) => item.packed) &&
+    waitsFor(bag, items, bags).length === 0
   );
 }
 

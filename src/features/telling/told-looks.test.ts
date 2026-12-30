@@ -41,7 +41,7 @@ describe("putting a look together", () => {
     const text = "Outfit for dinner Saturday: red dress, black boots, a clutch";
     expect(rows(text)).toMatchInlineSnapshot(`
       [
-        "Red dress, Black boots, and Clutch | Ann’s new look for Dinner, Sat, Mar 6 | New on the packing list: Clutch",
+        "Red dress, Black boots, and Clutch | Ann’s new outfit for Dinner, Sat, Mar 6 | New on the packing list: Clutch",
       ]
     `);
     expect(saving(text)).toMatchInlineSnapshot(`
@@ -70,7 +70,7 @@ describe("putting a look together", () => {
     expect(rows(text)).toMatchInlineSnapshot(`
       [
         "Dinner at Joe Beef | Sun, Mar 7, 7 PM",
-        "Red dress and Gold heels | Ann’s new look for Dinner at Joe Beef, Sun, Mar 7",
+        "Red dress and Gold heels | Ann’s new outfit for Dinner at Joe Beef, Sun, Mar 7",
       ]
     `);
     expect(saving(text).at(-1)).toMatchInlineSnapshot(`
@@ -104,8 +104,8 @@ describe("putting a look together", () => {
       rows("I'm wearing the black dress and gold heels to dinner Friday"),
     ).toMatchInlineSnapshot(`
       [
-        "Black dress and Gold heels | not Red dress and Black boots | On Ann’s look for Dinner at Doc Ponds, Fri, Mar 5",
-        "  Change the look you have / Make another look?",
+        "Black dress and Gold heels | not Red dress and Black boots | On Ann’s outfit for Dinner at Doc Ponds, Fri, Mar 5",
+        "  Change the outfit you have / Make another outfit?",
       ]
     `);
   });
@@ -113,7 +113,7 @@ describe("putting a look together", () => {
   it("asks which dinner", () => {
     expect(rows("Add a scarf to the dinner look")).toMatchInlineSnapshot(`
       [
-        "Red scarf | On Ann’s look for Dinner at Doc Ponds, Fri, Mar 5",
+        "Red scarf | On Ann’s outfit for Dinner at Doc Ponds, Fri, Mar 5",
         "  Dinner at Doc Ponds, Fri, Mar 5 / Dinner, Sat, Mar 6?",
       ]
     `);
@@ -124,29 +124,29 @@ describe("putting a look together", () => {
       rows("I'm wearing the red dress to the spa and Sam is wearing his suit"),
     ).toMatchInlineSnapshot(`
       [
-        "Red dress | Ann’s new look for Spa, Sat, Mar 6",
-        "Blue suit | Sam’s new look for Spa, Sat, Mar 6",
+        "Red dress | Ann’s new outfit for Spa, Sat, Mar 6",
+        "Blue suit | Sam’s new outfit for Spa, Sat, Mar 6",
       ]
     `);
     expect(
       rows("Wearing the red dress and gold heels to the spa, and Sam his suit"),
     ).toMatchInlineSnapshot(`
       [
-        "Red dress and Gold heels | Ann’s new look for Spa, Sat, Mar 6",
-        "Blue suit | Sam’s new look for Spa, Sat, Mar 6",
+        "Red dress and Gold heels | Ann’s new outfit for Spa, Sat, Mar 6",
+        "Blue suit | Sam’s new outfit for Spa, Sat, Mar 6",
       ]
     `);
     expect(
       rows("I'm wearing the red dress and Sam the blue suit to the spa"),
     ).toMatchInlineSnapshot(`
       [
-        "Red dress | Ann’s new look for Spa, Sat, Mar 6",
-        "Blue suit | Sam’s new look for Spa, Sat, Mar 6",
+        "Red dress | Ann’s new outfit for Spa, Sat, Mar 6",
+        "Blue suit | Sam’s new outfit for Spa, Sat, Mar 6",
       ]
     `);
     expect(rows("Wearing Sam Edelman heels to the spa")).toMatchInlineSnapshot(`
       [
-        "Sam Edelman heels | Ann’s new look for Spa, Sat, Mar 6 | New on the packing list: Sam Edelman heels",
+        "Sam Edelman heels | Ann’s new outfit for Spa, Sat, Mar 6 | New on the packing list: Sam Edelman heels",
       ]
     `);
     expect(rows("Zoe is wearing the red dress to dinner")).toEqual([
@@ -157,7 +157,7 @@ describe("putting a look together", () => {
   it("takes a suit apart that is not on the list", () => {
     expect(rows("I'm wearing a navy suit to the spa")).toMatchInlineSnapshot(`
       [
-        "Navy suit jacket and Navy suit trousers | Ann’s new look for Spa, Sat, Mar 6 | New on the packing list: Navy suit jacket and Navy suit trousers",
+        "Navy suit jacket and Navy suit trousers | Ann’s new outfit for Spa, Sat, Mar 6 | New on the packing list: Navy suit jacket and Navy suit trousers",
       ]
     `);
   });
@@ -168,7 +168,7 @@ describe("changing a look", () => {
     const text = "Snow boots instead of the black boots for skating";
     expect(rows(text)).toMatchInlineSnapshot(`
       [
-        "Snow boots | not Black boots | On Ann’s look for Skating, Sat, Mar 6",
+        "Snow boots | not Black boots | On Ann’s outfit for Skating, Sat, Mar 6",
       ]
     `);
     expect(saving(text)).toMatchInlineSnapshot(`
@@ -200,14 +200,14 @@ describe("changing a look", () => {
       ),
     ).toMatchInlineSnapshot(`
       [
-        "Red dress | Ann’s new look for Spa, Sat, Mar 6",
+        "Red dress | Ann’s new outfit for Spa, Sat, Mar 6",
       ]
     `);
     expect(
       rows("I'm wearing a long dress to the spa. Make it green"),
     ).toMatchInlineSnapshot(`
       [
-        "Green long dress | Ann’s new look for Spa, Sat, Mar 6 | New on the packing list: Green long dress",
+        "Green long dress | Ann’s new outfit for Spa, Sat, Mar 6 | New on the packing list: Green long dress",
       ]
     `);
   });
@@ -219,9 +219,9 @@ describe("changing a look", () => {
       ),
     ).toMatchInlineSnapshot(`
       [
-        "Red dress | Off Ann’s look for Dinner at Doc Ponds, Fri, Mar 5",
-        "Red scarf | Ann’s new look for Spa, Sat, Mar 6",
-        "Blue suit | Sam’s new look for Spa, Sat, Mar 6",
+        "Red dress | Off Ann’s outfit for Dinner at Doc Ponds, Fri, Mar 5",
+        "Red scarf | Ann’s new outfit for Spa, Sat, Mar 6",
+        "Blue suit | Sam’s new outfit for Spa, Sat, Mar 6",
       ]
     `);
   });
@@ -233,7 +233,7 @@ describe("changing a look", () => {
       ),
     ).toMatchInlineSnapshot(`
       [
-        "Snow boots | not Black boots | On Ann’s look for Skating, Sat, Mar 6",
+        "Snow boots | not Black boots | On Ann’s outfit for Skating, Sat, Mar 6",
       ]
     `);
   });
@@ -244,7 +244,7 @@ describe("changing a look", () => {
     ).toMatchInlineSnapshot(`
       [
         "Dinner | Sun, Mar 7, 7 PM",
-        "Red dress | Ann’s new look for Dinner, Sun, Mar 7",
+        "Red dress | Ann’s new outfit for Dinner, Sun, Mar 7",
       ]
     `);
   });
@@ -254,12 +254,12 @@ describe("changing a look", () => {
       rows("Actually wear the black dress instead of the red one"),
     ).toMatchInlineSnapshot(`
       [
-        "Black dress | not Red dress | On Ann’s look for Dinner at Doc Ponds, Fri, Mar 5",
+        "Black dress | not Red dress | On Ann’s outfit for Dinner at Doc Ponds, Fri, Mar 5",
       ]
     `);
     expect(rows("Take off the beanie")).toMatchInlineSnapshot(`
       [
-        "Wool beanie | Off Ann’s look for Skating, Sat, Mar 6",
+        "Wool beanie | Off Ann’s outfit for Skating, Sat, Mar 6",
       ]
     `);
   });
@@ -282,7 +282,7 @@ describe("changing a look", () => {
 
   it("says so when there is nothing to do, or it can't be done", () => {
     expect(rows("I'm wearing the red dress to dinner Friday")).toEqual([
-      "? In that look already.",
+      "? In that outfit already.",
     ]);
     const [, docPonds] = PLANS;
     const [, , red] = THINGS;
@@ -290,7 +290,7 @@ describe("changing a look", () => {
       rows("Add a scarf to Friday's outfit", {
         looks: [look("Doc Ponds", [docPonds], [[red]], { locked: true })],
       }),
-    ).toEqual(["? That look is locked. Open its lock on the outfit first."]);
+    ).toEqual(["? That outfit is locked. Open its lock in Outfits first."]);
     expect(rows("I'm wearing the red dress")).toEqual([
       "? Say what it is for, such as “to dinner on Friday”.",
     ]);
@@ -323,7 +323,7 @@ describe("changing how a piece looks", () => {
       rows("I'm wearing the red dress to the spa. Make it velvet"),
     ).toMatchInlineSnapshot(`
       [
-        "Red dress | Ann’s new look for Spa, Sat, Mar 6",
+        "Red dress | Ann’s new outfit for Spa, Sat, Mar 6",
         "Red velvet dress | not Red dress | Looks like this from now on",
       ]
     `);
@@ -354,7 +354,7 @@ describe("changing how a piece looks", () => {
       rows("Change the red dress to the black dress"),
     ).toMatchInlineSnapshot(`
       [
-        "Black dress | not Red dress | On Ann’s look for Dinner at Doc Ponds, Fri, Mar 5",
+        "Black dress | not Red dress | On Ann’s outfit for Dinner at Doc Ponds, Fri, Mar 5",
       ]
     `);
   });
@@ -369,5 +369,5 @@ it("counts looks, not the times one was spoken of", () => {
       heard.map(({ may: [first] }) => first),
       facts().people,
     ),
-  ).toBe("1 look dressed and 1 thing listed");
+  ).toBe("1 outfit dressed and 1 thing listed");
 });

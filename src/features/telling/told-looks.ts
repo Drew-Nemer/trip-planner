@@ -36,7 +36,7 @@ type Target = {
   so?: Dressing;
 };
 
-export const LOCKED = "That look is locked. Open its lock on the outfit first.";
+export const LOCKED = "That outfit is locked. Open its lock in Outfits first.";
 
 /** What the look has on: the choice picked for the day, else its first. */
 function shownIn(view: OutfitView): {
@@ -293,7 +293,7 @@ function dress(
       away.includes(piece) && !pieces.some((one) => isSame(one, piece)),
   );
   if (pieces.length === 0 && gone.length === 0) {
-    return `“${off}” isn’t in that look.`;
+    return `“${off}” isn’t in that outfit.`;
   }
   if (fresh.length === 0 && gone.length === 0) return null;
   if (view && isLocked(view)) return LOCKED;
@@ -402,7 +402,7 @@ export const wear: Way<"wear"> = (
   }
   const found = goingOn(meant, who, before);
   if (found.length === 0) {
-    if (pieces.length === 0) return why("No look has that in it.");
+    if (pieces.length === 0) return why("No outfit has that in it.");
     return why("Say what it is for, such as “to dinner on Friday”.");
   }
   // Dressed from scratch, where something is on already: that, or a second.
@@ -458,6 +458,6 @@ export const wear: Way<"wear"> = (
     return { rows, ...(first.so && { isInstead: true as const }) };
   }
   return steps.includes(null)
-    ? soAlready("In that look already.")
+    ? soAlready("In that outfit already.")
     : why(steps.find((one) => typeof one === "string") ?? "");
 };

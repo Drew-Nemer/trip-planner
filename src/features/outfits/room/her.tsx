@@ -47,16 +47,11 @@ export function Her({ name }: { name: string }) {
     </>
   );
   if (room.bare)
-    return (
-      <div className="relative aspect-[240/560] h-full">
-        <Nobody label={`${name}: nothing on yet`} />
-        {handles}
-      </div>
-    );
+    return <Nobody label={`${name}: nothing on yet`}>{handles}</Nobody>;
   return (
     <OutfitFigure
       pieces={room.onFigure.filter((piece) => !flying.has(piece.id))}
-      label={`${name} look`}
+      label={name}
       styling={room.note}
       figure={room.figure}
     >

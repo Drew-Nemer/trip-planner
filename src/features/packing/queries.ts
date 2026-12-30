@@ -23,12 +23,15 @@ export async function listTicks(
   spaceKey: string,
   tripId: string,
 ): Promise<
-  Pick<PackingItem, "id" | "packed" | "packed_at" | "home" | "home_at">[]
+  Pick<
+    PackingItem,
+    "id" | "quantity" | "bag_id" | "packed" | "packed_at" | "home" | "home_at"
+  >[]
 > {
   return unwrap(
     await db(spaceKey)
       .from("packing_items")
-      .select("id, packed, packed_at, home, home_at")
+      .select("id, quantity, bag_id, packed, packed_at, home, home_at")
       .eq("trip_id", tripId),
   );
 }

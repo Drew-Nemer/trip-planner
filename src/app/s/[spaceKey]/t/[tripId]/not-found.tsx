@@ -22,10 +22,10 @@ export default function NotFound() {
       scene={seen?.scene}
       strip={seen?.name}
       objects={[{ picture: suitcase, width: 230 }]}
-      title="This look isn’t here any more"
+      title="This outfit isn’t here any more"
       actions={
         <Link href={routes.outfits(spaceKey, tripId)} className={SCENE_BUTTON}>
-          All looks
+          All outfits
         </Link>
       }
     >

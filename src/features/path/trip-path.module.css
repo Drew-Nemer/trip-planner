@@ -130,22 +130,24 @@
   cursor: grabbing;
   transform: translateX(-50%) translateY(-7px) scale(1.12);
 }
-.turn {
+/* Other clothes come up softly. Never from a smaller size: Safari keeps a
+   drawing with a filter as large as it was at first, and stretches it. */
+.outfit {
   position: relative;
   display: block;
   height: 100%;
-  animation: turn 180ms ease-out;
+  animation: outfit 180ms ease-out;
 }
-.turn[data-still] {
+.outfit[data-still] {
   animation: none;
 }
-.turn > * {
+.outfit > * {
   width: auto;
   height: 100%;
 }
-@keyframes turn {
+@keyframes outfit {
   from {
-    transform: scaleX(0.05);
+    opacity: 0.25;
   }
 }
 

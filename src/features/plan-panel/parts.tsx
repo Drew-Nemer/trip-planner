@@ -1,81 +1,132 @@
 "use client";
 
-import { Check, type LucideIcon, Pencil } from "lucide-react";
+import { Check, ChevronRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** Changes are kept as they are made, so this only goes back. */
+/**
+ * Changes are kept as they are made, so this only goes back. It stays at the
+ * top while the card is rolled, as it is once the keyboard takes half the
+ * screen.
+ */
 export function DoneButton({ onDone }: { onDone: () => void }) {
   return (
-    <button
-      type="button"
-      className="press absolute top-3.5 right-3 z-10 flex h-[42px] cursor-pointer items-center gap-1.5 rounded-[14px] bg-[#111114] pr-4 pl-3 text-[15px] font-extrabold text-white before:absolute before:-inset-1"
-      // The field being typed in keeps the cursor until the tap has landed.
-      // Saving it on the way could grow the card and move Done from under it.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onDone}
-    >
-      <Check className="size-[19px]" strokeWidth={2.8} aria-hidden /> Done
-    </button>
+    <div className="sticky top-3.5 z-10 -mt-0.5 -mr-1 flex h-0.5 justify-end">
+      <button
+        type="button"
+        className="press relative flex h-[42px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[14px] bg-[#111114] pr-4 pl-3 text-[15px] font-extrabold text-white before:absolute before:-inset-1"
+        // The field being typed in keeps the cursor until the tap has landed.
+        // Saving it on the way could grow the card and move Done from under it.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onDone}
+      >
+        <Check className="size-[19px]" strokeWidth={2.8} aria-hidden /> Done
+      </button>
+    </div>
+  );
+}
+
+/** What a row of the opened plan looks like, for one that isn't a button. */
+export const ROW =
+  "flex min-h-14 w-full min-w-0 flex-1 items-center gap-[13px] py-1.5 text-left";
+
+/** A picture, what is known, and a word about it. */
+export function RowFace({
+  icon: Icon,
+  picture,
+  title,
+  detail,
+  isUrgent = false,
+  opens,
+}: {
+  icon?: LucideIcon;
+  /** A drawing in the place of the icon. */
+  picture?: ReactNode;
+  title: string;
+  detail?: ReactNode;
+  /** What stands under it still has to be done. */
+  isUrgent?: boolean;
+  /** An arrow says that a tap opens it. */
+  opens: boolean;
+}) {
+  return (
+    <>
+      <span
+        aria-hidden
+        className="grid size-[25px] shrink-0 place-items-center text-[#302c7c]"
+      >
+        {Icon ? <Icon className="size-[23px]" strokeWidth={2} /> : picture}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="as-typed line-clamp-2 text-[16.5px] leading-[21px] font-bold break-words">
+          {title}
+        </span>
+        {detail && (
+          <span
+            className={`as-typed line-clamp-2 text-[13.5px] leading-[18px] break-words ${
+              isUrgent
+                ? "font-bold text-[var(--to-pack-ink,#b3270f)]"
+                : "font-semibold text-muted-foreground"
+            }`}
+          >
+            {detail}
+          </span>
+        )}
+      </span>
+      {opens && <Opens />}
+    </>
   );
 }
 
 /**
  * One thing known about a plan. A tap opens only that. A row with a second
- * button has no pencil: a small one right beside "Directions" is easy to
- * miss, and missing it leaves the app.
+ * button has no arrow: a small one right beside "Directions" is easy to miss,
+ * and missing it leaves the app.
  */
 export function EditRow({
-  icon: Icon,
-  title,
-  detail,
   first = false,
   aside,
+  label,
   onOpen,
-}: {
-  icon: LucideIcon;
-  title: string;
-  detail?: string | null;
+  ...face
+}: Omit<Parameters<typeof RowFace>[0], "opens"> & {
   first?: boolean;
-  /** A second button on the row, such as one that copies. */
+  /** A second button on the row, such as one that calls. */
   aside?: ReactNode;
-  onOpen: () => void;
+  /** What a tap does, where the words on the row don't say it. */
+  label?: string;
+  /** Left out for one that can't be changed. */
+  onOpen?: () => void;
 }) {
   return (
-    <li
-      className={`flex items-center ${first ? "" : "border-t border-[#111114]/10"}`}
-    >
-      <button
-        type="button"
-        className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-[13px] py-1.5 text-left"
-        onClick={onOpen}
-      >
-        <Icon
-          className="size-[23px] shrink-0 text-[#302c7c]"
-          strokeWidth={2}
-          aria-hidden
-        />
-        <span className="min-w-0 flex-1">
-          <span className="as-typed line-clamp-2 text-[16.5px] leading-[21px] font-bold break-words">
-            {title}
-          </span>
-          {detail && (
-            <span className="as-typed line-clamp-2 text-[13.5px] leading-[18px] font-semibold break-words text-muted-foreground">
-              {detail}
-            </span>
-          )}
-        </span>
-        {!aside && <Pen />}
-      </button>
+    <li className={`flex items-center ${first ? "" : LINE}`}>
+      {onOpen ? (
+        <button
+          type="button"
+          aria-description={label}
+          className={`${ROW} cursor-pointer`}
+          onClick={onOpen}
+        >
+          <RowFace {...face} opens={!aside} />
+        </button>
+      ) : (
+        <div className={ROW}>
+          <RowFace {...face} opens={false} />
+        </div>
+      )}
       {aside}
     </li>
   );
 }
 
-export function Pen() {
+/** Between two rows. */
+export const LINE = "border-t border-[#111114]/10";
+
+/** At the end of a row: a tap opens it. */
+export function Opens() {
   return (
-    <Pencil
-      className="size-[18px] shrink-0 text-[#8a8a96]"
-      strokeWidth={1.9}
+    <ChevronRight
+      className="size-5 shrink-0 text-[#8a8a96]"
+      strokeWidth={2.2}
       aria-hidden
     />
   );

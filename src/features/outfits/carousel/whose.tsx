@@ -51,7 +51,7 @@ export function Whose({
     <DropdownMenu>
       <DropdownMenuTrigger
         className="strip-tool pr-1.5 pl-1"
-        aria-label={`Whose looks: ${all ? together : now[0]?.name}. Change it.`}
+        aria-label={`Whose outfits: ${all ? together : now[0]?.name}. Change it.`}
       >
         <span className="flex -space-x-2" aria-hidden>
           {now.slice(0, 3).map(({ id, figure }) => (

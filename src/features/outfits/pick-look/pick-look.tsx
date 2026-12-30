@@ -152,7 +152,7 @@ export function PickLook({
   const title = whose ? `${whose}, for ${plan.title}` : `For ${plan.title}`;
   return (
     <SmallPanel
-      label={`Pick a look: ${title}`}
+      label={`Pick an outfit: ${title}`}
       title={
         <div className="flex items-start gap-2.5">
           {going.length > 1 && wearer && (
@@ -184,11 +184,11 @@ export function PickLook({
     >
       <Rail
         key={who}
-        label={whose ? `${whose}’s looks` : "Looks"}
+        label={whose ? `${whose}’s outfits` : "Outfits"}
         className="mx-1.5 mt-2"
       >
         <Tile
-          name="New look"
+          name="New outfit"
           disabled={isBusy}
           isPending={isStarting}
           onTap={() => start(plan.id, who)}
@@ -240,7 +240,7 @@ function NextPerson({
   return (
     <button
       type="button"
-      aria-label={`Show ${next.name}’s looks`}
+      aria-label={`Show ${next.name}’s outfits`}
       className="press relative -my-0.5 -ml-1 h-11 w-13 shrink-0 cursor-pointer"
       onClick={() => onTurn(next.id)}
     >

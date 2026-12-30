@@ -83,7 +83,7 @@ export function Clothes({
   return (
     <ul
       aria-label="What to wear"
-      className={`mt-4 grid grid-cols-6 gap-[9px] ${labelled ? "mb-3" : ""}`}
+      className={`mt-0.5 grid grid-cols-6 gap-[9px] ${labelled ? "mb-3" : ""}`}
     >
       {row.map((piece) => (
         <li key={piece.id} className="relative">

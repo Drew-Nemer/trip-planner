@@ -85,7 +85,7 @@ export function Row({ children }: { children: ReactNode }) {
       {more.left && (
         <button
           type="button"
-          aria-label="Earlier looks"
+          aria-label="Earlier outfits"
           className={`${frost("button")} ${styles.slide}`}
           data-side="left"
           onClick={() => slide(-1)}
@@ -96,7 +96,7 @@ export function Row({ children }: { children: ReactNode }) {
       {more.right && (
         <button
           type="button"
-          aria-label="Later looks"
+          aria-label="Later outfits"
           className={`${frost("button")} ${styles.slide}`}
           data-side="right"
           onClick={() => slide(1)}

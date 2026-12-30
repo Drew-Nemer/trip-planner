@@ -114,7 +114,7 @@ export function StopCard({
 }
 
 /** The first picture that loads, or the icon. */
-function Scene({
+export function Scene({
   sources,
   icon: Icon,
   tint,
