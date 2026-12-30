@@ -4,7 +4,7 @@ import { z } from "zod";
 import { bothNotes } from "@/features/outfits/both-notes";
 import { getTrip } from "@/features/trips/queries";
 import type { Todo } from "@/lib/database.types";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { db, TAKEN, unwrap, unwrapRow } from "@/lib/db";
 import { day, id, text } from "@/lib/forms";
 import { refresh } from "@/lib/refresh";
 
@@ -14,22 +14,25 @@ export async function addTodo(
   tripId: string,
   input: string,
   due: string | null = null,
+  /** The id it gets, made on the phone: see `sendOnce`. */
+  as?: string,
 ): Promise<string | null> {
   const title = input.trim().slice(0, 160);
   if (!title) return null;
   const trip = await getTrip(spaceKey, tripId);
-  const { id: added } = unwrapRow(
-    await db(spaceKey)
-      .from("todos")
-      .insert({
-        title,
-        due_date: day.nullable().parse(due),
-        trip_id: trip.id,
-        space_id: trip.space_id,
-      })
-      .select("id")
-      .single(),
-  );
+  const made = await db(spaceKey)
+    .from("todos")
+    .insert({
+      ...(as && { id: id.parse(as) }),
+      title,
+      due_date: day.nullable().parse(due),
+      trip_id: trip.id,
+      space_id: trip.space_id,
+    })
+    .select("id")
+    .single();
+  const isThere = as !== undefined && made.error?.code === TAKEN;
+  const added = isThere ? as : unwrapRow(made).id;
   refresh();
   return added;
 }

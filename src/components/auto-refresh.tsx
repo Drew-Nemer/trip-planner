@@ -10,7 +10,7 @@ import { isSavedCopy } from "@/features/support/saved-copy";
 import { begin, isUnderway } from "@/features/support/underway";
 import { wouldLoad } from "@/features/support/would-load";
 import { checkConnection, isOutdated } from "./connection";
-import { SAVED } from "./save-failed";
+import { MAYBE_SAVED, SAVED } from "./save-failed";
 
 /** Fired on the window when the other phone's changes came in. */
 export const CAUGHT_UP = "trip-caught-up";
@@ -58,7 +58,7 @@ export function AutoRefresh({
   useEffect(() => {
     let asking = false;
     let askedAt = 0;
-    /** Something was sent from here that the page doesn't show yet. */
+    /** Something was sent from here that the page may not show yet. */
     let owed = false;
     /** Another page came on screen, and that may be one from memory. */
     let moved = false;
@@ -126,10 +126,13 @@ export function AutoRefresh({
       void sendOutboxes(spaceKey);
       void ask();
     };
-    const sent = () => {
-      window.dispatchEvent(new Event(SAVED));
+    const owe = () => {
       owed = true;
       void ask();
+    };
+    const sent = () => {
+      window.dispatchEvent(new Event(SAVED));
+      owe();
     };
     look.current = () => {
       moved = true;
@@ -140,12 +143,15 @@ export function AutoRefresh({
     document.addEventListener("visibilitychange", back);
     window.addEventListener("online", back);
     window.addEventListener(TICKS_SENT, sent);
+    // "Look before you try again", so there has to be something to see.
+    window.addEventListener(MAYBE_SAVED, owe);
     return () => {
       clearInterval(timer);
       clearTimeout(again);
       document.removeEventListener("visibilitychange", back);
       window.removeEventListener("online", back);
       window.removeEventListener(TICKS_SENT, sent);
+      window.removeEventListener(MAYBE_SAVED, owe);
     };
   }, [router, spaceKey]);
 

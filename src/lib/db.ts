@@ -24,6 +24,9 @@ export function db(spaceKey: string) {
   );
 }
 
+/** The code of the error when a new row's id is there already. */
+export const TAKEN = "23505";
+
 /** Returns a query's rows, or throws its error so a failed read never renders as "nothing here". */
 export function unwrap<T>(result: {
   data: T | null;

@@ -22,7 +22,6 @@ import { useKeysFirst } from "@/components/use-keys-first";
 import { SLOW_MS, useLasting } from "@/components/use-lasting";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
-import { addReadPlans } from "@/features/confirmations/actions";
 import { countShown, hasSeen, markSeen } from "@/features/guide/seen";
 import { pictureIn } from "@/features/photos/copied";
 import { mapLinkIn } from "@/features/places/map-link";
@@ -39,7 +38,7 @@ import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { AddConfirmation } from "./add-confirmation";
 import styles from "./add-panel.module.css";
-import { savedBookings } from "./added-bookings";
+import { saveBookings } from "./added-bookings";
 import {
   type Adds,
   type Asked,
@@ -602,9 +601,8 @@ export function AddPanel(to: AddingTo) {
             note={several.note}
             days={days}
             onAdd={async (plans) => {
-              const did = await addReadPlans(spaceKey, tripId, plans);
               setDone({
-                ...savedBookings(spaceKey, tripId, did),
+                ...(await saveBookings(spaceKey, tripId, plans)),
                 adds: "plan",
                 typed: "",
                 bringBack: () => {},
