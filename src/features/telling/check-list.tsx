@@ -24,6 +24,7 @@ import {
   answered,
   asksDay,
   asksIfNew,
+  headingAbove,
   isOpen,
   leftToSay,
   picked,
@@ -35,7 +36,7 @@ import {
 import { saveTold } from "./save-told";
 import type { Step } from "./steps";
 import { PickToldPlace, type Places, ToldPlace } from "./told-place";
-import { answerFor, savedWords, wordsFor } from "./words";
+import { answerFor, isUnclear, savedWords, wordsFor } from "./words";
 
 const PROBLEM = "text-[#a3260f]";
 const isAsking = (row: Row) => !row.isLeftOut && isOpen(row);
@@ -84,12 +85,11 @@ function pictureOf(step: Step): ReactNode {
       />
     );
   }
-  const drawnAs = (name: string) => (
-    <Drawn
-      item={{ name, category: guessCategory(name), look: null, slot: null }}
-    />
+  const drawnAs = (name: string, category = guessCategory(name)) => (
+    <Drawn item={{ name, category, look: null, slot: null }} />
   );
-  if (step.do === "pack") return drawnAs(step.name);
+  if (step.do === "pack") return drawnAs(step.name, step.group);
+  if (step.do === "amount") return <Drawn item={step.item} />;
   if (step.do === "restyle") {
     const { item, name, look } = step;
     return <Drawn item={{ ...item, name, look }} />;
@@ -225,6 +225,7 @@ export function CheckList({
             // biome-ignore lint/suspicious/noArrayIndexKey: two can read the same, and none ever moves
             key={at}
             row={row}
+            heading={headingAbove(rows, at)}
             days={around.days}
             people={people}
             bags={bags}
@@ -313,6 +314,7 @@ export function CheckList({
 
 function ToldRow({
   row,
+  heading,
   days,
   people,
   bags,
@@ -325,6 +327,8 @@ function ToldRow({
   children,
 }: {
   row: Row;
+  /** What it and those after it are: "Hair", "Skin". */
+  heading: string | null;
   days: string[];
   people: Named[];
   bags: Named[];
@@ -349,7 +353,11 @@ function ToldRow({
             ...wordsFor(may[0], people),
             problem: "Change this one, or add another?",
           }
-        : { title: `“${said}”`, detail: "", problem: "Which one do you mean?" };
+        : {
+            title: `“${said}”`,
+            detail: "",
+            problem: isUnclear(may) ? "What is it?" : "Which one do you mean?",
+          };
   const canOpen =
     !isLeftOut && (isQuestion || step?.do === "plan" || step?.do === "pack");
   const showsAnswers = !isLeftOut && isQuestion && (isOpened || !step);
@@ -403,89 +411,96 @@ function ToldRow({
   );
   const line = "flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-2.5 text-left";
   return (
-    <li className="rounded-[1.1875rem] bg-card">
-      <div className="flex">
-        {canOpen ? (
+    <li>
+      {heading && (
+        <h3 className="as-typed px-1.5 pt-2 pb-1.5 text-sm font-bold text-muted-foreground">
+          {heading}
+        </h3>
+      )}
+      <div className="rounded-[1.1875rem] bg-card">
+        <div className="flex">
+          {canOpen ? (
+            <button
+              type="button"
+              aria-expanded={isOpened}
+              onClick={onOpen}
+              className={`${line} cursor-pointer rounded-l-[1.1875rem]`}
+            >
+              {about}
+            </button>
+          ) : (
+            <div className={line}>{about}</div>
+          )}
           <button
             type="button"
-            aria-expanded={isOpened}
-            onClick={onOpen}
-            className={`${line} cursor-pointer rounded-l-[1.1875rem]`}
+            aria-label={`${isLeftOut ? "Put back" : "Leave out"} ${words.title}`}
+            onClick={onLeaveOut}
+            className="grid w-12 shrink-0 cursor-pointer place-items-center rounded-r-[1.1875rem] text-muted-foreground"
           >
-            {about}
+            {isLeftOut ? (
+              <Undo2 className="size-5" strokeWidth={2.2} aria-hidden />
+            ) : (
+              <X className="size-5" strokeWidth={2.2} aria-hidden />
+            )}
           </button>
-        ) : (
-          <div className={line}>{about}</div>
+        </div>
+        {showsAnswers && (
+          <div className="flex flex-wrap gap-1.5 px-2.5 pb-2.5">
+            {may.map((one, at) => (
+              <button
+                // biome-ignore lint/suspicious/noArrayIndexKey: none ever moves
+                key={at}
+                type="button"
+                aria-pressed={row.at === at}
+                onClick={() => onAnswer(at)}
+                className="press as-typed min-h-11 cursor-pointer rounded-2xl border border-foreground/20 bg-glass-strong px-3.5 py-2 text-left text-[0.95rem] leading-tight font-bold hover:border-foreground/40 aria-pressed:border-foreground"
+              >
+                {answerFor(one, may)}
+              </button>
+            ))}
+          </div>
         )}
-        <button
-          type="button"
-          aria-label={`${isLeftOut ? "Put back" : "Leave out"} ${words.title}`}
-          onClick={onLeaveOut}
-          className="grid w-12 shrink-0 cursor-pointer place-items-center rounded-r-[1.1875rem] text-muted-foreground"
-        >
-          {isLeftOut ? (
-            <Undo2 className="size-5" strokeWidth={2.2} aria-hidden />
-          ) : (
-            <X className="size-5" strokeWidth={2.2} aria-hidden />
-          )}
-        </button>
-      </div>
-      {showsAnswers && (
-        <div className="flex flex-wrap gap-1.5 px-2.5 pb-2.5">
-          {may.map((one, at) => (
-            <button
-              // biome-ignore lint/suspicious/noArrayIndexKey: none ever moves
-              key={at}
-              type="button"
-              aria-pressed={row.at === at}
-              onClick={() => onAnswer(at)}
-              className="press as-typed min-h-11 cursor-pointer rounded-2xl border border-foreground/20 bg-glass-strong px-3.5 py-2 text-left text-[0.95rem] leading-tight font-bold hover:border-foreground/40 aria-pressed:border-foreground"
-            >
-              {answerFor(one, may)}
-            </button>
-          ))}
-        </div>
-      )}
-      {!isLeftOut && isOpened && step?.do === "pack" && (
-        <div className="flex flex-wrap gap-1.5 px-2.5 pb-2.5">
-          <WhoChip
-            people={people}
-            who={step.who}
-            nobody="Shared"
-            each
-            onPick={(who) => onStep({ ...step, who })}
-          />
-          <BagChip
-            bags={bags}
-            bag={step.bag?.id ?? null}
-            onPick={(id) =>
-              onStep({
-                ...step,
-                bag: bags.find((bag) => bag.id === id) ?? null,
-              })
-            }
-          />
-        </div>
-      )}
-      {!isLeftOut && step?.do === "plan" && (
-        <div className="flex flex-wrap gap-1.5 px-2.5 pb-2.5 empty:hidden">
-          {(isOpened || step.outside) && (
-            <PlanChips
-              draft={step.draft}
-              days={days}
-              isBooked={false}
-              onPick={onPick}
+        {!isLeftOut && isOpened && step?.do === "pack" && (
+          <div className="flex flex-wrap gap-1.5 px-2.5 pb-2.5">
+            <WhoChip
+              people={people}
+              who={step.who}
+              nobody="Shared"
+              each
+              onPick={(who) => onStep({ ...step, who })}
             />
-          )}
-          {!isOpened && !step.outside && needsTime(step.draft) && (
-            <PartAnswers onPick={onPick} />
-          )}
-          {!step.outside && (
-            <StayAnswers draft={step.draft} days={days} onPick={onPick} />
-          )}
-          {children(step)}
-        </div>
-      )}
+            <BagChip
+              bags={bags}
+              bag={step.bag?.id ?? null}
+              onPick={(id) =>
+                onStep({
+                  ...step,
+                  bag: bags.find((bag) => bag.id === id) ?? null,
+                })
+              }
+            />
+          </div>
+        )}
+        {!isLeftOut && step?.do === "plan" && (
+          <div className="flex flex-wrap gap-1.5 px-2.5 pb-2.5 empty:hidden">
+            {(isOpened || step.outside) && (
+              <PlanChips
+                draft={step.draft}
+                days={days}
+                isBooked={false}
+                onPick={onPick}
+              />
+            )}
+            {!isOpened && !step.outside && needsTime(step.draft) && (
+              <PartAnswers onPick={onPick} />
+            )}
+            {!step.outside && (
+              <StayAnswers draft={step.draft} days={days} onPick={onPick} />
+            )}
+            {children(step)}
+          </div>
+        )}
+      </div>
     </li>
   );
 }

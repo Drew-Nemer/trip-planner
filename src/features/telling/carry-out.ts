@@ -28,9 +28,11 @@ import { setPieceLook } from "@/features/outfits/look-actions";
 import * as packing from "@/features/packing/actions";
 import { forLeg, type Leg, legOf, placeOf } from "@/features/packing/leg";
 import { listPackingItems } from "@/features/packing/queries";
+import { nameKey } from "@/features/packing/words";
 import { addTodo, deleteTodo } from "@/features/todos/actions";
 import { getTrip } from "@/features/trips/queries";
-import type { Deed, ToWear } from "./deeds";
+import { db } from "@/lib/db";
+import type { Deed, Groups, ToWear } from "./deeds";
 
 type On = { spaceKey: string; tripId: string };
 
@@ -51,6 +53,7 @@ type Was = {
   pack: Packed;
   get: string[];
   place: { leg: Leg; places: ReturnType<typeof placeOf>[] };
+  amount: { id: string; quantity: number }[];
   leave: string[];
   wear: Dressed;
   restyle: { id: string } & Restyled;
@@ -68,6 +71,40 @@ export class Refused extends Error {}
 
 const isLeft = (ids: string[]) =>
   ids.map((id) => ({ id, home: "left" }) as const);
+
+/**
+ * Files what the app doesn't know by its name. It is saved by now, so what
+ * can't be filed only stays under "Other".
+ */
+async function putInGroups(spaceKey: string, ids: string[], groups?: Groups) {
+  if (!groups || ids.length === 0) return;
+  const client = db(spaceKey);
+  const known = new Map(
+    Object.entries(groups).map(([name, group]) => [nameKey(name), group]),
+  );
+  const { data, error } = await client
+    .from("packing_items")
+    .select("id, name, category")
+    .in("id", ids);
+  if (error) return;
+  const byGroup = Map.groupBy(
+    data.filter(({ category }) => category === "other"),
+    ({ name }) => known.get(nameKey(name)),
+  );
+  await Promise.all(
+    [...byGroup].map(([category, some]) =>
+      category
+        ? client
+            .from("packing_items")
+            .update({ category })
+            .in(
+              "id",
+              some.map(({ id }) => id),
+            )
+        : null,
+    ),
+  );
+}
 
 /** The plan or the day a new look is for, with the plan's id once it has one. */
 function outfitFor(to: ToWear["to"], done: DoneDeed[]): OutfitFor {
@@ -121,15 +158,35 @@ const CARRY: {
     undo: ({ spaceKey }, was) => restorePlan(spaceKey, was),
   },
   pack: {
-    save: ({ spaceKey, tripId }, { who, to }) =>
-      addThings(spaceKey, tripId, who, to),
+    save: async ({ spaceKey, tripId }, { who, to, groups }) => {
+      const did = await addThings(spaceKey, tripId, who, to);
+      await putInGroups(spaceKey, did.added, groups);
+      return did;
+    },
     undo: ({ spaceKey }, was) => takeThingsOut(spaceKey, was),
   },
   get: {
-    save: ({ spaceKey, tripId }, { who, to }) =>
-      packing.addThings(spaceKey, tripId, who, to, "home"),
+    save: async ({ spaceKey, tripId }, { who, to, groups }) => {
+      const added = await packing.addThings(spaceKey, tripId, who, to, "home");
+      await putInGroups(spaceKey, added, groups);
+      return added;
+    },
     undo: async ({ spaceKey }, was) => {
       if (was.length > 0) await packing.removeItems(spaceKey, was);
+    },
+  },
+  amount: {
+    save: async ({ spaceKey, tripId }, { id, quantity }) => {
+      const items = await listPackingItems(spaceKey, tripId);
+      const was = items.filter((item) => item.id === id);
+      await packing.setAmounts(
+        spaceKey,
+        was.map((item) => ({ id: item.id, quantity })),
+      );
+      return was.map((item) => ({ id: item.id, quantity: item.quantity }));
+    },
+    undo: async ({ spaceKey }, was) => {
+      if (was.length > 0) await packing.setAmounts(spaceKey, was);
     },
   },
   place: {
