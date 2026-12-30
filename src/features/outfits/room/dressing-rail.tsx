@@ -205,6 +205,9 @@ function PartRail({ rod, head, empty }: RailLooks) {
   );
 }
 
+/** Time to see her in it, and which piece hangs there now. */
+const TO_SEE_IT = 800;
+
 /**
  * A look dressed from nothing: what suits the plan hangs first, then all the
  * rest. It stays while piece after piece goes on, so the shoes are as near as
@@ -213,7 +216,7 @@ function PartRail({ rod, head, empty }: RailLooks) {
 function FirstRail({ occasion, ...looks }: RailLooks & { occasion: Occasion }) {
   const room = useRoom();
   // What goes on leaves the rail, and the next piece hangs under the finger.
-  const { watch, isAgain, changed } = useSecondTap();
+  const { watch, isAgain, changed } = useSecondTap(TO_SEE_IT);
   return (
     <div {...watch}>
       <ForThePlan occasion={occasion}>

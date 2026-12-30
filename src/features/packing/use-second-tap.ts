@@ -6,10 +6,11 @@ import { secondTaps } from "./second-tap";
 /**
  * For a row that moves up when something is taken from it. Spread `watch` on
  * what is around the row, ask `isAgain` before acting on a tap, and say
- * `changed` when it did something. Keys are never held back.
+ * `changed` when it did something. Keys are never held back. `soon` is how
+ * long a tap in the same place is the same one, in milliseconds.
  */
-export function useSecondTap() {
-  const [taps] = useState(() => secondTaps());
+export function useSecondTap(soon?: number) {
+  const [taps] = useState(() => secondTaps(undefined, soon));
   const pressed = useRef({ x: 0, y: 0 });
   const again = useRef(false);
   return {
