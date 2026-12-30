@@ -66,7 +66,7 @@ export function NotComing() {
                   const was = droppedOf([item]);
                   run(
                     `${item.name} is coming after all`,
-                    () => setComing(spaceKey, was, true),
+                    () => setComing(spaceKey, was, true, true),
                     () => setComing(spaceKey, was, false),
                   );
                 }}

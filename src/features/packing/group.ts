@@ -1,13 +1,7 @@
 import { groupByPerson } from "@/features/spaces/by-person";
-import type {
-  Bag,
-  PackingCategory,
-  PackingItem,
-  Person,
-} from "@/lib/database.types";
+import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { type BagOnTrip, sortBags } from "./bags";
-import { PACKING_CATEGORIES, PACKING_CATEGORY_VALUES } from "./categories";
-import { kindOf, kindsOf } from "./words";
+import { byKind, underHeadings } from "./headings";
 
 /** Whose items to show: everyone's, one person's, or the shared ones. */
 export type Who = "all" | "shared" | (string & {});
@@ -23,9 +17,9 @@ export function inNoBag(items: PackingItem[], bags: Bag[]): PackingItem[] {
   return items.filter((item) => !bags.some((bag) => bag.id === item.bag_id));
 }
 
-/** Still-to-pack items first, then alphabetical, so the work left is on top. */
+/** Still-to-pack items first, alike things together, so the work left is on top. */
 function byWorkLeft(a: PackingItem, b: PackingItem): number {
-  return Number(a.packed) - Number(b.packed) || a.name.localeCompare(b.name);
+  return Number(a.packed) - Number(b.packed) || byWhatItIs(a, b);
 }
 
 export function progress(items: PackingItem[]) {
@@ -38,19 +32,8 @@ export function progress(items: PackingItem[]) {
 }
 
 /** By kind of thing, in the order of the list, and by name in each. */
-function byWhatItIs(a: PackingItem, b: PackingItem): number {
-  const place = ({ name, category }: PackingItem) => {
-    const kind = kindOf(name, category);
-    const kinds = kindsOf(category);
-    return [
-      PACKING_CATEGORY_VALUES.indexOf(category),
-      kind ? kinds.indexOf(kind) : kinds.length,
-    ];
-  };
-  const [ofA, kindA] = place(a);
-  const [ofB, kindB] = place(b);
-  return ofA - ofB || kindA - kindB || a.name.localeCompare(b.name);
-}
+export const byWhatItIs = (a: PackingItem, b: PackingItem): number =>
+  byKind(a, b) || a.name.localeCompare(b.name);
 
 /** More than these at once are a whole list, which is put in order. */
 const A_FEW = 8;
@@ -126,8 +109,7 @@ const ORDERS: Record<PackingSort, (a: PackingItem, b: PackingItem) => number> =
   };
 
 /**
- * A run of items under one small heading inside a group: a pocket of a bag,
- * or a kind of thing in a category (underwear and hosiery, hair tools).
+ * A run of items under one small heading inside a group: a pocket of a bag.
  */
 export type PackingSection = {
   key: string;
@@ -166,40 +148,9 @@ function block(
 
 const alphabetical = (a: string, b: string) => a.localeCompare(b);
 
-/** A category shorter than this reads fine as one run. */
-const SPLIT_FROM = 6;
-
 /**
- * Splits a long category into its kinds, worked out from each thing's name,
- * with whatever the name gives no clue about last. A short category, or one
- * that holds a single kind, stays flat: a heading over two things is noise.
- */
-function byKind(
-  items: PackingItem[],
-  category: PackingCategory,
-): PackingSection[] {
-  const flat = [{ key: "all", label: null, items }];
-  if (items.length < SPLIT_FROM) return flat;
-  const filed = items.map((item) => ({
-    item,
-    kind: kindOf(item.name, category)?.key ?? null,
-  }));
-  const of = (kind: string | null) =>
-    filed.filter((entry) => entry.kind === kind).map((entry) => entry.item);
-  const sections = [
-    ...kindsOf(category).map((kind) => ({
-      key: `kind:${kind.key}`,
-      label: kind.label,
-      items: of(kind.key),
-    })),
-    { key: "kind:other", label: "Other", items: of(null) },
-  ].filter((section) => section.items.length > 0);
-  return sections.length > 1 ? sections : flat;
-}
-
-/**
- * Lays the list out for a view. As a list, a long category is split into
- * its kinds. By bag, the things not in a bag yet come first, as the pile
+ * Lays the list out for a view. As a list, things stand under one plain
+ * heading each, alike things together. By bag, the things not in a bag yet come first, as the pile
  * still to be put somewhere, then every bag that is coming on the trip, empty
  * ones too, each split into its pockets with the loose items on top.
  */
@@ -225,15 +176,11 @@ export function layOutPacking(
     );
   }
   if (view === "list") {
-    return PACKING_CATEGORY_VALUES.flatMap((category) => {
-      const here = items.filter((item) => item.category === category);
-      if (here.length === 0) return [];
-      return block(
-        category,
-        PACKING_CATEGORIES[category].label,
-        byKind(here.sort(order), category),
-      );
-    });
+    return underHeadings(items).map((heading) =>
+      block(heading.key, heading.label, [
+        { key: "all", label: null, items: heading.items.sort(order) },
+      ]),
+    );
   }
   const loose = inNoBag(items, bags).sort(order);
   return [

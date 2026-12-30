@@ -230,6 +230,65 @@ describe("a line that was dictated without a pause", () => {
     expect(parseQuickAdd(line)).toHaveLength(1);
   });
 
+  it.each([
+    // Something nobody planned for doesn't glue the others together.
+    [
+      "toothbrush toothpaste deodorant face wash razor tampons and q tips",
+      [
+        "Toothbrush",
+        "Toothpaste",
+        "Deodorant",
+        "Face wash",
+        "Razor",
+        "Tampons",
+        "Q tips",
+      ],
+    ],
+    [
+      "tights nylons leggings hoobastank",
+      ["Tights", "Nylons", "Leggings", "Hoobastank"],
+    ],
+    [
+      "foundation concealer mascara and a paper crown",
+      ["Foundation", "Concealer", "Mascara", "Paper crown"],
+    ],
+    [
+      "wine opener lighter blanket for the bus dog food iPad charger",
+      [
+        "Wine opener",
+        "Lighter",
+        "Blanket for the bus",
+        "Dog food",
+        "iPad charger",
+      ],
+    ],
+    [
+      "electric toothbrush toothpaste floss lip balm",
+      ["Electric toothbrush", "Toothpaste", "Floss", "Lip balm"],
+    ],
+    // What a thing is for ends where the next thing starts.
+    [
+      "bathing suit for the hot tub flip flops",
+      ["Bathing suit for the hot tub", "Flip flops"],
+    ],
+    ["snacks for the bus gum", ["Snacks for the bus", "Gum"]],
+    ["strapless bra for the dress", ["Strapless bra for the dress"]],
+    ["gift for my best friend Sam", ["Gift for my best friend Sam"]],
+    [
+      "black boots size 8 hat gloves scarf",
+      ["Black boots size 8", "Hat", "Gloves", "Scarf"],
+    ],
+    // Somebody thinking out loud.
+    ["cover up oh and hand warmers", ["Cover up", "Hand warmers"]],
+    ["bras and pajamas that's it", ["Bras", "Pajamas"]],
+    ["like two scarves", ["Scarves ×2"]],
+    ["throw in the curling iron", ["Curling iron"]],
+    ["throw blanket", ["Throw blanket"]],
+    ["six pack of beer", ["Six pack of beer"]],
+  ])("parts what is known and keeps what isn't: %s", (line, things) => {
+    expect(made(line)).toEqual(things);
+  });
+
   it("leaves every name the app offers as it is", () => {
     const names = [
       ...PACKING_KINDS.flatMap(({ offer }) => offer),

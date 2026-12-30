@@ -121,9 +121,10 @@ describe("layOutPacking", () => {
 
   it("by bag: a thing whose bag is not coming waits in the pile", () => {
     const blocks = layOutPacking(items, "bags", [maya], { bags: [carryOn] });
+    // In the order of a list: what is worn, then what is plugged in.
     expect(blocks[0].sections[0].items.map((i) => i.name)).toEqual([
-      "Charger",
       "Umbrella",
+      "Charger",
     ]);
   });
 
@@ -182,15 +183,15 @@ describe("layOutPacking", () => {
       [],
     );
     expect(blocks.map((b) => b.label)).toEqual([
-      "Documents & money",
+      "Documents and money",
       "Health",
       "Clothing",
-      "Beauty & hair",
+      "Makeup",
       "Electronics",
     ]);
   });
 
-  it("as a list: a long category is split into its kinds, the unknown last", () => {
+  it("as a list: alike things together under one heading, the unknown last", () => {
     const [clothing] = layOutPacking(
       [
         thing("Jeans"),
@@ -206,25 +207,11 @@ describe("layOutPacking", () => {
     expect(
       clothing.sections.map((s) => [s.label, s.items.map((i) => i.name)]),
     ).toEqual([
-      ["Underwear and hosiery", ["Bras", "Socks", "Tights", "Pantyhose"]],
-      ["Bottoms", ["Jeans"]],
-      ["Other", ["Mystery thing"]],
+      [
+        null,
+        ["Bras", "Socks", "Tights", "Jeans", "Mystery thing", "Pantyhose"],
+      ],
     ]);
-  });
-
-  it("as a list: a short category, or one kind of thing, stays flat", () => {
-    const flat = (names: string[]) =>
-      layOutPacking(
-        names.map((name) => thing(name)),
-        "list",
-        [],
-      )[0].sections.map((s) => s.label);
-    expect(flat(["Socks", "Jeans", "Dress", "Coat", "Pajamas"])).toEqual([
-      null,
-    ]);
-    expect(
-      flat(["Socks", "Bras", "Tights", "Slip", "Thong", "Camisole"]),
-    ).toEqual([null]);
   });
 
   it("reads a bag's kind from its name and tidies typed pockets", () => {
@@ -352,7 +339,7 @@ describe("fileItem", () => {
     ["Contacts", "health", "contacts"],
     ["Hair ties", "beauty", "hair-care"],
     ["Leave in conditioner", "beauty", "hair-care"],
-    ["Conditioner", "toiletries", "shower"],
+    ["Conditioner", "toiletries", "hair-wash"],
     ["Makeup brush", "beauty", "makeup"],
     ["Eyelash curler", "beauty", "makeup"],
     ["Toothbrush", "toiletries", "teeth"],
