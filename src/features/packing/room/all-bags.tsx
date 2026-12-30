@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { AddBag } from "../add-bag";
 import { bagOwner, goesInBag, standing, withInside } from "../bags";
 import { LEFT } from "../drop";
-import { filterByWho, inNoBag, progress } from "../group";
+import { filterByWho, inNoBag, layOnQuilt, progress } from "../group";
 import { usePacking } from "../selection";
 import { withAmount } from "../typing";
 import { useAdding } from "./adding";
@@ -32,12 +32,15 @@ import { useRoom } from "./view-state";
  */
 export function AllBags({
   people,
+  me,
   onEdit,
   empty,
   more,
   children,
 }: {
   people: Person[];
+  /** Whoever uses this phone, whose things lie first. */
+  me: string | null;
   onEdit: (id: string) => void;
   /** What stands here while nothing is on the list. */
   empty: ReactNode;
@@ -52,11 +55,12 @@ export function AllBags({
   const items = filterByWho(all, state.who);
   // What was typed since comes first, clear of the panel it was typed in.
   const [known] = useState(() => new Set(all.map((item) => item.id)));
-  const lying = inNoBag(items, bags);
-  const loose = [
-    ...lying.filter((item) => !known.has(item.id)).reverse(),
-    ...lying.filter((item) => known.has(item.id)),
-  ];
+  const loose = inNoBag(items, bags);
+  const piles = layOnQuilt(loose, {
+    people,
+    me,
+    isNew: (item) => !known.has(item.id),
+  });
   const ready = bags.length > 0 ? loose.filter((item) => item.packed) : [];
   const marks =
     people.length > 1 && state.who === "all" ? ownerMarks(people) : null;
@@ -103,7 +107,7 @@ export function AllBags({
         empty
       ) : (
         <div className="mt-8 mb-4 flex min-h-11 items-center justify-between gap-3">
-          <h2 className="min-w-0 font-display text-3xl leading-9 max-sm:text-[1.75rem]">
+          <h2 className="min-w-0 font-display text-3xl leading-9 max-sm:text-2xl max-sm:leading-7">
             {bags.length === 0
               ? "No bags yet"
               : loose.length > 0
@@ -115,18 +119,23 @@ export function AllBags({
           <AddBag people={people} />
         </div>
       )}
-      <ul className={styles.quilt}>
-        {loose.map((item) => (
-          <li key={item.id}>
-            <Loose
-              item={item}
-              mark={marks?.get(item.person_id ?? "")}
-              onEdit={() => onEdit(item.id)}
-              onTap={() => tap(() => tick(item.id, !item.packed))}
-            />
-          </li>
-        ))}
-      </ul>
+      {piles.map(({ key, label, items }) => (
+        <section key={key} aria-label={label ?? undefined}>
+          {label && <h3 className={styles.whose}>{label}</h3>}
+          <ul className={styles.quilt}>
+            {items.map((item) => (
+              <li key={item.id}>
+                <Loose
+                  item={item}
+                  mark={marks?.get(item.person_id ?? "")}
+                  onEdit={() => onEdit(item.id)}
+                  onTap={() => tap(() => tick(item.id, !item.packed))}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       {children}
 
       {(typing.open || all.length > 0) && (

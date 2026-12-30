@@ -3,11 +3,13 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { removeItems } from "@/features/packing/actions";
+import type { QuickItem } from "@/features/packing/quick-add";
 import type { Asked } from "@/features/packing/suggest/suggest";
-import { EACH_PERSON } from "@/features/spaces/by-person";
+import { nameThings } from "@/features/packing/typing";
+import { keepPerson, usualPerson } from "@/features/packing/usual-person";
 import type { Bag, PackingItem, Person } from "@/lib/database.types";
 import { addThings, type Packed, takeThingsOut } from "./actions";
-import { BagChip, type Named, WhoChip } from "./other-chips";
+import { BagChip, WhoChip } from "./other-chips";
 import type * as Places from "./pack-places";
 import type { Saved, Way } from "./way";
 
@@ -21,23 +23,6 @@ const Suggestions = dynamic(() => import("./pack-suggestions"), {
 /** So are the names of things, which say what goes in which bag. */
 const readPlaces = () => import("./pack-places");
 
-/** Shared with the packing page's own box. */
-const LAST_PERSON = "last-person";
-
-/** Whoever was picked last, "Shared" too, and until then the only one there is. */
-function usualPerson(people: Named[]): string | null {
-  const alone = people.length === 1 ? people[0].id : null;
-  try {
-    const kept = localStorage.getItem(LAST_PERSON);
-    if (kept === "") return null;
-    return kept === EACH_PERSON || people.some(({ id }) => id === kept)
-      ? kept
-      : alone;
-  } catch {
-    return alone;
-  }
-}
-
 export type PackBag = Pick<Bag, "id" | "name" | "kind" | "person_id"> & {
   /** The bag it lies in. */
   inside: string | null;
@@ -45,7 +30,10 @@ export type PackBag = Pick<Bag, "id" | "name" | "kind" | "person_id"> & {
 
 /** What there is to say about packing for this trip. */
 export type PackingTo = {
-  people: Pick<Person, "id" | "name" | "sex">[];
+  people: (Pick<Person, "id" | "name" | "sex"> & {
+    /** Whoever uses this phone. */
+    isMe?: boolean;
+  })[];
   bags: PackBag[];
   /** Everything on the packing list, and what is not coming after all. */
   listed: (Asked["items"][number] & Pick<PackingItem, "bag_id">)[];
@@ -131,11 +119,7 @@ export function usePackWay({
           each
           onPick={(next) => {
             setWho(next);
-            try {
-              localStorage.setItem(LAST_PERSON, next ?? "");
-            } catch {
-              // It is only asked again next time.
-            }
+            keepPerson(next);
           }}
         />
         <BagChip bags={bags} bag={into?.id ?? null} onPick={setPick} />
@@ -171,7 +155,7 @@ export function usePackWay({
       if (!made) return { words: "Nothing to pack on that line" };
       const { parts, did } = made;
       return {
-        words: sayPacked(text, parts, did),
+        words: sayPacked(parts, did),
         undo: isNothing(did) ? undefined : () => takeThingsOut(spaceKey, did),
       };
     },
@@ -194,13 +178,12 @@ const isNothing = ({ added, before }: Packed) =>
 
 const listing = new Intl.ListFormat("en", { type: "conjunction" });
 
+/** Every thing by its name and number, as it was understood. */
 function sayPacked(
-  text: string,
-  parts: { bag: PackBag | null }[],
+  parts: { bag: PackBag | null; things: QuickItem[] }[],
   { added, moved, back, more }: Packed,
 ): string {
-  const what = text.trim().replace(/\s*[,;]\s*$/, "");
-  const said = what[0].toUpperCase() + what.slice(1);
+  const said = nameThings(parts.flatMap(({ things }) => things));
   const names = parts.flatMap(({ bag }) => bag?.name ?? []);
   const isAllInBags = names.length === parts.length;
   if (added.length > 0) {

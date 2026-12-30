@@ -145,6 +145,24 @@ export function readTyped(
   return result;
 }
 
+/** More than these are counted instead of named. */
+const MOST_NAMED = 5;
+const listing = new Intl.ListFormat("en", { type: "conjunction" });
+
+/**
+ * What was made of a line, so a slip of the dictation is seen right away:
+ * "Wool socks ×3, Sweaters ×2 and Hairdryer".
+ */
+export function nameThings(
+  things: Pick<PackingItem, "name" | "quantity">[],
+): string {
+  // A thing for each of two people is said once.
+  const names = [...new Set(things.map(withAmount))];
+  if (names.length <= MOST_NAMED) return listing.format(names);
+  const shown = names.slice(0, MOST_NAMED - 1);
+  return listing.format([...shown, `${names.length - shown.length} more`]);
+}
+
 /** "Wool socks ×4". */
 export const withAmount = ({
   name,

@@ -1,0 +1,214 @@
+import { isKnownName, isKnownThing } from "./words";
+
+/** "two scarves" means two. */
+export const NUMBER_WORDS: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+};
+const WORDED = Object.keys(NUMBER_WORDS).join("|");
+
+/** In front of a thing, and no part of its name. Except for these brands. */
+export const ARTICLE =
+  /^(?:an?|my|our|some|the(?!\s+(?:north face|ordinary|row)\b))\s+(?=\S)/i;
+
+/** What people say on the way to the thing itself. */
+const FILLER =
+  /^(?:um+|uh+|er+|oh|ok(?:ay)?|so|also|and|then|maybe|probably|let['’]s see|please)[\s,]+(?=\S)/i;
+const TALK =
+  "need|needs|want|wanna|have|had|got|gotta|going|gonna|would|will|should|must|might|could|can|also|still|really|just|definitely|probably|am|are|like|think|to|be|i|we|bring|bringing|pack|packing|take|taking|add|get|grab|buy|wear|wearing";
+const OPENERS = [
+  // "I need to bring", "we're going to want", "I'll take".
+  new RegExp(`^(?:i|we)(?:['’](?:ll|m|d|ve|re))?(?:\\s+(?:${TALK}))+\\s+`, "i"),
+  /^(?:i|we)['’](?:ll|m|d|ve|re)\s+/i,
+  /^(?:please\s+)?(?:don['’]t|do not) forget\s+(?:about\s+)?(?:to\s+(?:bring|pack|take|add)\s+)?/i,
+  /^(?:remember|make sure)\s+(?:(?:that\s+)?(?:i|we)\s+(?:have|bring|pack|take)|to\s+(?:have|bring|pack|take|add))\s+/i,
+  /^(?:let['’]s|let us)\s+(?:bring|pack|take|add)\s+/i,
+  /^(?:to\s+)?(?:bring|add)\s+/i,
+  // Not a "pack of gum" or "take-out".
+  /^(?:to\s+)?(?:pack|take|get|grab|buy)\s+(?=(?:an?|my|our|some|the|\d+)\s|(?:one|two|three|four|five|six)\s)/i,
+];
+const CLOSERS =
+  /\s+(?:too|as well|also|please|thanks|thank you|i think|i guess|for sure)$/i;
+
+/** "I also need my boots, please" is about "my boots". */
+export function withoutTalk(said: string): string {
+  let text = said.trim();
+  for (let before = ""; before !== text; ) {
+    before = text;
+    text = text.replace(FILLER, "").replace(CLOSERS, "");
+    for (const opener of OPENERS) text = text.replace(opener, "");
+  }
+  return text;
+}
+
+/** After one of these the next word still belongs to the same thing. */
+const GOES_ON =
+  /^(?:for|with|without|of|in|on|to|from|at|by|and|or|&|\+|the|an?|my|our|some|all|both|than|like|under|over|about|per|no|not|only|just|every|each|any|another|size|spf|type|vitamin|number|level|x|×)$/i;
+/** "Tylenol 200 mg", "wine 2 bottles": the number is about what came before. */
+const MEASURES =
+  /^(?:mg|ml|l|oz|ounces?|inch(?:es)?|cm|packs?|bottles?|boxes|bags?|tablets?|pills?|days?|nights?|years?|pieces?)$/i;
+/** Known by themselves, and in front of another word they only describe it. */
+export const DESCRIBES =
+  /^(?:ski|snowboard|allergy|prescription|motion sickness|nausea|long sleeve|short sleeve|thermal|workout)$/i;
+/** Lies beside a thing it belongs to: "glasses case", "AirPods charger". */
+const BELONGS =
+  /^(?:cases?|bags?|box(?:es)?|holders?|organizers?|pouch(?:es)?|cleaners?|straps?|clips?|kits?|sets?|racks?|hangers?|liners?|polish|spray|wash|wipes?|chargers?|cables?|adapters?|batter(?:y|ies)|solution|jackets?|cloths?)$/i;
+const ABOUT = /\s(?:for|with|from|in|of)\s/i;
+/** "Two pairs of socks" and "two of my dresses", after the number. */
+export const PAIRS = /^(?:pairs?\s+(?:of\s+)?|of\s+)(?=\S)/i;
+const AMOUNT = new RegExp(`^(?:${WORDED}|\\d{1,2})\\s+(?=\\S)`, "i");
+const COUNT = new RegExp(`^(?:${WORDED}|\\d{1,2}[x×]?)$`, "i");
+
+const say = (words: string[]) => words.join(" ");
+/** What there is on this stretch, without its number and "my". */
+const bare = (words: string[]) =>
+  withoutTalk(say(words))
+    .replace(ARTICLE, "")
+    .replace(AMOUNT, "")
+    .replace(PAIRS, "")
+    .replace(ARTICLE, "");
+const isThing = (words: string[]) => isKnownThing(bare(words));
+
+/** Whether the next thing starts at this word, going by the word itself. */
+function startsNext(words: string[], from: number, at: number): boolean {
+  const left = words.slice(from, at);
+  const word = words[at];
+  const next = words[at + 1];
+  if (/^[x×]\d{1,2}$/i.test(words[at - 1])) return true;
+  if (next === undefined || GOES_ON.test(words[at - 1])) return false;
+  // Only "so" and "I need to bring" so far.
+  if (withoutTalk(`${say(left)} it`) === "it") return false;
+  if (/^(?:my|our|another)$/i.test(word)) return true;
+  if (/^(?:i|we|i['’]ll|i['’]m|we['’]ll|also|then|plus)$/i.test(word)) {
+    const rest = words.slice(at);
+    return isThing(left) && withoutTalk(say(rest)) !== say(rest);
+  }
+  const isCount = COUNT.test(word);
+  if (!isCount && !/^(?:an?|some|the)$/i.test(word)) return false;
+  if (isCount) {
+    // "One-piece" and "2 bottles", but "2 bottles of wine" are a thing.
+    if (MEASURES.test(next) && words[at + 2]?.toLowerCase() !== "of") {
+      return false;
+    }
+    // "iPhone 15 charger", and "Switch 2" at the end.
+    if (/\d/.test(word) && Number.parseInt(word, 10) > 12) return false;
+    if (/\d/.test(word)) return isThing(left);
+  }
+  return isThing(left) || isThing(words.slice(at, nextMark(words, at + 1)));
+}
+
+/** Where a following thing could start, which is where this one ends. */
+function nextMark(words: string[], from: number): number {
+  const at = words.findIndex(
+    (word, index) =>
+      index > from &&
+      (COUNT.test(word) ||
+        /^(?:an?|my|our|some|another|and|or|&|\+)$/i.test(word)),
+  );
+  return at < 0 ? words.length : at;
+}
+
+/** Things said bare, one after the other: "toothbrush toothpaste shampoo". */
+const ENOUGH_IN_A_ROW = 4;
+/** "Black dress" and "warm wool socks" each count as one of them. */
+const MOST_BEFORE = 2;
+
+/**
+ * Parts a stretch in which every word belongs to something the list knows.
+ * Fewer than four could be one long name, a "ski boot bag".
+ */
+function inARow(words: string[]): string[][] | null {
+  const things: string[][] = [];
+  let at = 0;
+  while (at < words.length) {
+    const end = nameEnd(words, at);
+    if (end === null) return null;
+    things.push(words.slice(at, end));
+    at = end;
+  }
+  return things.length >= ENOUGH_IN_A_ROW ? things : null;
+}
+
+function nameEnd(words: string[], from: number): number | null {
+  const last = Math.min(from + MOST_BEFORE, words.length - 1);
+  for (let start = from; start <= last; start++) {
+    for (let end = Math.min(start + 4, words.length); end > start; end--) {
+      const name = say(words.slice(start, end));
+      if (!isKnownName(name)) continue;
+      // "Ski jacket" goes on after "ski".
+      return DESCRIBES.test(name) && end < words.length
+        ? nameEnd(words, end)
+        : end;
+    }
+  }
+  return null;
+}
+
+/** "Wool socks black boots": after "socks" comes something else. */
+function afterMany(words: string[]): string[][] {
+  if (ABOUT.test(` ${say(words)} `)) return [words];
+  for (let at = 1; at < words.length; at++) {
+    if (GOES_ON.test(words[at]) || GOES_ON.test(words[at - 1])) continue;
+    const left = words.slice(0, at);
+    const right = words.slice(at, nextMark(words, at));
+    const isMany = /[^s]s$/i.test(words[at - 1]) && isThing(left);
+    if (!isMany || !isKnownThing(say(right))) continue;
+    if (isKnownName(say(words.slice(at - 1)))) continue;
+    // "Sunglasses hard case" is one, "socks makeup bag" are two.
+    const owned = right.findIndex((word) => BELONGS.test(word));
+    if (owned >= 0 && !isKnownThing(say(right.slice(0, owned)))) continue;
+    return [left, ...afterMany(words.slice(at))];
+  }
+  return [words];
+}
+
+/** A full stop ends a thing, except after "Dr." and a single letter. */
+const STOPS = /(\S*?)([.!?]+)(?=\s|$)/g;
+const SHORT = /^(?:dr|mr|mrs|ms|st|no|vs|oz|jr|sr|approx|\p{L}|.*\.\p{L})$/iu;
+const atStops = (line: string) =>
+  line.replace(STOPS, (all, word: string) =>
+    !word || SHORT.test(word) ? all : `${word},`,
+  );
+
+/**
+ * A line as it was spoken, with a comma wherever the next thing starts. A
+ * phone writes down no commas when nobody pauses: "three pairs of wool socks
+ * two sweaters my black boots" are three things. A number, "my", "a" or "I
+ * also need" starts one, and so does the end of something the list knows.
+ */
+export function partSpoken(line: string): string {
+  return atStops(line)
+    .split(/([,;\n]+)/)
+    .map((piece, index) => (index % 2 ? piece : partPiece(piece)))
+    .join("");
+}
+
+function partPiece(piece: string): string {
+  const words = piece.trim().split(/\s+/);
+  if (words.length < 3) return piece;
+  const stretches: string[][] = [];
+  let from = 0;
+  for (let at = 1; at < words.length; at++) {
+    if (!startsNext(words, from, at)) continue;
+    stretches.push(words.slice(from, at));
+    from = at;
+  }
+  stretches.push(words.slice(from));
+  const things = stretches.flatMap(
+    (words) => inARow(words) ?? afterMany(words),
+  );
+  if (things.length < 2) return piece;
+  const [lead] = piece.match(/^\s*/) ?? [""];
+  const [trail] = piece.match(/\s*$/) ?? [""];
+  return lead + things.map(say).join(", ") + trail;
+}
