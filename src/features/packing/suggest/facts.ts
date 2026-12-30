@@ -158,13 +158,14 @@ export function headingFor(
 
 /** Things to do that call for something, told by words in a plan's name. */
 const DOING = {
-  winter: "snowshoe|snowshoeing|ice fishing|dog ?sled|dog ?sledding|snowmobile",
+  winter:
+    "snowshoe|snowshoeing|ice fishing|dog ?sled|dog ?sledding|snowmobile|snowmobiling",
   water:
     "swim|swimming|pool|hot tub|jacuzzi|sauna|spa|surf|surfing|snorkel|snorkeling|paddleboard|kayak|kayaking|canoe|canoeing|raft|rafting|water ?park|hot spring",
   boat: "boat|cruise|sail|sailing|whale watch|whale watching",
   riding: "horse|horseback|ranch|stable|trail ride|sleigh",
   dressy:
-    "wedding|gala|cocktail|cocktails|fine dining|tasting menu|opera|ballet|theater|theatre|broadway|symphony|jazz|speakeasy|anniversary|new year'?s eve|nye|rehearsal dinner|black tie|formal",
+    "wedding|gala|cocktail|cocktails|fine dining|tasting menu|opera|ballet|theater|theatre|broadway|symphony|jazz|speakeasy|anniversary|new year'?s eve|nye|rehearsal dinner|(?:get|getting) (?:ready|dressed) for dinner|black tie|formal",
   dancing: "club|nightclub|dance|dancing|party",
   workout: "gym|workout|yoga|pilates|run|running|marathon|5k|barre|spin class",
   loud: "concert|festival|live music|show|stadium|game",
