@@ -40,6 +40,7 @@ const OPENERS = [
   /^(?:please\s+)?(?:don['’]t|do not) forget\s+(?:about\s+)?(?:to\s+(?:bring|pack|take|add)\s+)?/i,
   /^(?:remember|make sure)\s+(?:(?:that\s+)?(?:i|we)\s+(?:have|bring|pack|take)|to\s+(?:have|bring|pack|take|add))\s+/i,
   /^(?:let['’]s|let us)\s+(?:bring|pack|take|add)\s+/i,
+  /^(?:can|could|would|will)\s+(?:you|we)\s+(?:please\s+)?(?:bring|pack|take|add|include)\s+/i,
   /^(?:to\s+)?(?:bring|add)\s+/i,
   /^(?:to\s+)?(?:throw|toss|put|stick|stuff|slip)\s+in\s+(?=\S)/i,
   // Not a "pack of gum" or "take-out".

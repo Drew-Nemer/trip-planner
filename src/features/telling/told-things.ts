@@ -174,7 +174,8 @@ function allMeant(
       // In that bag, whoever it belongs to.
       (owner === null ||
         item.person_id === owner ||
-        (bag !== null && item.bag_id === bag.id)),
+        // The shampoo they share goes into the suitcase as well.
+        (bag !== null && (item.person_id === null || item.bag_id === bag.id))),
   );
   const fresh = but.filter(({ name }) => apart.fresh.includes(name));
   const [first = beside.unclear] = apart.unclear;
@@ -298,7 +299,9 @@ export const pack: Way<"pack"> = (
       );
       const same = named.filter(({ person_id }) => person_id === owner);
       if (!inBag) {
-        if (same.length > 0) there.push(same[0].name);
+        // A shampoo they share is on the list as well.
+        const [is] = [...same, ...named.filter((one) => !one.person_id)];
+        if (is) there.push(is.name);
         else rows.push({ said: thing.said, may: [make()] });
         continue;
       }

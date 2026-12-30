@@ -112,6 +112,13 @@ describe("said on the packing list", () => {
       }
     });
 
+    it("takes along what they share, into a bag", () => {
+      const things = [...KEPT, ...OPEN, thing("Shampoo", { person_id: null })];
+      expect(does("put everything else in the suitcase", things)).toEqual([
+        `place Umbrella, Slippers, Shampoo > ${SUITCASE.name}`,
+      ]);
+    });
+
     it("leaves what went into a bag in the same breath", () => {
       const things = [...KEPT, ...OPEN, thing("Sunglasses")];
       expect(
@@ -331,6 +338,29 @@ describe("said on the packing list", () => {
     expect(rows("I need a pair of jeans and a sweater")).toEqual([
       "Jeans > To pack, for Ann",
       "Sweater > To pack, for Ann",
+    ]);
+  });
+
+  it("adds to a bag what is asked for politely", () => {
+    for (const said of [
+      "can you add a scarf and slippers to the suitcase",
+      "Could you please add a scarf and slippers to the suitcase?",
+      "add a scarf and slippers to the suitcase",
+    ]) {
+      expect(packs(said), said).toBe(true);
+      expect(rows(said), said).toEqual([
+        "Scarf > To pack, for Ann, in Blue suitcase",
+        "Slippers > To pack, for Ann, in Blue suitcase",
+      ]);
+    }
+    expect(
+      parseQuickAdd("can you add a parasol").map(({ name }) => name),
+    ).toEqual(["Parasol"]);
+  });
+
+  it("makes no second one of what they share", () => {
+    expect(rows("pack the toothpaste")).toEqual([
+      "? On your packing list already.",
     ]);
   });
 

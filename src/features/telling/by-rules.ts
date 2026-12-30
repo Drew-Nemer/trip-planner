@@ -105,12 +105,16 @@ const isIn = (things: string, bag?: string): Meaning => ({
 const BAGS =
   "(?:for|(?:on |this )?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|morning|afternoon|evening|night)|(?:(?:all|my|our|the|of|up) )*(?:bags?|suitcases?|luggage|things|stuff|everything))\\b(?!,| and| in)";
 const BAG_NAMED = `${OUR} ((?:[\\w'-]+ ){0,3}(?:bag|suitcase|case|luggage|trunk|carry[- ]?on|backpack|tote|cooler|duffel|purse|pouch|kit))`;
+/** "Add slippers and a hat to my purse". */
+const INTO_BAG = new RegExp(`\\S (?:to|in|into) ${BAG_NAMED}[.!]?$`, "i");
 /** Said of all the things before it: "ID, wallet and charger in the purse". */
 const PUT = "(?:put|pack|throw|stick|toss|place)";
 const GOES = "(?:should go|has to go|have to go|go(?:es)?|belongs?)";
 const INTO_A_BAG = [
   new RegExp(`^${PUT} (.+?) in(?:to|side)? ${BAG_NAMED}$`, "i"),
   new RegExp(`^(.+?) ${GOES} in(?:to|side)? ${BAG_NAMED}$`, "i"),
+  // "Add slippers and a hat to my purse".
+  new RegExp(`^add (.+?) (?:to|in|into) ${BAG_NAMED}$`, "i"),
 ];
 const IS_IN_A_BAG = new RegExp(`^(.+?) in(?:to|side)? ${BAG_NAMED}$`, "i");
 const ONE_OF_MINE = /^(?:my|our) \S+(?: (?!is\b|are\b)\S+)?$/i;
@@ -1258,6 +1262,8 @@ export function isTelling(
   // "Black boots, 3 sweaters" is what the line for things is for.
   // But "the dress with heels and a scarf for dinner" is a look for it.
   if (into === "pack" && / with /i.test(text) && dressedFor(text)) return true;
+  // "A round brush to the suitcase" says where it goes.
+  if (into === "pack" && INTO_BAG.test(text)) return true;
   if (into === "plan" && pieceFor(text)) return true;
   // Typed as a plan it would be called "Bought tickets".
   if (into === "plan" && hasTickets(text)) return true;

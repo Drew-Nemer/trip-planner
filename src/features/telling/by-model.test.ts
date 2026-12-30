@@ -739,6 +739,16 @@ describe("what a model likes to take wrong", () => {
     }
   });
 
+  it("takes a number said with its thing for how many", async () => {
+    const said = "change the red dress to three";
+    const answers = ["three", "three red dresses"].map((newName) =>
+      rowsFor(said, item(said, { do: "restyle", what: "red dress", newName })),
+    );
+    const [plain, full] = await Promise.all(answers);
+    expect(plain).toEqual([expect.stringContaining("3")]);
+    expect(full).toEqual(plain);
+  });
+
   it("makes two of two bags, and leaves neither out", async () => {
     const said =
       "I put the umbrella in the carry-on and the rest in the suitcase";
