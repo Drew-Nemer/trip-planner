@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clockWays,
+  cutWords,
   fitHalf,
   fitMoment,
   fitName,
@@ -39,7 +40,7 @@ describe("linesOf", () => {
 });
 
 describe("fitName", () => {
-  it("writes a long word smaller, so that it is not broken", () => {
+  it("writes a long word smaller, so that it stays whole", () => {
     const { size, isWhole } = fitName("Baseball game", {
       width: 50,
       height: 60,
@@ -50,14 +51,45 @@ describe("fitName", () => {
     expect(wordWidth("Baseball") * size).toBeLessThanOrEqual(50);
   });
 
-  it("breaks a word that never fits, no smaller than can be read", () => {
+  it("writes it smaller still when only that keeps a word whole", () => {
+    const line = { width: 44.5, height: 60, size: 12.5 };
+    expect(fitName("Sledding", line)).toMatchObject({
+      size: 10,
+      isCut: false,
+      isWhole: true,
+    });
+    // Never only to say more words: those can end in dots.
+    expect(fitName("Hot tea, then a walk in the snow", line).size).toBe(12.5);
+  });
+
+  it("goes on after a hyphen, as the browser does", () => {
+    const line = { width: 70, height: 60, size: 12.5 };
+    expect(fitName("Shuttle to Mont-Tremblant", line).isCut).toBe(false);
+  });
+
+  it("keeps an hour on one line with its half of the day", () => {
+    const line = { width: 42, height: 60, size: 12.5 };
+    expect(fitName("8:30\u00a0am Tea", line).size).toBeLessThan(11);
+    expect(fitName("8:30 am Tea", line).size).toBe(12.5);
+  });
+
+  it("cuts a word that never fits, no smaller than can be read", () => {
     expect(
       fitName("Kunsthistorisches Museum", {
         width: 40,
         height: 90,
         size: 12.5,
       }),
-    ).toMatchObject({ size: 11, isBroken: true });
+    ).toMatchObject({ size: 11, width: 40, isCut: true });
+  });
+});
+
+describe("cutWords", () => {
+  it("ends a word that is too wide in dots and keeps the others", () => {
+    const line = { width: 44.5, size: 11 };
+    expect(cutWords("Shopping in town", line)).toBe("Shopp… in town");
+    expect(cutWords("Houseboat on the lake", line)).toBe("House… on the lake");
+    expect(cutWords("Ice skating", line)).toBe("Ice skating");
   });
 });
 
@@ -195,10 +227,10 @@ describe("fitHalf", () => {
     ).toMatchObject({ hasFigure: true, room: 22 });
   });
 
-  it("leaves that outline out before it breaks a word", () => {
+  it("leaves that outline out before it cuts a word", () => {
     expect(
       fitHalf("Skiing", { ...half, height: 32, isMissing: true }),
-    ).toMatchObject({ hasFigure: false, room: 0, name: { isBroken: false } });
+    ).toMatchObject({ hasFigure: false, room: 0, name: { isCut: false } });
   });
 
   it("says the hour above the name, or in front of it where it is low", () => {

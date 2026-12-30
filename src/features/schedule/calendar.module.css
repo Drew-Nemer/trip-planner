@@ -575,12 +575,9 @@
 .plan .title {
   font-size: var(--name);
   line-height: var(--leading, 1.19);
+  /* `cutWords` ends what is too wide in dots, so no word is ever split. */
+  overflow-wrap: normal;
   -webkit-line-clamp: var(--lines);
-}
-.plan[data-broken] .title {
-  hyphens: auto;
-  -webkit-hyphens: auto;
-  overflow-wrap: anywhere;
 }
 /* The band above the hours is one plan high, and so is she there. */
 .plan[data-any-time] {

@@ -12,7 +12,7 @@ import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import { cn } from "@/lib/utils";
 import styles from "./calendar.module.css";
 import type { CalendarPlan } from "./calendar-plan";
-import { clockWays, fitHalf, fitMoment, fitPlan } from "./fitting";
+import { clockWays, cutWords, fitHalf, fitMoment, fitPlan } from "./fitting";
 import { isEvening } from "./hours";
 import { MissingLook } from "./missing";
 import { isAnyTime, type PlacedLine, type PlacedPlan } from "./placing";
@@ -158,7 +158,6 @@ export function PlanBlock({
       data-over={isOver || undefined}
       data-held={isHeld || undefined}
       data-moves={plan.moves || undefined}
-      data-broken={name.isBroken || undefined}
       data-any-time={isAnyTime(plan) || undefined}
       className={styles.plan}
       style={
@@ -199,7 +198,7 @@ export function PlanBlock({
               </>
             )}
             {half === null && <PlanGoers plan={plan} />}
-            {plan.short}
+            {name.isCut ? cutWords(plan.short, name) : plan.short}
           </span>
         </span>
       </OpenPlan>

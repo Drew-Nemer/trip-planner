@@ -9,6 +9,7 @@ const WIDTHS: [letters: string, ems: number][] = [
   ["ABKUV", 0.7],
   ["mwMOQW", 0.92],
   [" \u00a0", 0.25],
+  ["…", 0.78],
 ];
 const OTHERS = 0.62;
 const SPACE = 0.25;
@@ -16,6 +17,8 @@ const SPACE = 0.25;
 const HARD_SPACE = "\u00a0";
 /** Where a line may end. */
 const BREAKS = /[^\S\u00a0]+/;
+/** What stays on one line: a word, or a part of it up to its hyphen. */
+const PIECES = /[^\s-]+(?:\u00a0[^\s-]+)*-*|-+/g;
 
 /** About how wide a word is in the bold text letters, in ems. */
 export function wordWidth(word: string): number {
@@ -29,6 +32,10 @@ export function wordWidth(word: string): number {
 
 /** The smallest a name is written, however narrow its column. */
 const LEAST = 11;
+/** The smallest it is written to keep a long word whole. */
+const TINY = 10;
+/** The widths are close, not exact: a word needs this much of a line free. */
+const SPARE = 1.025;
 /** How high a line of a name is, for each pixel its letters are large. */
 const LINE = 1.19;
 /** No name needs more lines than this. */
@@ -42,7 +49,7 @@ type Line = {
   lead?: number;
 };
 
-/** How many lines a name takes. A word that is wider than a line is broken. */
+/** How many lines a name takes. */
 export function linesOf(name: string, { width, size, lead = 0 }: Line): number {
   let lines = 1;
   let used = lead;
@@ -61,13 +68,39 @@ export function linesOf(name: string, { width, size, lead = 0 }: Line): number {
   return lines;
 }
 
+/** Whether a word stays on one line, with letters this large. */
+const isOnLine = (
+  word: string,
+  { width, size }: Pick<Line, "width" | "size">,
+) => wordWidth(word) * size * SPARE <= width;
+
+/**
+ * A name in which every word that is wider than a line ends in dots. Nobody
+ * reads "Shoppin g", and the whole name is one tap away.
+ */
+export function cutWords(
+  name: string,
+  line: Pick<Line, "width" | "size">,
+): string {
+  return name.replace(PIECES, (piece) => {
+    if (isOnLine(piece, line)) return piece;
+    const letters = [...piece];
+    while (letters.length > 1 && !isOnLine(`${letters.join("")}…`, line)) {
+      letters.pop();
+    }
+    return `${letters.join("")}…`;
+  });
+}
+
 export type FittedName = {
   size: number;
+  /** How wide its lines are. */
+  width: number;
   /** How many lines it may take: past those it ends in dots. */
   lines: number;
-  /** One word is wider than the plan, and goes on on the next line. */
-  isBroken: boolean;
-  /** All of it can be read, with no word broken. */
+  /** One word is wider than the plan: see `cutWords`. */
+  isCut: boolean;
+  /** All of it can be read. */
   isWhole: boolean;
   /** How high its lines are together. */
   height: number;
@@ -78,19 +111,22 @@ export function fitName(
   name: string,
   { height, ...line }: Line & { height: number },
 ): FittedName {
-  const longest = Math.max(...name.split(BREAKS).map(wordWidth));
+  const { width } = line;
+  const pieces = name.match(PIECES) ?? [name];
   const at = (size: number): FittedName => {
     // Letters leave some of their line free, so the last one may stand out.
     const most = Math.floor((height + 1) / (size * LINE));
     const room = Math.min(Math.max(most, 1), MOST_LINES);
-    const takes = linesOf(name, { ...line, size });
-    const isBroken = longest * size > line.width;
+    const isCut = !pieces.every((piece) => isOnLine(piece, { width, size }));
+    const shown = isCut ? cutWords(name, { width, size }) : name;
+    const takes = linesOf(shown, { ...line, size });
     return {
       size,
+      width,
       // The widths are close, not exact: where there is room, one more.
       lines: Math.min(takes + 1, room),
-      isBroken,
-      isWhole: !isBroken && takes <= room,
+      isCut,
+      isWhole: !isCut && takes <= room,
       height: Math.min(takes, room) * size * LINE,
     };
   };
@@ -100,8 +136,16 @@ export function fitName(
   }
   // Dots at the end say that there is more; large letters are read faster.
   const large = at(line.size);
-  return large.isBroken ? at(LEAST) : large;
+  if (!large.isCut) return large;
+  for (let size = LEAST; size >= TINY; size -= 0.5) {
+    const small = at(size);
+    if (!small.isCut) return small;
+  }
+  return at(LEAST);
 }
+
+/** Whether a name had to give up more than room for its picture is worth. */
+const isSqueezed = ({ isCut, size }: FittedName) => isCut || size < LEAST;
 
 /** What a phone and a wide screen give a plan, as in the styles. */
 export type PlanSizes = {
@@ -250,7 +294,7 @@ function fitWords(
   }
   // The picture gives up its place before a word does.
   const alone = fitName(name, line);
-  return alone.isWhole || beside.isBroken
+  return alone.isWhole || isSqueezed(beside)
     ? { mark: null, name: alone, time: null }
     : { mark: "beside", name: beside, time: null };
 }
@@ -357,8 +401,8 @@ export function fitHalf(
   if (isMissing || isUnderHead) {
     const narrow = { ...line, width: width - sizes.halfRoom };
     const beside = fitHalfWords(name, clocks, narrow, sizes.time);
-    // Nobody reads "Skiin g". The outline goes before a word is broken.
-    const hasFigure = isMissing && !beside.name.isBroken;
+    // The outline goes before a word is cut or gets very small.
+    const hasFigure = isMissing && !isSqueezed(beside.name);
     if (hasFigure || isUnderHead) {
       return { ...plan, ...beside, hasFigure, room: sizes.halfRoom };
     }
