@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Hanger } from "@/components/icons";
 import type { Now } from "@/components/use-now";
 import { PACK_WITHIN } from "@/features/board/stops";
@@ -157,6 +157,7 @@ export function PlanRows({
           plan={plan}
           trip={trip}
           worn={worn}
+          front={front?.outfit.id}
           clothes={
             front &&
             front.pieces.length > 0 && (
@@ -350,25 +351,33 @@ function TicketPicture() {
 }
 
 /**
- * What is worn: a row for each outfit, which opens that one, with the clothes
- * of whoever is in front below it. Nothing else on an opened plan leads to
+ * What is worn: a row for each outfit, which opens that one. Whoever uses the
+ * app comes first, and the clothes of the one in front stand right below their
+ * own row. Nothing else on an opened plan leads to
  * the clothes, so nobody lands there who meant the plan.
  */
 function Outfits({
   plan: { activity, worn: ids },
   trip,
   worn,
+  front,
   clothes,
 }: {
   plan: OpenablePlan;
   trip: TripFacts;
   worn: OpenableLook[];
+  /** The outfit whose clothes are shown. */
+  front: string | undefined;
   clothes: ReactNode;
 }) {
+  const isMine = ({ outfit }: OpenableLook) =>
+    Number(trip.me !== null && outfit.person_id === trip.me);
   // One nobody named and with nothing on was only started.
-  const outfits = worn.filter(
-    ({ outfit, pieces }) => pieces.length > 0 || outfit.own_name !== null,
-  );
+  const outfits = worn
+    .filter(
+      ({ outfit, pieces }) => pieces.length > 0 || outfit.own_name !== null,
+    )
+    .toSorted((a, b) => isMine(b) - isMine(a));
   if (outfits.length === 0) {
     // Nobody dresses for having slept, or for a check-out.
     if (planKind(activity).outfit === "never") return null;
@@ -410,21 +419,25 @@ function Outfits({
           .filter(Boolean)
           .join(", ");
         return (
-          <li key={outfit.id} className={LINE}>
-            {/* In place of the opened plan, so that Back lands on the page. */}
-            <Link
-              href={routes.outfit(trip.spaceKey, trip.tripId, outfit.id)}
-              replace
-              onNavigate={() => leavePlan(activity.id)}
-              aria-label={`Change the outfit for ${activity.title}: ${name}`}
-              className={ROW}
-            >
-              <RowFace icon={Hanger} title={name} detail={detail} opens />
-            </Link>
-          </li>
+          <Fragment key={outfit.id}>
+            <li className={LINE}>
+              {/* In place of the opened plan, so that Back lands on the page. */}
+              <Link
+                href={routes.outfit(trip.spaceKey, trip.tripId, outfit.id)}
+                replace
+                onNavigate={() => leavePlan(activity.id)}
+                aria-label={`Change the outfit for ${activity.title}: ${name}`}
+                className={ROW}
+              >
+                <RowFace icon={Hanger} title={name} detail={detail} opens />
+              </Link>
+            </li>
+            {clothes && outfit.id === front && (
+              <li className="pb-3.5">{clothes}</li>
+            )}
+          </Fragment>
         );
       })}
-      {clothes && <li className="pb-3.5">{clothes}</li>}
     </>
   );
 }
