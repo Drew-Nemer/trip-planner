@@ -73,7 +73,7 @@ function Stand({ side, className }: { side: Side; className?: string }) {
         className={cn(
           "pointer-events-none fixed inset-x-2.5 z-[60] m-0 mx-auto flex w-auto max-w-md list-none flex-col overflow-visible border-0 bg-transparent p-0 outline-none",
           side === "foot"
-            ? "top-auto bottom-[calc(max(var(--frame-bottom),var(--covered,0px))+0.625rem)] lg:bottom-[calc(var(--tray,0rem)+1.5rem)]"
+            ? "top-auto bottom-[calc(max(var(--frame-bottom),var(--covered,0px),var(--row-top,0px))+0.625rem)] lg:bottom-[calc(var(--tray,0rem)+1.5rem)]"
             : "top-[calc(var(--frame-top)+var(--pushed,0px)+0.625rem)] bottom-auto",
           className,
         )}
