@@ -42,6 +42,7 @@ describe("restyleSaid", () => {
     "um can you make the jeans black",
     "actually, make the jeans black please",
     "I want the jeans to be black",
+    "I want the color of the jeans to be black",
     "the jeans should be black",
     "can the jeans be black instead",
   ])("“%s” makes the jeans black", (said) => {
@@ -57,6 +58,8 @@ describe("restyleSaid", () => {
     ["the ski jacket is actually blue", "Red ski jacket > Blue ski jacket"],
     ["make my coat black", "Red ski jacket > Black ski jacket"],
     ["I want the boots in black", "Brown boots > Black boots"],
+    ["I want the jacket to be dark blue", "Red ski jacket > Blue ski jacket"],
+    ["I want the black dress to be velvet", "Black dress > Black velvet dress"],
   ])("“%s” gives %s", (said, changed) => {
     expect(read(said)).toBe(changed);
   });
@@ -108,6 +111,12 @@ describe("restyleSaid", () => {
     "make the jeans happy",
     "make the jeans",
     "make everything black",
+    "I want the red dress to be for dinner",
+    "I want the jeans to be for dinner",
+    "the black dress is for saturday",
+    "the turtleneck is in the bag",
+    "make the red sweater blue",
+    "make the jacket for dinner",
     "make the whole outfit black",
     "take off the dress",
     "make the jeans black with white boots",
@@ -127,6 +136,11 @@ describe("restyleSaid", () => {
     "jeans, black top",
     "add black jeans",
     "I want the black velvet dress",
+    "I want my red sweater in there too",
+    "I need the black boots in the bag",
+    "I want my black dress in the suitcase",
+    "I want my wool coat in there",
+    "I want the turtleneck in there",
     "I need my white turtleneck",
     "I'd like to wear the black dress",
     "can I bring the green boots",
