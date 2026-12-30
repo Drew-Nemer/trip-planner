@@ -1,7 +1,7 @@
 import type { StaticImageData } from "next/image";
 import type { PlanSubject } from "@/features/pictures/subjects";
 import type { Look } from "../croquis/croquis";
-import { lookWith } from "../croquis/details";
+import { lookWith, plainName } from "../croquis/details";
 import type { Slot } from "../garments";
 import { STANDS } from "./arrange";
 
@@ -199,8 +199,12 @@ export function forPlan<T extends Piece>(
   const ranked = closet
     .filter((piece) => piece.slot !== "under")
     .flatMap((piece) => {
-      const look = lookWith(piece.name, piece.slot, piece.look);
-      return look ? [{ piece, score: fit(piece, look, mood, air) }] : [];
+      const drawn = lookWith(piece.name, piece.slot, piece.look);
+      if (!drawn) return [];
+      // "The warm ones" suit the snow when they are ski pants.
+      const name = plainName(piece);
+      const score = fit({ ...piece, name }, { ...drawn, name }, mood, air);
+      return [{ piece, score }];
     })
     .filter(({ score }) => score > -9)
     // The same closet always begins the same way.
