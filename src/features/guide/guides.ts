@@ -165,7 +165,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-paste",
         area: "trip",
         title: "Tap here and type or say it",
-        body: "What, which day and what time, in your own words: “Dinner Friday at 7”. The buttons under it show what was read. Tap one to change it.",
+        body: "What, which day, what time: “Dinner Friday at 7”. Leave one out, and it asks you. The buttons under it show what was read. Tap one to change it.",
       },
       {
         target: "plan-add",
@@ -311,19 +311,24 @@ export const HOW_TOS: Guide[] = [
   {
     id: "stay",
     title: "Add where you’re staying",
-    summary: "With check-in and check-out times",
+    summary: "Check-in, check-out and the booking",
     group: "trip",
     steps: [
       {
-        target: "plan-add",
-        area: "plan",
-        title: "Tap the plus on arrival day",
-        body: "Type the name of the place. If the picture beside it isn’t a house, tap it and choose Stay.",
+        target: "plan-paste",
+        area: "trip",
+        title: "Say where, and until when",
+        body: "“Pine Lodge Friday to Sunday” gives check-in and check-out at once, no hour needed. No bed or house beside it? Tap the picture and choose Stay.",
       },
       {
-        area: "plan",
-        title: "Set check-in and check-out",
-        body: "Each day then starts from where you’re staying, and the last one says when to check out. Don’t know the hour yet? Tap + Time there later.",
+        area: "trip",
+        title: "Tap it for all there is to know",
+        body: "Check-in and check-out, the address, phone, website and your notes, like the wifi or a door code. Tap what isn’t there yet to add it.",
+      },
+      {
+        area: "trip",
+        title: "Is it booked?",
+        body: "Say so there, with the number if you have one. Or paste the confirmation with the plus, and it fills in this stay.",
       },
     ],
   },
