@@ -33,6 +33,11 @@ export type StripDay = {
 export type StripHandle = {
   /** Slides to a plan, or to between two: 1.5 is halfway to the third. */
   slideTo: (at: number, how?: "smooth" | "instant") => void;
+  /**
+   * Marks the picture at a point of the screen and says whose it is: the
+   * index of its plan, -1 between two, and null away from the strip.
+   */
+  mark: (point: { x: number; y: number } | null) => number | null;
 };
 
 /**
@@ -94,6 +99,16 @@ export function TimeStrip({
   useImperativeHandle(handle, () => ({
     slideTo: (at, how = "smooth") =>
       scroller.current?.scrollTo({ left: leftOf(at), behavior: how }),
+    mark: (point) => {
+      const box = scroller.current;
+      const found = point && document.elementFromPoint(point.x, point.y);
+      const under = box?.contains(found) ? found : null;
+      const cells = [...(box?.querySelectorAll("[data-cell]") ?? [])];
+      for (const cell of cells) {
+        cell.toggleAttribute("data-under", cell.contains(under));
+      }
+      return under && cells.findIndex((cell) => cell.contains(under));
+    },
   }));
 
   const measured = days.map(({ items }) => items.length).join();
