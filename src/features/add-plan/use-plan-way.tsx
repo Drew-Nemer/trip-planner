@@ -4,6 +4,7 @@ import Image from "next/image";
 import { type ReactNode, useMemo, useState } from "react";
 import { addReadPlans } from "@/features/confirmations/actions";
 import type { ReadPlan } from "@/features/confirmations/read";
+import { putBackPlans } from "@/features/itinerary/change-actions";
 import { type KnownPlace, knownPlaces } from "@/features/places/known";
 import { useSuggestedPlaces } from "@/features/places/use-suggested";
 import { planObject } from "@/features/plan-panel/track";
@@ -168,9 +169,17 @@ export function usePlanWay({
 
   const save = async () => {
     if (booking) {
-      const { added } = await addReadPlans(spaceKey, tripId, [
+      const { added, filled } = await addReadPlans(spaceKey, tripId, [
         bookingFrom(booking, draft),
       ]);
+      // The hotel she had planned already now has its booking.
+      if (filled.length > 0) {
+        const [{ title, was }] = filled;
+        return {
+          words: `Filled in ${title}`,
+          undo: () => putBackPlans(spaceKey, was),
+        };
+      }
       return added.length > 0
         ? {
             words: addedWords(draft),

@@ -363,9 +363,12 @@ export function PlanName({
   title,
   pale,
   short,
+  isTight,
 }: {
   title: string;
   pale?: boolean;
+  /** Takes no more room than its words, for what stands right behind it. */
+  isTight?: boolean;
   /** Over one part of the plan, where two lines of it say which plan it is. */
   short?: boolean;
 }) {
@@ -373,7 +376,7 @@ export function PlanName({
     title.length > 40 ? [24, "28px"] : [title.length > 16 ? 28 : 32, "35px"];
   return (
     <span
-      className={`as-typed min-w-0 flex-1 font-display text-3xl break-words ${short ? "line-clamp-2" : ""} ${pale ? "text-muted-foreground" : ""}`}
+      className={`as-typed min-w-0 ${isTight ? "" : "flex-1"} font-display text-3xl break-words ${short ? "line-clamp-2" : ""} ${pale ? "text-muted-foreground" : ""}`}
       style={{ fontSize, lineHeight }}
     >
       {title}
@@ -648,7 +651,7 @@ export function BookingPart({
   );
 }
 
-function CancelBy({
+export function CancelBy({
   activity,
   trip,
   onChange,

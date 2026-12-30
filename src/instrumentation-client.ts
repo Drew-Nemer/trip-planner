@@ -2,6 +2,7 @@
 
 import { watchBack } from "@/components/back-closes";
 import { leaveToastBehind } from "@/components/kit/toast-store";
+import { wentBack } from "@/features/plan-panel/come-back";
 import { announceGoing } from "@/features/support/going";
 
 watchBack();
@@ -13,5 +14,6 @@ export function onRouterTransitionStart(
 ) {
   const to = new URL(url, window.location.href);
   if (to.pathname !== window.location.pathname) leaveToastBehind();
-  if (way !== "traverse") announceGoing(url, way);
+  if (way === "traverse") wentBack(to.pathname);
+  else announceGoing(url, way);
 }

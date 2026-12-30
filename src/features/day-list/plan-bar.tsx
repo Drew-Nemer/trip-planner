@@ -1,7 +1,4 @@
-import { Plus } from "lucide-react";
 import type { ToPack } from "@/features/board/stops";
-import { wantsOutfit } from "@/features/itinerary/kinds";
-import { ToLook } from "@/features/outfits/to-look";
 import { PlanImage } from "@/features/photos/own-photos";
 import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { planObject } from "@/features/plan-panel/track";
@@ -26,13 +23,12 @@ const GONE = "group-data-over/row:hidden";
 /**
  * One plan: its picture, its name and where it is, and whoever goes to it
  * standing at the end in what they wear. The bar has no color of its own;
- * the picture says what kind of plan it is. Tapping it opens the plan, and
- * tapping whoever stands there goes straight to dressing them.
+ * the picture says what kind of plan it is. Tapping any of it opens the plan,
+ * whoever stands there as well: they are dressed from inside it.
  */
 export function PlanBar({
   plan,
   people,
-  picked,
   worn,
   withLooks,
   spaceKey,
@@ -43,9 +39,7 @@ export function PlanBar({
   plan: Activity;
   /** Everyone on the trip. */
   people: Person[];
-  /** Ids of the outfits picked for it. */
-  picked: string[];
-  /** Those of them with clothes in them, which are the ones to see. */
+  /** Ids of the outfits worn for it that have clothes in them. */
   worn: string[];
   /** False while looks are hidden. */
   withLooks: boolean;
@@ -65,7 +59,6 @@ export function PlanBar({
   const maybe = plan.status === "idea";
   const skipped = plan.status === "skipped";
   const dressed = withLooks && worn.length > 0;
-  const toDress = withLooks && !dressed && !skipped && wantsOutfit(plan);
   const booked = plan.status === "booked";
   const toGet = Boolean(plan.entry) && !plan.entry_ready;
   const { where, when } = detailOf(plan, half?.withStart);
@@ -74,17 +67,11 @@ export function PlanBar({
   const standing = Math.min(worn.length, MOST_STANDING);
   const room = half
     ? `h-full max-md:flex-col max-md:items-start max-md:gap-1 max-md:pr-2 ${
-        dressed
-          ? HALF_STANDING_ROOM[standing]
-          : toDress
-            ? "md:pr-21 md:group-data-over/row:pr-3"
-            : "md:pr-3"
+        dressed ? HALF_STANDING_ROOM[standing] : "md:pr-3"
       }`
     : dressed
       ? STANDING_ROOM[standing]
-      : toDress
-        ? "pr-21 group-data-over/row:pr-3"
-        : "pr-3";
+      : "pr-3";
 
   return (
     <div className="relative h-full">
@@ -183,32 +170,13 @@ export function PlanBar({
         </span>
       </OpenPlan>
       {dressed && (
-        <ToLook
-          plan={plan}
-          worn={worn}
-          label={`Change the look for ${plan.title}`}
+        <OpenPlan
+          id={plan.id}
+          isExtra
           className={`press absolute right-1.5 bottom-1.5 min-w-11 cursor-pointer ${half ? "max-md:-top-3.5 max-md:right-1.5 max-md:bottom-auto max-md:flex max-md:justify-end" : ""}`}
         >
-          <span data-tour="plan-look" className="block">
-            <Stands outfits={worn} className={half ? "h-19 md:h-24" : "h-24"} />
-          </span>
-        </ToLook>
-      )}
-      {toDress && (
-        <ToLook
-          plan={plan}
-          worn={picked}
-          label={`Choose a look for ${plan.title}`}
-          className={`press absolute top-1/2 right-2 flex min-h-11 -translate-y-1/2 cursor-pointer items-center ${GONE} ${half ? "max-md:top-1.5 max-md:translate-y-0" : ""}`}
-        >
-          <span
-            data-tour="plan-look"
-            className="flex h-8.5 items-center gap-0.5 rounded-[0.75rem] border-[1.5px] border-dashed border-[#302c7c] bg-white/70 pr-2.5 pl-1.5 text-[0.8125rem] font-extrabold text-[#111114]"
-          >
-            <Plus className="size-3.75" strokeWidth={2.4} aria-hidden />
-            Look
-          </span>
-        </ToLook>
+          <Stands outfits={worn} className={half ? "h-19 md:h-24" : "h-24"} />
+        </OpenPlan>
       )}
       {dressed && toPack.length > 0 && (
         <ToPackTag
