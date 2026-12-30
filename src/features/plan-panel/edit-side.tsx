@@ -333,14 +333,22 @@ export function BookingPart({
         />
       )}
       <div className="flex flex-wrap gap-2">
-        {!over && (
-          <Pick
-            on={booked}
-            onClick={() => change({ status: booked ? "planned" : "booked" })}
-          >
-            Booked
-          </Pick>
-        )}
+        {/* A number says so already. The word stays, so that nothing below
+            it moves away from under a finger. */}
+        {!over &&
+          (confirmation ? (
+            <p className="flex min-h-11 items-center gap-2 pr-2 text-[15px] font-bold text-[#302c7c]">
+              <Check className="size-[19px]" strokeWidth={2.4} aria-hidden />
+              Booked
+            </p>
+          ) : (
+            <Pick
+              on={booked}
+              onClick={() => change({ status: booked ? "planned" : "booked" })}
+            >
+              Booked
+            </Pick>
+          ))}
         {entry && (
           <Pick
             on={activity.entry_ready}
