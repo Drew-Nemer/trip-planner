@@ -8,6 +8,7 @@ import {
   openHeight,
   type SceneRow,
   saysFree,
+  sheetRows,
   withDraft,
   withEnds,
   withLine,
@@ -328,6 +329,27 @@ describe("open sky", () => {
   it("says nothing for less than an hour", () => {
     expect(saysFree(open("x", "10:00", "10:45"))).toBe(false);
     expect(saysFree(open("x", "10:00", "11:00"))).toBe(true);
+  });
+});
+
+describe("the sheet behind a day's plans", () => {
+  const free = open("free", "10:00", "12:00");
+  const now = { type: "now" } as const;
+
+  it("reaches from the first plan to the last, with the time between", () => {
+    const rows = [free, bar("a", "12:00"), free, now, line("out", "15:00")];
+    expect(sheetRows([...rows, free])).toEqual({ first: 1, last: 4 });
+  });
+
+  it("leaves out now, before the first plan and after the last", () => {
+    expect(sheetRows([now, bar("a", "12:00"), now])).toEqual({
+      first: 1,
+      last: 1,
+    });
+  });
+
+  it("is not there on a day with nothing in it", () => {
+    expect(sheetRows([free, now])).toBeNull();
   });
 });
 
