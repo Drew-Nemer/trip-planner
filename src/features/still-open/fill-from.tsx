@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPaste, ImageUp, Mail } from "lucide-react";
+import { CircleCheck, ClipboardPaste, ImageUp, Mail } from "lucide-react";
 import { type ReactNode, useRef, useState, useTransition } from "react";
 import { saved } from "@/components/save-failed";
 import { fromClipboard } from "@/features/add-plan/clipboard";
@@ -35,11 +35,15 @@ export function FillFrom({
     /** Whether reading Gmail is set up here. */
     canReadMail: boolean;
   };
-  /** Saves it. Gives back what to say, such as "Filled in the time". */
+  /**
+   * Saves it. Gives back what to say, such as "Filled in the time", or null
+   * when it could not be saved or was said some other way.
+   */
   onFound: (booking: ReadPlan) => Promise<string | null> | string | null;
 }) {
   const { spaceKey, tripId, days, canReadMail } = trip;
   const [says, setSays] = useState<string | null>(null);
+  const [did, setDid] = useState<string | null>(null);
   // Where the phone doesn't hand over what was copied, it is pasted by hand.
   const [byHand, setByHand] = useState(false);
   const [isLeaving, startLeaving] = useTransition();
@@ -49,7 +53,8 @@ export function FillFrom({
     const read = await readFor(plan, raw, days);
     if ("problem" in read) return setSays(read.problem);
     setByHand(false);
-    setSays(await onFound(read.plan));
+    setSays(null);
+    setDid(await onFound(read.plan));
   };
   const seen = usePicture((words) => {
     if (words === null) setSays(NOT_READ);
@@ -67,6 +72,18 @@ export function FillFrom({
     setByHand(true);
   };
 
+  if (did) {
+    return (
+      <output className="as-typed flex items-start gap-2 rounded-[15px] bg-[#0f766e]/10 px-3 py-2.5 text-[15px] leading-5 font-bold text-pretty text-[#094d48]">
+        <CircleCheck
+          className="size-5 shrink-0"
+          strokeWidth={2.2}
+          aria-hidden
+        />
+        {did}
+      </output>
+    );
+  }
   return (
     <section aria-label="Fill it in from the confirmation">
       <div className="flex gap-2">

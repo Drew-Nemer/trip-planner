@@ -573,9 +573,11 @@ export function BookingPart({
   const { confirmation, phone, url, entry } = activity;
   const booked = activity.status === "booked";
   const over = activity.status === "done" || activity.status === "skipped";
+  // Where it was filled in from stays, to say what it did.
+  const [hadNoNumber] = useState(!confirmation);
   return (
     <div className="space-y-4">
-      {!over && !confirmation && (
+      {!over && hadNoNumber && (
         <FillFrom
           plan={activity}
           trip={trip}
@@ -660,7 +662,7 @@ export function BookingPart({
   );
 }
 
-function CancelBy({
+export function CancelBy({
   activity,
   trip,
   onChange,

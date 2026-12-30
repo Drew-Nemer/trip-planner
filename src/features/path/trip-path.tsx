@@ -1076,7 +1076,7 @@ export function TripPath({
                               stop.name,
                               formatWeekday(stop.day),
                               hours(stop),
-                              open && open.words,
+                              open ? open.words : null,
                             ]
                               .filter(Boolean)
                               .join(", ")}

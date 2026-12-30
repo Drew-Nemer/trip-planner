@@ -1,10 +1,8 @@
 import type { ReadPlan } from "@/features/confirmations/read";
 import { planKind } from "@/features/itinerary/kinds";
 import { toMinutes } from "@/features/itinerary/slots";
-import { isUnnamed } from "@/features/stay/fill";
+import { isAboutStay } from "@/features/stay/fill";
 import type { Activity } from "@/lib/database.types";
-import { addDays } from "@/lib/dates";
-import { isGuess } from "./fill-plan";
 import { isGeneral, shareAWord } from "./names";
 
 type There = Pick<
@@ -20,6 +18,12 @@ type There = Pick<
   | "end_time"
   | "place_at"
   | "on_shelf"
+  | "location"
+  | "phone"
+  | "url"
+  | "notes"
+  | "cancel_day"
+  | "cancel_time"
 >;
 
 /** Typed as the time it leaves, and it was the one it gets in, or a guess. */
@@ -39,18 +43,8 @@ function apartBy(plan: There, read: ReadPlan): number {
 }
 
 function isFor(plan: There, read: ReadPlan): boolean {
-  if (plan.category !== read.category || read.day === null) return false;
-  if (plan.category === "lodging") {
-    const out = (stay: { day: string; end_day: string | null }) =>
-      stay.end_day ?? addDays(stay.day, 1);
-    const shareANight =
-      plan.day < out({ ...read, day: read.day }) && read.day < out(plan);
-    return (
-      shareANight &&
-      (isUnnamed(plan.title) || shareAWord(plan.title, read.title))
-    );
-  }
-  if (plan.day !== read.day) return false;
+  if (plan.category === "lodging") return isAboutStay(plan, read);
+  if (plan.category !== read.category || plan.day !== read.day) return false;
   if (plan.category === "travel") {
     return (
       planKind(plan).label === planKind(read).label &&
@@ -65,9 +59,16 @@ function isFor(plan: There, read: ReadPlan): boolean {
   );
 }
 
+/** Not over or skipped, and nobody has put a number on it. */
+const isWaiting = ({ status, confirmation, on_shelf }: There) =>
+  confirmation === null &&
+  !on_shelf &&
+  status !== "done" &&
+  status !== "skipped";
+
 /**
- * The plan that a confirmation is for, when it is on the trip already and only
- * not booked: "Coach to the mountains" for the bus ticket of that day. Without
+ * The plan that a confirmation is for, when it is on the trip already without
+ * its number: "Coach to the mountains" for the bus ticket of that day. Without
  * this a booking read from a paste or an email would stand beside it a second
  * time. When in doubt there is none, because a plan can be taken out with one
  * tap, and one that was overwritten is hard to see.
@@ -78,11 +79,13 @@ export function unbookedFor<Plan extends There>(
   /** The plan it was looked for from. */
   wanted: string | null = null,
 ): Plan | null {
-  const open = plans.filter((plan) => isGuess(plan) && !plan.on_shelf);
-  const fitting = open.filter((plan) => isFor(plan, read));
-  return (
-    fitting.find(({ id }) => id === wanted) ??
-    fitting.toSorted((a, b) => apartBy(a, read) - apartBy(b, read))[0] ??
-    null
+  const fitting = plans.filter((plan) => isWaiting(plan) && isFor(plan, read));
+  const its = fitting.find(({ id }) => id === wanted);
+  if (its) return its;
+  const [first, second] = fitting.toSorted(
+    (a, b) => apartBy(a, read) - apartBy(b, read),
   );
+  // Two that fit just as well are for a person to tell apart.
+  const isClear = !second || apartBy(first, read) < apartBy(second, read);
+  return first && isClear ? first : null;
 }

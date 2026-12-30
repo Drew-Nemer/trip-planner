@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ReadPlan } from "@/features/confirmations/read";
-import { filledWords, fillStay, isUnnamed, type Stay } from "./fill";
+import {
+  filledWords,
+  fillStay,
+  isAboutStay,
+  isUnnamed,
+  type Stay,
+} from "./fill";
 
 const stay: Stay = {
   title: "Inn by the river",
@@ -199,5 +205,40 @@ describe("isUnnamed", () => {
     ]) {
       expect(isUnnamed(title), title).toBe(false);
     }
+  });
+});
+
+describe("isAboutStay", () => {
+  const is = (there: Partial<Stay>, found: Partial<ReadPlan> = {}) =>
+    isAboutStay(
+      { ...stay, category: "lodging", ...there },
+      { ...read, ...found },
+    );
+
+  it("knows the stay it is for by a word of its name", () => {
+    expect(is({ title: "Inn by the river" })).toBe(true);
+    expect(is({ title: "Hotel Lumen" })).toBe(false);
+    // "Inn" and "Suites" are in the names of a thousand places.
+    expect(is({ title: "Pine Inn & Suites" })).toBe(false);
+  });
+
+  it("knows it by its address, or when it has no name yet", () => {
+    expect(is({ title: "Hotel Lumen", location: "12 Commercial Street" })).toBe(
+      true,
+    );
+    expect(is({ title: "Hotel" })).toBe(true);
+    expect(is({ title: "Hotel Lumen" }, { title: "Place to stay" })).toBe(true);
+  });
+
+  it("goes by the nights, also when the guess was a day off", () => {
+    expect(is({ day: "2027-06-16", end_day: "2027-06-18" })).toBe(true);
+    // One checks out on the day the other checks in.
+    expect(is({ day: "2027-06-17", end_day: "2027-06-19" })).toBe(false);
+  });
+
+  it("leaves a stay that has its number, was skipped, or is no stay", () => {
+    expect(is({ confirmation: "OTHER1" })).toBe(false);
+    expect(is({ status: "skipped" })).toBe(false);
+    expect(is({}, { category: "food" })).toBe(false);
   });
 });

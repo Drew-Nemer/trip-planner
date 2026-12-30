@@ -47,6 +47,7 @@ import { knownPlaces } from "@/features/places/known";
 import { placesOnTrip } from "@/features/places/suggest";
 import { LooseTimes } from "@/features/shelf/loose-times";
 import { figureOf } from "@/features/spaces/avatar";
+import { StayProfile } from "@/features/stay/stay-profile";
 import { OpenCard } from "@/features/still-open/open-card";
 import { WhoGoes } from "@/features/who-goes/faces";
 import { wornAt } from "@/features/who-goes/who-goes";
@@ -221,13 +222,15 @@ export function OpenedPlan({
       <div className="relative px-4 pt-4 pb-4.5">
         <PartHead title={shown.title} onDone={back} />
         <div className="mt-3">
-          {view === "when" && (
+          {(view === "when" || view === "checkout") && (
             <WhenView
               plan={shown}
               days={trip.days}
               trip={trip}
               // The day's "+ Time" beside a check-out opens straight here.
-              startsOnEnd={startsOn === "when" && !shown.end_time}
+              startsOnEnd={
+                view === "checkout" || (startsOn === "when" && !shown.end_time)
+              }
               onChange={edits.change}
               leaves={shown.category === "travel" ? null : plan.timing?.leaveBy}
               onLeaves={() => open("getting")}
@@ -411,15 +414,14 @@ function Front({
   const stops = trackFor(activity, timing, readyAt, settled || begun);
   const along = skipped || maybe ? null : howFar(activity, stops, now);
   const words = ticketWords(activity, settled, now && stampOf(now));
+  const isStay = activity.category === "lodging";
   // A stay says so on its own profile, and a plan with no time at all above.
   const open =
     !settled &&
-    activity.category !== "lodging" &&
+    !isStay &&
     (plan.open?.about === "booking" || activity.start_time)
       ? plan.open
       : null;
-  const isSaidByCard =
-    open?.about === "booking" && plan.problem?.kind === "not-booked";
   const movable = trip.days.length > 1;
   const canReschedule = trip.days.some((day) => !now || day >= now.today);
 
@@ -557,7 +559,16 @@ function Front({
             className="-my-1 -mr-1 max-w-1/2 shrink-0"
           />
         </div>
-        {stops.length > 0 ? (
+        {isStay ? (
+          <StayProfile
+            plan={plan}
+            trip={trip}
+            now={now && stampOf(now)}
+            settled={settled}
+            act={act}
+            onView={onView}
+          />
+        ) : stops.length > 0 ? (
           settled ? (
             <div className="mt-2.5">
               <span className="sr-only">
@@ -580,7 +591,7 @@ function Front({
             {day}, {partOfDay(activity)?.toLowerCase() ?? "no time yet"}
           </QuietLine>
         )}
-        {!settled && plan.problem && !isSaidByCard && (
+        {!settled && plan.problem && plan.problem.kind !== "not-booked" && (
           <ProblemLine
             key={plan.problem.key}
             planId={activity.id}
@@ -611,7 +622,7 @@ function Front({
             onOpen={() => onView(open.about === "time" ? "when" : "booking")}
           />
         )}
-        {words && (
+        {!isStay && words && (
           <PlanTicket
             words={words}
             toGet={Boolean(activity.entry) && !activity.entry_ready && !settled}
@@ -619,7 +630,7 @@ function Front({
             onHave={() => act(`Got ${activity.entry}`, { entry_ready: true })}
           />
         )}
-        {activity.location && plan.findOnMap && !hasMap(plan) && (
+        {!isStay && activity.location && plan.findOnMap && !hasMap(plan) && (
           <a
             href={mapLink(plan.findOnMap)}
             target="_blank"
@@ -637,7 +648,8 @@ function Front({
             </span>
           </a>
         )}
-        {!activity.location &&
+        {!isStay &&
+          !activity.location &&
           !settled &&
           HAPPENS_SOMEWHERE.test(activity.category) && (
             <NoPlace
@@ -655,7 +667,7 @@ function Front({
             isToday={activity.day === now?.today}
           />
         )}
-        {activity.notes && (
+        {!isStay && activity.notes && (
           <button
             type="button"
             className="as-typed mt-3 block w-full cursor-pointer text-left text-[15px] leading-[21px] font-medium break-words whitespace-pre-line"

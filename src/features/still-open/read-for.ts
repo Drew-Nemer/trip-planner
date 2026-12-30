@@ -14,20 +14,31 @@ const BOOKING_FOR: Record<ActivityCategory, string> = {
   other: "something else",
 };
 
+/** What a booking is taken for when its words don't say what kind it is. */
+const LOOSE = new Set<ActivityCategory>(["activity", "photo", "other"]);
+
+function couldBe(plan: ActivityCategory, read: ActivityCategory): boolean {
+  if (plan === read) return true;
+  if (plan === "lodging" || read === "lodging") return false;
+  return LOOSE.has(plan) || LOOSE.has(read);
+}
+
 /**
  * The booking in a paste or a picture that is this plan's: the one of its kind
- * on its day comes first, then the one with its name.
+ * on its day comes first, then the one with its name. She chose the plan, so
+ * a ticket that doesn't say what kind it is will do as well.
  */
 export function bestFor(
   plan: Pick<Activity, "category" | "title" | "day">,
   read: ReadPlan[],
 ): ReadPlan | null {
   const score = (one: ReadPlan) =>
+    (one.category === plan.category ? 4 : 0) +
     (one.day === plan.day ? 2 : 0) +
     (shareAWord(plan.title, one.title) ? 1 : 0);
   return (
     read
-      .filter(({ category }) => category === plan.category)
+      .filter(({ category }) => couldBe(plan.category, category))
       .toSorted((a, b) => score(b) - score(a))[0] ?? null
   );
 }

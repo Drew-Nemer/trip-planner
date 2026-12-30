@@ -75,10 +75,13 @@ describe("stillOpen", () => {
     expect(about).toHaveLength(1);
   });
 
-  it("says that a journey's times are open too", () => {
-    const coach = plan({ title: "Coach home", category: "travel" });
-    expect(stillOpen(checkTrip(TRIP, [coach]), coach)?.detail).toMatch(
-      /leaves/,
-    );
+  it("says which of a journey's times is open too", () => {
+    const detail = (times: Partial<Activity>) => {
+      const coach = plan({ title: "Coach home", category: "travel", ...times });
+      return stillOpen(checkTrip(TRIP, [coach]), coach)?.detail;
+    };
+    expect(detail({})).toBe("Its times are open too");
+    expect(detail({ start_time: "15:00" })).toBe("When it gets in is open too");
+    expect(detail({ start_time: "15:00", end_time: "18:00" })).toBeNull();
   });
 });

@@ -111,6 +111,46 @@ export function fillStay(
   return { change, added, nights: moves ? null : nights };
 }
 
+/** Words that say nothing about which place it is. */
+const ANY = new RegExp(
+  `^(?:${KINDS}|hotels|inns|suites?|spa|the|and|near|with|night|nights|check|stay|staying|downtown|city|center|centre)$`,
+  "i",
+);
+const tellingWords = (title: string) =>
+  title
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 2 && !ANY.test(word));
+
+/** "44 Elm Street, Woodstock, VT" and "44 Elm St" start the same. */
+const doorOf = (location: string | null) =>
+  /^\d+\s+\p{L}+/u.exec(location?.trim().toLowerCase() ?? "")?.[0] ?? null;
+
+/**
+ * Whether a confirmation is about a stay that is in the plan without its
+ * number yet: for nights that overlap, and with a name or an address that
+ * agrees, or with no name to go by at all.
+ */
+export function isAboutStay(
+  stay: Stay & Pick<Activity, "category">,
+  read: ReadPlan,
+): boolean {
+  if (stay.category !== "lodging" || read.category !== "lodging") return false;
+  if (stay.confirmation !== null || read.day === null) return false;
+  if (stay.status === "skipped" || stay.status === "done") return false;
+  const ends = ({ day, end_day }: { day: string; end_day: string | null }) =>
+    end_day ?? addDays(day, 1);
+  const isThen =
+    read.day < ends(stay) &&
+    stay.day < ends({ day: read.day, end_day: read.end_day });
+  if (!isThen) return false;
+  const door = doorOf(stay.location);
+  if (door && door === doorOf(read.location)) return true;
+  if (isUnnamed(stay.title) || isUnnamed(read.title)) return true;
+  const known = new Set(tellingWords(stay.title));
+  return tellingWords(read.title).some((word) => known.has(word));
+}
+
 /** "Filled in the nights, the address and 3 more". */
 export function filledWords({ change, added }: StayFill): string {
   if (added.length === 0) return change.status ? "Booked" : "Nothing new in it";
