@@ -3,19 +3,25 @@
 import { Check, ChevronRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** Changes are kept as they are made, so this only goes back. */
+/**
+ * Changes are kept as they are made, so this only goes back. It stays at the
+ * top while the card is rolled, as it is once the keyboard takes half the
+ * screen.
+ */
 export function DoneButton({ onDone }: { onDone: () => void }) {
   return (
-    <button
-      type="button"
-      className="press absolute top-3.5 right-3 z-10 flex h-[42px] cursor-pointer items-center gap-1.5 rounded-[14px] bg-[#111114] pr-4 pl-3 text-[15px] font-extrabold text-white before:absolute before:-inset-1"
-      // The field being typed in keeps the cursor until the tap has landed.
-      // Saving it on the way could grow the card and move Done from under it.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onDone}
-    >
-      <Check className="size-[19px]" strokeWidth={2.8} aria-hidden /> Done
-    </button>
+    <div className="sticky top-3.5 z-10 -mt-0.5 -mr-1 flex h-0.5 justify-end">
+      <button
+        type="button"
+        className="press relative flex h-[42px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[14px] bg-[#111114] pr-4 pl-3 text-[15px] font-extrabold text-white before:absolute before:-inset-1"
+        // The field being typed in keeps the cursor until the tap has landed.
+        // Saving it on the way could grow the card and move Done from under it.
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onDone}
+      >
+        <Check className="size-[19px]" strokeWidth={2.8} aria-hidden /> Done
+      </button>
+    </div>
   );
 }
 
