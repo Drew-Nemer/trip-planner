@@ -42,6 +42,8 @@ export type Worked =
       rows: Heard[];
       /** They stand for the row before: "dinner at 7. Make that 8." */
       isInstead?: true;
+      /** They stand for a plan told further back: "check out at 11". */
+      insteadOf?: PlanToAdd;
     }
   | (Omit<Unread, "said"> & {
       /** The plan it is about, which more may be said of. */

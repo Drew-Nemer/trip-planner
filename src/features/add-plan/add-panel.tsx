@@ -34,6 +34,7 @@ import {
 } from "@/features/telling/by-rules";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
+import { AddConfirmation } from "./add-confirmation";
 import styles from "./add-panel.module.css";
 import { savedBookings } from "./added-bookings";
 import {
@@ -51,6 +52,7 @@ import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
 import { isHalfSaid } from "./shorten";
+import type { StayToFill } from "./stay-to-fill";
 import { useAboveKeyboard } from "./use-keyboard";
 import { useLookWay } from "./use-look-way";
 import { type PackingTo, usePackWay } from "./use-pack-way";
@@ -112,6 +114,8 @@ export type AddingTo = PackingTo & {
   nowOnServer: Stamp | null;
   /** Another way to bring bookings in, where it is set up. */
   mail: ReactNode;
+  /** Whether one booking can be looked for in her email. */
+  canReadMail: boolean;
 };
 
 /** What went wrong, something to look at, or the answer to what was asked. */
@@ -154,6 +158,8 @@ export function AddPanel(to: AddingTo) {
   /** The four kinds are shown again, with words in the line. */
   const [isSwitching, setSwitching] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
+  /** The booked stay that was just added, until its confirmation is too. */
+  const [toFill, setToFill] = useState<StayToFill | null>(null);
   const [isSaving, startSaving] = useTransition();
   const isSlow = useLasting(isSaving, SLOW_MS);
   const [isListening, startListening] = useTransition();
@@ -211,6 +217,8 @@ export function AddPanel(to: AddingTo) {
       ? plan.question
       : null;
   const canAdd = way.needsNoWords || text.trim() !== "";
+  // It makes room for the next plan as soon as she starts on it.
+  const isFilling = toFill !== null && adds === "plan" && text === "";
 
   // Set up afresh each time it is opened, before it is drawn.
   const [opened, setOpened] = useState<Asked | null>(null);
@@ -397,6 +405,7 @@ export function AddPanel(to: AddingTo) {
       if (!worked) return;
       if (made.did) {
         setDone({ ...made.did, adds, typed, bringBack });
+        setToFill(made.did.stay ?? null);
       } else {
         // It went on to a look, which may be on this very page.
         dialog.current?.close();
@@ -407,6 +416,7 @@ export function AddPanel(to: AddingTo) {
 
   function undo({ undo: back, ...it }: Done, isPanelOpen: boolean) {
     setDone(null);
+    setToFill(null);
     // Undo itself goes away, and the words come back to be changed.
     if (isPanelOpen) line.current?.focus();
     startSaving(async () => {
@@ -507,6 +517,7 @@ export function AddPanel(to: AddingTo) {
           });
         }
         setDone(null);
+        setToFill(null);
       }}
       onPointerDownCapture={keys.look}
       onClick={(event) => {
@@ -554,6 +565,7 @@ export function AddPanel(to: AddingTo) {
                 left,
                 bringBack: () => {},
               });
+              setToFill(did.stay ?? null);
               setHearing(null);
               setText(left);
             }}
@@ -679,7 +691,25 @@ export function AddPanel(to: AddingTo) {
                 )
               )}
             </form>
-            {adds === "plan" && !text && (asking || isNewTrip) && (
+            {isFilling && (
+              <AddConfirmation
+                key={toFill.id}
+                {...{ spaceKey, tripId, days }}
+                canReadMail={to.canReadMail}
+                stay={toFill}
+                onDone={(did) => {
+                  setDone({
+                    ...did,
+                    adds: "plan",
+                    typed: "",
+                    bringBack: () => {},
+                  });
+                  setToFill(null);
+                }}
+                onLeave={() => setToFill(null)}
+              />
+            )}
+            {adds === "plan" && !text && (asking || isNewTrip) && !toFill && (
               <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
                 {asking
                   ? `Like “${asking.example}”, in your own words.`
@@ -722,7 +752,7 @@ export function AddPanel(to: AddingTo) {
             {!isTalk && !question && way.below}
             {/* It stands right on the keyboard, so it goes away while there
                 are words: a slip there turned a plan into a to-do. */}
-            {question ? null : text === "" || isSwitching ? (
+            {question || isFilling ? null : text === "" || isSwitching ? (
               <AddsRow
                 legend="What to add"
                 adds={adds}
@@ -745,7 +775,7 @@ export function AddPanel(to: AddingTo) {
                 {NOT_THAT[adds]}
               </button>
             )}
-            {adds === "plan" && !text && !isTalk && to.mail}
+            {adds === "plan" && !text && !isTalk && !isFilling && to.mail}
           </>
         )}
         <button

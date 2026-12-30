@@ -1,4 +1,5 @@
 import { CheckGmail } from "@/features/gmail/check-gmail";
+import { gmailClient } from "@/features/gmail/google";
 import { buildItinerary } from "@/features/itinerary/days";
 import { listActivities } from "@/features/itinerary/queries";
 import { getOutfitLinks } from "@/features/outfits/queries";
@@ -88,6 +89,7 @@ export async function AddPanelFor({
       facts={readTripFacts(spaceKey, tripId)}
       nowOnServer={now}
       mail={<CheckGmail spaceKey={spaceKey} tripId={tripId} />}
+      canReadMail={gmailClient() !== null}
     />
   );
 }

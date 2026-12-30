@@ -233,7 +233,8 @@ describe("what is told of plans", () => {
     [
       "skiing and shopping Saturday, dinner in St. Johnsbury at six thirty",
       [
-        "plan 06: skiing and shopping",
+        "plan 06: skiing",
+        "plan 06: shopping",
         "plan 06: dinner in St. Johnsbury at 6:30",
       ],
     ],

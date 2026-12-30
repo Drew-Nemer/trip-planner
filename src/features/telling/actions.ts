@@ -93,11 +93,9 @@ export async function hear(
   const meant = isAsking(words, around)
     ? null
     : await readByModel(words, facts);
-  const byModel = meant && workOut(meant, facts);
-  const heard =
-    byModel && byModel.heard.length > 0
-      ? byModel
-      : workOut(readTold(words, around), facts);
+  // What the model leaves out it leaves out for a reason: the rules would make
+  // a plan of it. They read only when it gave no answer.
+  const heard = workOut(meant ?? readTold(words, around), facts);
   return { ...(await withAnswers(heard, facts, times)), leg };
 }
 

@@ -30,6 +30,7 @@ import {
 } from "./draft";
 import { inTrip, type OnTrip } from "./in-trip";
 import { newPlanFrom } from "./new-plan";
+import { ofStay, onStay } from "./of-stay";
 import { PlaceLine } from "./place-line";
 import {
   BookedChip,
@@ -38,6 +39,8 @@ import {
   PlanChips,
   SuggestedPlaceChip,
 } from "./plan-chips";
+import { saveOnStay } from "./save-on-stay";
+import { stayToFill } from "./stay-to-fill";
 import type { Way } from "./way";
 import { hasOnePlace, placeInName, placeName, stayNamed } from "./where";
 import { addedWords, whenWords } from "./words";
@@ -128,7 +131,9 @@ export function usePlanWay({
   const read: Draft = booking
     ? bookedDraft(booking, text, picks)
     : readIn(inTrip(line, alone, onTrip, days));
-  const { day, when, length } = read;
+  /** The stay it checks in or out of, which is on the trip already. */
+  const about = booking ? null : ofStay(read, placed);
+  const { day, when, length } = about ? onStay(read, about) : read;
   const hasWords = read.title !== "";
   const at = standsAt(when);
   const near = day ?? around.near;
@@ -141,6 +146,11 @@ export function usePlanWay({
   const toAsk = (): Question | null => {
     if (booking) return null;
     if (isTold) return isToldOpen ? { asks: "day", days } : null;
+    if (about) {
+      return isTimeOpen && when === null
+        ? { asks: "hour", side: about.side }
+        : null;
+    }
     const by = { days, before, isDaySure, isTimeOpen };
     return hasWords ? askFirst(read, by) : null;
   };
@@ -154,7 +164,11 @@ export function usePlanWay({
   );
   // "Back to Pine Lodge", which is where they sleep that night.
   const isTheirs = picks.place === undefined && stayNamed(read, places);
-  const draft: Draft = isTheirs ? { ...read, goesTo: "stay" } : read;
+  const draft: Draft = about
+    ? onStay(read, about)
+    : isTheirs
+      ? { ...read, goesTo: "stay" }
+      : read;
   const placeSays = placeName(draft, places);
   const placeIs = (draft.goesTo ? placeSays : draft.place?.says) ?? "";
 
@@ -181,10 +195,13 @@ export function usePlanWay({
       ]);
       return savedBookings(spaceKey, tripId, did, addedWords(draft));
     }
-    const added = await addPlan(spaceKey, tripId, newPlanFrom(draft));
+    if (about) return saveOnStay(spaceKey, about, when);
+    const plan = newPlanFrom(draft);
+    const added = await addPlan(spaceKey, tripId, plan);
     return {
       words: addedWords(draft),
       undo: () => takeBack(spaceKey, tripId, added),
+      stay: stayToFill(plan, added),
     };
   };
 
@@ -296,7 +313,8 @@ export function usePlanWay({
     clear: () => {
       const was = { picks, from, meant, bare, booking, isDaySure, before };
       if (day) {
-        setBefore({ day, at });
+        // A plan with no hour doesn't tell how far into the day she is.
+        setBefore({ day, at: at ?? (before?.day === day ? before.at : null) });
         setDaySure(true);
       }
       setPlaceText("");

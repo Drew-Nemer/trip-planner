@@ -11,7 +11,7 @@ import {
 } from "@/features/add-plan/ask-first";
 import type { Around } from "@/features/add-plan/day-in-line";
 import type { Picks } from "@/features/add-plan/draft";
-import { PartAnswers } from "@/features/add-plan/first-question";
+import { PartAnswers, StayAnswers } from "@/features/add-plan/first-question";
 import { BagChip, type Named, WhoChip } from "@/features/add-plan/other-chips";
 import todoPicture from "@/features/add-plan/pictures/add-to-do.webp";
 import { PlanChips } from "@/features/add-plan/plan-chips";
@@ -177,7 +177,8 @@ export function CheckList({
           ? { day: one.draft.day, at: standsAt(one.draft.when) }
           : [],
       );
-      const did = { words, undo: made.did.undo };
+      const { undo, stay } = made.did;
+      const did = { words, undo, stay };
       onSaved(did, leftToSay(rest), last.at(-1) ?? null);
     });
 
@@ -472,6 +473,9 @@ function ToldRow({
           )}
           {!isOpened && !step.outside && needsTime(step.draft) && (
             <PartAnswers onPick={onPick} />
+          )}
+          {!step.outside && (
+            <StayAnswers draft={step.draft} days={days} onPick={onPick} />
           )}
           {children(step)}
         </div>
