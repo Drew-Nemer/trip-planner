@@ -156,6 +156,12 @@ describe("typedPieces", () => {
     ]);
   });
 
+  it("leaves a suit whole when several of them are in the closet", () => {
+    expect(typedPieces("a navy suit", [{ name: "Navy suits" }])).toEqual([
+      "Navy suit",
+    ]);
+  });
+
   it("leaves a name with its details when it is in the closet", () => {
     const closet = [{ name: "Black dress with tights" }];
     expect(typedPieces("black dress with tights", closet)).toEqual([

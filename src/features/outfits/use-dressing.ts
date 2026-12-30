@@ -351,6 +351,9 @@ export function useDressing({
     return restyleSaid(text, { worn, closet, it });
   };
 
+  /** What is called that on her list already. */
+  const listed = (name: string) => packedAs(name, closet, wearerId);
+
   /**
    * What was typed goes on at once, in place of what was on there: on a slow
    * line the save takes many seconds. If it fails the piece is gone again, and
@@ -379,8 +382,7 @@ export function useDressing({
     );
     if (names.length === 0) return;
     const pieces = names.map(
-      (name) =>
-        packedAs(name, closet, wearerId) ?? newPiece(name, slot, wearerId),
+      (name) => listed(name) ?? newPiece(name, slot, wearerId),
     );
     const made = pieces.filter((piece) => !closet.includes(piece));
     const ids = idsOf(pieces);
@@ -749,6 +751,7 @@ export function useDressing({
     flipRack,
     addTyped,
     restyledBy,
+    listed,
     adding,
     setAdding,
     showAdd,

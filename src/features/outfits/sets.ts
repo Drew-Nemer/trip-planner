@@ -4,6 +4,7 @@
 
 import { parseQuickAdd, type QuickItem } from "@/features/packing/quick-add";
 import { slotByName } from "./garments";
+import { listKey } from "./typed";
 
 // "Suit jacket" is one piece already, and a "suit bag" isn't worn.
 const NOT_ITS_PART =
@@ -146,8 +147,8 @@ export function typedPieces(
   text: string,
   closet: { name: string }[],
 ): string[] {
-  const has = new Set(closet.map(({ name }) => name.toLowerCase()));
-  return piecesSaid(text, (name) => has.has(name.toLowerCase())).map(
+  const has = new Set(closet.map(({ name }) => listKey(name)));
+  return piecesSaid(text, (name) => has.has(listKey(name))).map(
     ({ name }) => name,
   );
 }
