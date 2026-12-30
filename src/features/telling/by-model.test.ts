@@ -771,6 +771,23 @@ describe("what a model likes to take wrong", () => {
     expect(workOut(meant ?? [], facts()).heard).toHaveLength(1);
   });
 
+  it("never ticks what is named after an except", async () => {
+    const umbrella = { do: "packed", what: "umbrella" };
+    expect(
+      await rowsFor(
+        "Almost done packing except for the umbrella",
+        item("the umbrella", umbrella),
+      ),
+    ).toEqual(["? Not packed yet."]);
+    // Where all is packed but one, the model may keep only that one.
+    const [rest, ...more] = await rowsFor(
+      "I'm done packing except for the umbrella",
+      item("except for the umbrella", umbrella),
+    );
+    expect(rest).toContain("without Umbrella");
+    expect(more.join()).not.toMatch(/umbrella/i);
+  });
+
   it("puts in a bag what goes there, and ticks it only when it is", async () => {
     const umbrella = { do: "packed", what: "umbrella", bag: "carry-on" };
     const goes = ["Umbrella, Goes in Carry-on"];

@@ -33,7 +33,7 @@ const BAG_BUT = new RegExp(`^(.+?)${EXCEPT} (.+)$`, "i");
 const REASON =
   /(?:,? (?:because|since|so|as|cause|which|that|i|we|they|it)(?:'\w+)? | in(?:to|side)? (?:my|the|our) ).*$/i;
 const FOR_NOW = /(?: (?:yet|still|so far|right now|for now|of course))+$/i;
-const thingsOnly = (words: string) =>
+export const thingsOnly = (words: string) =>
   words
     .replace(/[.!?]+$/, "")
     .replace(REASON, "")
