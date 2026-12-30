@@ -98,6 +98,8 @@ export type PanelView =
   | "edit"
   | "name"
   | "when"
+  /** When a stay ends: the same part as "when", on its other end. */
+  | "checkout"
   | "reschedule"
   | "place"
   | "getting"
