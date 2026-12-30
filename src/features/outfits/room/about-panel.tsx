@@ -32,6 +32,7 @@ import { routes } from "@/lib/routes";
 import {
   bringBackLook,
   copyLook,
+  dropCopy,
   joinLook,
   nameLook,
   noteLook,
@@ -189,7 +190,7 @@ export function AboutPanel({
             label: "Undo",
             onClick: () =>
               undone(
-                () => takeLook(spaceKey, id),
+                () => dropCopy(spaceKey, id),
                 () => goTo(stage(look.id), true),
               ),
           },

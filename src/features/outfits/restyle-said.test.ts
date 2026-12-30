@@ -7,47 +7,115 @@ const piece = (name: string, category = "clothing") =>
 
 const jeans = piece("Blue jeans");
 const top = piece("White turtleneck");
-const dress = piece("Black dress");
+const jacket = piece("Red ski jacket");
 const boots = piece("Brown boots", "shoes");
-const closet = [dress, jeans, top, boots, piece("Black jeans")];
-const wearing = { worn: [jeans, top], closet };
+const closet = [
+  piece("Black dress"),
+  jeans,
+  top,
+  jacket,
+  boots,
+  piece("Black jeans"),
+];
+const wearing = { worn: [jeans, top, jacket, boots], closet };
+
+/** "Blue jeans > Black jeans", "off Brown boots", or why not. */
+const read = (said: string, it?: PackingItem) => {
+  const read = restyleSaid(said, { ...wearing, it });
+  if (!read || "why" in read) return read && "why";
+  return [
+    ...read.restyled.map(({ was, name }) => `${was} > ${name}`),
+    ...read.off.map(({ name }) => `off ${name}`),
+  ].join(", ");
+};
+
+const BLACK = "Blue jeans > Black jeans";
 
 describe("restyleSaid", () => {
   it.each([
-    ["make the jeans black", "Blue jeans", "Black jeans"],
-    ["Make my jeans black.", "Blue jeans", "Black jeans"],
-    ["change the jeans to black", "Blue jeans", "Black jeans"],
-    ["can you turn the turtleneck red", "White turtleneck", "Red turtleneck"],
-    ["make the white turtleneck red", "White turtleneck", "Red turtleneck"],
+    "make the jeans black",
+    "Make my jeans black.",
+    "make jeans black",
+    "change the jeans to black",
+    "change the jeans to black instead of blue",
+    "change the color of the jeans to black",
+    "um can you make the jeans black",
+    "actually, make the jeans black please",
+    "I want the jeans to be black",
+    "the jeans should be black",
+    "can the jeans be black instead",
+  ])("“%s” makes the jeans black", (said) => {
+    expect(read(said)).toBe(BLACK);
+  });
+
+  it.each([
+    ["can you turn the turtleneck red", "White turtleneck > Red turtleneck"],
+    ["make the white turtleneck red", "White turtleneck > Red turtleneck"],
     // Not on her, but in the closet.
-    ["make the black dress red velvet", "Black dress", "Red velvet dress"],
-    ["please make the boots black", "Brown boots", "Black boots"],
-  ])("“%s” changes %s", (said, id, name) => {
-    expect(restyleSaid(said, wearing)).toMatchObject({ id, name });
+    ["make the black dress red velvet", "Black dress > Red velvet dress"],
+    ["make both boots black", "Brown boots > Black boots"],
+    ["the ski jacket is actually blue", "Red ski jacket > Blue ski jacket"],
+    ["make my coat black", "Red ski jacket > Black ski jacket"],
+  ])("“%s” gives %s", (said, changed) => {
+    expect(read(said)).toBe(changed);
+  });
+
+  it.each([
+    "make the jeans black and the boots white",
+    "make the jeans black, the boots white",
+    "make the jeans black and make the boots white",
+    "make the jeans black and then change the boots to white",
+  ])("“%s” is about both", (said) => {
+    expect(read(said)).toBe(`${BLACK}, Brown boots > White boots`);
   });
 
   it("takes “it” for the piece that was tapped", () => {
-    expect(restyleSaid("make it green", { ...wearing, it: top })).toMatchObject(
-      { id: "White turtleneck", name: "Green turtleneck" },
-    );
-    expect(restyleSaid("make it green", wearing)).toHaveProperty("why");
+    const green = "White turtleneck > Green turtleneck";
+    expect(read("make it green", top)).toBe(green);
+    expect(read("make it a green one", top)).toBe(green);
+    expect(read("make it green")).toBe("why");
+  });
+
+  it.each([
+    ["take off the jacket", "off Red ski jacket"],
+    ["take the jacket off", "off Red ski jacket"],
+    ["remove the boots", "off Brown boots"],
+    ["delete the jeans", "off Blue jeans"],
+    [
+      "take off the jacket and the boots",
+      "off Red ski jacket, off Brown boots",
+    ],
+    [
+      "take off the jacket and make the jeans black",
+      `${BLACK}, off Red ski jacket`,
+    ],
+  ])("“%s” is %s", (said, done) => {
+    expect(read(said)).toBe(done);
   });
 
   it.each([
     "make the jeans blue",
     "make the kimono red",
     "make the jeans happy",
-  ])("“%s” says why nothing changes, and adds no such piece", (said) => {
-    expect(restyleSaid(said, wearing)).toHaveProperty("why");
+    "take off the dress",
+    "make the jeans black with white boots",
+    "make the jeans black and add a red scarf",
+  ])("“%s” says why, and neither changes nor adds a thing", (said) => {
+    expect(read(said)).toBe("why");
   });
 
   it.each([
     "Black jeans",
     "Makeup bag",
+    "make up bag",
+    "makeup remover",
     "Change of clothes",
+    "The North Face jacket",
     "red dress with heels",
     "jeans, black top",
+    "add black jeans",
+    "I'm wearing the red dress with boots",
   ])("“%s” is something to add", (said) => {
-    expect(restyleSaid(said, wearing)).toBeNull();
+    expect(read(said)).toBeNull();
   });
 });

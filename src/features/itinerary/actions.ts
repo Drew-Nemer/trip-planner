@@ -199,7 +199,11 @@ export async function removePlan(
   return { plan, outfits: links.map((link) => link.outfit_id) };
 }
 
-/** Puts a deleted plan back under the id it had, with its outfits. */
+/**
+ * Puts a deleted plan back under the id it had, with its outfits. A second
+ * Undo, after the signal went before the answer came, puts back what is
+ * missing and leaves the rest.
+ */
 export async function restorePlan(spaceKey: string, removed: RemovedPlan) {
   const { plan, outfits } = removedPlan.parse(removed);
   const client = db(spaceKey);
@@ -207,7 +211,10 @@ export async function restorePlan(spaceKey: string, removed: RemovedPlan) {
   unwrap(
     await client
       .from("activities")
-      .insert({ ...plan, trip_id: trip.id, space_id: trip.space_id }),
+      .upsert(
+        { ...plan, trip_id: trip.id, space_id: trip.space_id },
+        { ignoreDuplicates: true },
+      ),
   );
   if (outfits.length > 0) {
     // An outfit may have been deleted in the meantime.
@@ -215,12 +222,13 @@ export async function restorePlan(spaceKey: string, removed: RemovedPlan) {
       await client.from("outfits").select("id").in("id", outfits),
     );
     unwrap(
-      await client.from("outfit_activities").insert(
+      await client.from("outfit_activities").upsert(
         still.map((outfit) => ({
           outfit_id: outfit.id,
           activity_id: plan.id,
           space_id: trip.space_id,
         })),
+        { ignoreDuplicates: true },
       ),
     );
   }
