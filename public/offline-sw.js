@@ -141,18 +141,30 @@ const stampIn = (html) => /\\"stamp\\":\\"([\w-]+)\\"/.exec(html)?.[1] ?? "";
 const isOld = (response, ms) =>
   Date.now() - Date.parse(response.headers.get("Date") ?? "") > ms;
 
-/** The pictures and letters each built file asks for, once it was read. */
-const mediaIn = new Map();
+const isText = (file) => /\.(js|css)$/.test(file);
+
+/** What each built file asks for, once it was read. */
+const namedIn = new Map();
 /**
- * Pictures and letters lie beside the scripts and style sheets. Where that is
- * depends on who built the app: Vercel adds a folder of its own.
+ * The pictures and letters a built file names lie beside the scripts and style
+ * sheets. Where that is depends on who built the app: Vercel adds a folder of
+ * its own. What reads a picture lies there too, and is far too much to keep.
  */
-const mediaBeside = (file) => `${file.split("/chunks/")[0]}/media/`;
+const MEDIA =
+  /\/media\/([\w.~-]+\.(?:webp|png|jpe?g|avif|gif|svg|ico|woff2?))\b/g;
+/** Scripts that a script fetches once they are wanted, such as a panel's. */
+const LATE = /\bstatic\/(?:[\w-]+\/)*chunks\/[\w.~-]+\.(?:js|css)\b/g;
+
+function* namesIn(file, text) {
+  const beside = `${file.split("/chunks/")[0]}/media/`;
+  for (const [, name] of text.matchAll(MEDIA)) yield beside + name;
+  for (const [name] of text.matchAll(LATE)) yield `/_next/${name}`;
+}
 
 /**
  * Keeps a built file or a picture. What a style sheet asks for belongs to the
- * page. What a script may ask for some day, such as every drawing there is to
- * choose from, goes in `later`.
+ * page. What a script may ask for some day, such as the code of a panel or
+ * every drawing there is to choose from, goes in `later`.
  */
 async function keepFile(file, { used, later }) {
   // Every page names the same letters and scripts. Once a round is enough.
@@ -160,27 +172,29 @@ async function keepFile(file, { used, later }) {
   used.add(file);
   const cache = await caches.open(ASSETS);
   const kept = await cache.match(file);
-  const isText = /\.(js|css)$/.test(file);
   let text = null;
   if (!kept || (!file.startsWith("/_next/") && isOld(kept, PICTURE_MS))) {
     const response = await fetchToKeep(file);
     if (!response.ok) return;
-    if (isText) text = await response.clone().text();
+    if (isText(file)) text = await response.clone().text();
     await cache.put(file, response);
-  } else if (isText && !mediaIn.has(file)) {
+  } else if (isText(file) && !namedIn.has(file)) {
     text = await kept.text();
   }
-  if (text !== null) {
-    const names = text.matchAll(/\/media\/([\w.~-]+\.\w+)/g);
-    mediaIn.set(
-      file,
-      [...names].map(([, name]) => mediaBeside(file) + name),
-    );
+  if (text !== null) namedIn.set(file, [...new Set(namesIn(file, text))]);
+  for (const named of namedIn.get(file) ?? []) {
+    if (file.endsWith(".js")) later.add(named);
+    else await keepFile(named, { used, later });
   }
-  for (const media of mediaIn.get(file) ?? []) {
-    if (file.endsWith(".js")) later.add(media);
-    else await keepFile(media, { used, later });
-  }
+}
+
+/**
+ * What can still be kept of `later`. Code goes first: without a drawing there
+ * is a gap, without its code a panel does not open.
+ */
+function nextOf({ used, later }) {
+  const left = [...later].filter((file) => !used.has(file));
+  return left.find(isText) ?? left[0];
 }
 
 /** How often something was forgotten, for what was on its way meanwhile. */
@@ -272,7 +286,8 @@ const indexOf = (household) => `${household}/kept-index`;
 
 /**
  * Every page known of a household: `[stamp, time]` of its copy, or null while
- * there is none. `trip` is the one that was open last.
+ * there is none. `trip` is the one that was open last, and `owed` are the
+ * files those pages may still ask for, until a round has kept them all.
  */
 async function readIndex(cache, household) {
   const found = await cache.match(indexOf(household));
@@ -307,6 +322,7 @@ async function keep({ open, pages = [], when = "settled" }) {
   try {
     const stamps = await stampsOf(household);
     const index = await readIndex(cache, household);
+    for (const file of index.owed ?? []) files.later.add(file);
     const know = (path) => {
       index.pages[path] ??= null;
       index.trip ||= TRIP.exec(path)?.[0] ?? "";
@@ -380,12 +396,13 @@ async function keep({ open, pages = [], when = "settled" }) {
           for (const link of linksIn(html, household)) know(link);
         }
         if (mine !== round) return;
+        index.owed = [...files.later];
         await cache.put(indexOf(household), Response.json(index));
       }
     };
     await Promise.all(Array.from({ length: LANES }, lane));
     if (much === "saved") return;
-    for (const file of files.later) {
+    for (let file = nextOf(files); file; file = nextOf(files)) {
       if (mine !== round) return;
       await keepFile(file, files);
     }
@@ -394,6 +411,10 @@ async function keep({ open, pages = [], when = "settled" }) {
     );
     if (mine !== round) return;
     cutShort = null;
+    if (index.owed?.length) {
+      index.owed = [];
+      await cache.put(indexOf(household), Response.json(index));
+    }
     if (isWhole) await tidy(cache, household, files.used);
   } catch {
     // No connection, or no room. What was kept so far stays.
@@ -434,8 +455,10 @@ async function keepOpened(cache, url, response) {
   await keepPage(cache, path, html, response);
   const household = HOUSEHOLD.exec(path)?.[0];
   if (!household) return;
-  await keepFilesOf(html, household, noFiles());
+  const files = noFiles();
+  await keepFilesOf(html, household, files);
   const index = await readIndex(cache, household);
+  index.owed = [...new Set([...(index.owed ?? []), ...files.later])];
   index.pages[path] = [stampIn(html), Date.now()];
   await cache.put(indexOf(household), Response.json(index));
 }

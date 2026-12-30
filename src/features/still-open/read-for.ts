@@ -57,10 +57,17 @@ export async function readFor(
   raw: string,
   days: string[],
 ): Promise<ReadFor> {
-  const [{ readBookings }, { saysCancelled }] = await Promise.all([
+  const reader = await Promise.all([
     import("@/features/confirmations/several"),
     import("@/features/confirmations/cancelled"),
-  ]);
+  ]).catch(() => null);
+  if (!reader) {
+    return {
+      problem:
+        "No signal, so this can’t be read yet. Try again once you’re connected.",
+    };
+  }
+  const [{ readBookings }, { saysCancelled }] = reader;
   const read = readBookings(raw, { from: days[0], to: days[days.length - 1] });
   const none: ReadFor = {
     problem:
