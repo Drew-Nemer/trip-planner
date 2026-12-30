@@ -10,6 +10,9 @@ const DAY =
   "(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\b";
 const OUR = "(?:the|my|our|her|his|their)";
 const LOOK = "(?:look|outfit)";
+/** "Look for somewhere to eat" is a search, and no look for a plan. */
+const NO_SEARCH =
+  "(?!some(?:where|thing|place)\\b|(?:an? |the )?(?:\\w+ )?(?:places?|spots?|restaurants?|tickets?|deals?)\\b)";
 /** "I'm", "we're going to", "Sam is", or nothing before "wearing". */
 const WEARS =
   "(?:(?:(?:i|we)(?:'m|'re|'ll|'d| am| are| will| would| might| should| could)?|(\\p{L}+)(?:'s|'ll| is| will| should))(?: (?:be|probably|definitely|maybe|also|just|both|going to|gonna|planning (?:to|on)|thinking of|want to|plan to|like to|have to|need to))* )?(?:wear(?:ing|s)?|dress(?:ed|ing)? in)";
@@ -93,7 +96,7 @@ export const WORN: [RegExp, (...found: string[]) => Meaning[]][] = [
   // "Outfit for dinner: black dress and heels", with or without the pieces.
   [
     says(
-      `(?:(?:make|build|create|put together|plan|style|start)(?: me| us)? )?(?:(?:an?|${OUR}) )?(?:new )?${LOOK} for (.+?)(?:(?:,|:| is| will be| with| from| out of| using) (.+))?`,
+      `(?:(?:make|build|create|put together|plan|style|start)(?: me| us)? )?(?:(?:an?|${OUR}) )?(?:new )?${LOOK} for ${NO_SEARCH}(.+?)(?:(?:,|:| is| will be| with| from| out of| using) (.+))?`,
     ),
     (plan, things) => wear({ things, plan }),
   ],
@@ -231,6 +234,6 @@ export function plansInClothes(
 
 /** Says what for, and waits for the clothes: "For dinner", "Friday's look". */
 const WHAT_FOR = says(
-  `(?:for|to|on|at) .+|(?:(?:an?|${OUR}) )?(?:new )?${LOOK} for .+|.+ ${LOOK}`,
+  `(?:for|to|on|at) .+|(?:(?:an?|${OUR}) )?(?:new )?${LOOK} for ${NO_SEARCH}.+|.+ ${LOOK}`,
 );
 export const saysWhatFor = (words: string) => WHAT_FOR.test(words);

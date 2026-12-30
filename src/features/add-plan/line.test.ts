@@ -30,6 +30,8 @@ describe("the day in a line", () => {
     ],
     ["Hike Sat morning at 6", "Hike", "2027-01-02", "06:00"],
     ["Ski Mon 9am-3pm", "Ski", "2027-01-04", "09:00"],
+    ["Harbor Inn from Saturday", "Harbor Inn", "2027-01-02", null],
+    ["Harbor Inn starting on Sunday", "Harbor Inn", "2027-01-03", null],
   ])("reads %s", (text, title, day, start_time) => {
     expect(read(text)).toMatchObject({ title, day, start_time });
   });

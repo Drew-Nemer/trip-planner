@@ -68,6 +68,8 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
       "boulangerie",
       "bistro",
       "eat",
+      "table at",
+      "table for",
       "tasting",
       "pizza",
       "dessert",
@@ -173,8 +175,15 @@ const MATCHERS = KEYWORDS.map(
     ] as const,
 );
 
+/** A bus tour or a train museum is something to do, and no way to get there. */
+const ON_WHEELS =
+  /\b(?:bus|boat|train|ferry|tram|trolley|streetcar|shuttle)\s+(?:tours?|cruise|museum|show|party)\b/i;
+
 export function guessActivityCategory(title: string): ActivityCategory {
-  const matched = MATCHERS.find(([, pattern]) => pattern.test(title))?.[0];
+  const matched = MATCHERS.find(
+    ([category, pattern]) =>
+      pattern.test(title) && !(category === "travel" && ON_WHEELS.test(title)),
+  )?.[0];
   if (matched) return matched;
   const stay =
     STAY_NAME.test(title) && !SOMEWHERE.test(title) && !DOING.test(title);
@@ -262,7 +271,7 @@ const COUNTED =
 const MEETING =
   /\bmeet(?:ing)?\s+(?:up\s+)?(?:with\s+)?(?!(?:up|with|the|our|at|in|by|for|on|guide|group|driver|instructor)\b)[a-z]/i;
 const EVENING =
-  /dinner|supper|drinks|cocktail|nightcap|dessert|show|concert|movie|theat|tonight|evening|night|sunset|party|\b(?:pub|tavern|(?<!coffee |juice )bar|pizza|sushi|ramen|fondue|steak|eat(?:ing)? at|karaoke|fireworks|live music|jazz|bed|bedtime|sleep(?! in)|lights out)\b/i;
+  /dinner|supper|drinks|cocktail|nightcap|dessert|show|concert|movie|theat|tonight|evening|night|sunset|party|\b(?:pub|tavern|(?<!coffee |juice )bar|pizza|sushi|ramen|fondue|steak|eat(?:ing)? at|table (?:at|for)|karaoke|trivia|bingo|hot tub|fireworks|live music|jazz|bed|bedtime|sleep(?! in)|lights out)\b/i;
 const MORNING = /\bmorning\b|breakfast|sunrise|\bwake up\b|\bget up\b/i;
 
 const TRANSPORT = /flight|fly|train|amtrak|bus|ferry|shuttle|depart|airport/i;
