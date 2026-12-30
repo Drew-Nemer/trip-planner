@@ -77,6 +77,81 @@ describe("said on the packing list", () => {
     ]);
   });
 
+  describe("everything else", () => {
+    const [SUITCASE, CARRY_ON] = all.bags;
+    const inCarryOn = { bag_id: CARRY_ON.id, bag: CARRY_ON.name };
+    const KEPT = [
+      thing("Passport", inCarryOn),
+      thing("Phone charger", { ...inCarryOn, packed: true }),
+    ];
+    const OPEN = [thing("Umbrella"), thing("Slippers", { packed: true })];
+    /** What each row does, with the names of the things and their bag. */
+    const does = (said: string, things = [...KEPT, ...OPEN]) => {
+      const trip = facts({ things });
+      const { heard, rest } = workOut(readTold(said, trip.around), trip);
+      return [
+        ...heard.map(({ may: [step] }) =>
+          step.do === "place" || step.do === "tick"
+            ? `${step.do} ${step.items.map(({ name }) => name).join(", ")} > ${step.bag?.name}`
+            : step.do,
+        ),
+        ...rest.map(({ said: words, why }) => `? ${why ?? words}`),
+      ];
+    };
+    const LOOSE = `place Umbrella, Slippers > ${SUITCASE.name}`;
+
+    it("leaves a filled bag as it is", () => {
+      for (const said of [
+        "put everything else in the suitcase",
+        "everything else goes in the suitcase",
+        "put the rest in the suitcase",
+        "put the rest of my stuff in the suitcase",
+        "put everything in the suitcase",
+      ]) {
+        expect(does(said), said).toEqual([LOOSE]);
+      }
+    });
+
+    it("leaves what went into a bag in the same breath", () => {
+      const things = [...KEPT, ...OPEN, thing("Sunglasses")];
+      expect(
+        does(
+          "put my sunglasses in the carry-on and everything else in the suitcase",
+          things,
+        ),
+      ).toEqual([`place Sunglasses > ${CARRY_ON.name}`, LOOSE]);
+      expect(
+        rows(
+          "put the umbrella in the carry-on and the red dress in the suitcase",
+        ),
+      ).toEqual([
+        "Umbrella > Goes in Carry-on",
+        "Red dress > Goes in Blue suitcase",
+      ]);
+    });
+
+    it("moves things that have a bag only for all of them", () => {
+      expect(does("put everything else in the suitcase", KEPT)).toEqual([
+        "? Everything is in a bag already.",
+      ]);
+      expect(does("put everything in the suitcase", KEPT)).toEqual([
+        `place Passport, Phone charger > ${SUITCASE.name}`,
+      ]);
+      expect(does("put everything in the carry-on", KEPT)).toEqual([
+        `? All of it is in ${CARRY_ON.name} already.`,
+      ]);
+    });
+
+    it("ticks nothing that is in another bag", () => {
+      expect(does("I packed everything in the suitcase")).toEqual([
+        `tick Umbrella > ${SUITCASE.name}`,
+      ]);
+      expect(does("everything is packed")).toEqual([
+        "tick Passport, Umbrella > undefined",
+      ]);
+    });
+  });
+
   it("asks what comes of something forgotten", () => {
     expect(rows("I forgot my hairbrush")).toHaveLength(1);
     expect(rows("I forgot my hairbrush")[0]).toHaveLength(2);

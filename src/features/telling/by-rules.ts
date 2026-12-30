@@ -759,11 +759,13 @@ function clausesOf(
         continue;
       }
       const [list] = last.may ?? [];
-      // "In the carry-on, and a hat": the hat is not in the bag's name.
+      // "In the carry-on, and a hat": the hat is not in the bag's name. "And the
+      // rest in the suitcase" goes in a bag of its own.
       if (list?.do === "pack" && list.bag) {
+        const own = list.isPacked ? null : intoABag(`put ${part}`);
         clauses.push({
           said: part,
-          may: [{ ...list, bag: undefined, things: part }],
+          may: [own ?? { ...list, bag: undefined, things: part }],
         });
         continue;
       }
