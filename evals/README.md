@@ -64,6 +64,7 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | Next version, all 52, two runs | 25 | 28 and 29 | 37 and 38 |
 | The one after (77aedb4), all 52, two runs | 32 | 38 and 38 | 38 and 38 |
 | With the second repairs (c973997), all 52, two runs | 34 | **45 and 43** | 45 and 43 |
+| With the third (1d73bb2), all 52, two runs | 35 | **49 and 49** | 48 and 48 |
 
 The second set, whose sentences nobody had repaired anything for. 80% would be 27
 of 33:
@@ -72,12 +73,14 @@ of 33:
 |---|---|---|---|
 | 77aedb4, two runs | 13 | 20 and 20 | 21 and 21 |
 | c973997, two runs | 14 | 21 and 20 | 24 and 23 |
+| 1d73bb2, two runs | 17 | 26 and 25 | 28 and 26 |
 
 The third set, 80% would be 28 of 35:
 
 | | Rules alone | As in the app | The AI for every line |
 |---|---|---|---|
 | c973997, two runs | 16 | 25 and 25 | 28 and 28 |
+| 1d73bb2, two runs | 20 | 27 and 29 | 29 and 31 |
 
 The surprises, 80% would be 16 of 20. The same line can also be typed on the
 packing screen, where a line is things to pack:
@@ -85,13 +88,18 @@ packing screen, where a line is things to pack:
 | | Rules alone | As in the app | On the packing screen | The AI for every line |
 |---|---|---|---|---|
 | ef89237, two runs | 9 | 14 and 13 | 13 and 12 | 16 and 14 |
+| 1d73bb2, two runs | 10 | 14 and 15 | 13 and 13 | 16 and 16 |
 
-Of 40 things in them, 5 and 6 were lost or turned into something else without a
-word, on the packing screen 8 and 9. Brands nobody knows were kept as said in
-both runs.
+Of 40 things in them, 5 to 7 were lost or turned into something else without a
+word, on the packing screen 8 or 9, with either version. Brands nobody knows were
+kept as said every time.
 
-So the mark is met on the sentences whose kinds of mistakes were repaired, and
-missed on new ones. That gap is the reason for the second set.
+So the mark is met on the sentences whose kinds of mistakes were repaired. New
+ones come close to it with 1d73bb2, and reach it once. That gap is the reason for
+the other sets.
+
+The kinds of mistakes in the third set went to the reader's writer after 1d73bb2
+was scored, those in the surprises before. The next version needs new sentences.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
@@ -102,7 +110,7 @@ may stand in the note, "Get ready" is a name, a wine tasting may count as food,
 and a trolley ride may be named after where it goes. The marks stayed as they
 were.
 
-The last line is with the reader that lets the AI read whatever the phone is not
+77aedb4 is the first reader that lets the AI read whatever the phone is not
 sure of. Before it was scored, "Getting ready for dinner" stopped counting as the
 dinner itself, for every version alike; the older numbers are the same either way.
 Its writer has since been told the faults as patterns, without the sentences, so
@@ -113,5 +121,4 @@ writer too, and with them the wording of one sentence, `last-day`. The next scor
 needs that one replaced and some new ones.
 
 The hour a stay is left (`draft.out`) is scored in the third set only; the first
-answers were kept without it. Asked again three times each, two stays had it right every time, and
-"check out by 11" in a longer sentence lost it every time.
+answers were kept without it.
