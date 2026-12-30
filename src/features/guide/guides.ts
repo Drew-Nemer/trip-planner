@@ -55,6 +55,8 @@ export const MARKERS = [
   "plan-zoom",
   /** The strip of little pictures under the path: the trip in order. */
   "path-strip",
+  /** The number of things still to settle, while there are any. */
+  "to-settle",
   /** The first ticket on Bookings. */
   "booking-ticket",
   /** "Paste a confirmation" there, under the tickets. */
@@ -229,9 +231,15 @@ export const HOW_TOS: Guide[] = [
   {
     id: "not-booked",
     title: "Finish a plan later",
-    summary: "What the ticket with a question mark means",
+    summary: "The red number, and the ticket with a question mark",
     group: "trip",
     steps: [
+      {
+        target: "to-settle",
+        area: "trip",
+        title: "The red number: still to settle",
+        body: "It counts what your trip still needs before you leave, like a bed, a way home, or a booking. Tap it, then tap one to sort it out.",
+      },
       {
         area: "trip",
         title: "A ticket with a question mark?",
