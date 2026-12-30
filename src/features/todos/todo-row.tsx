@@ -1,102 +1,83 @@
-import { ActionForm } from "@/components/action-form";
-import { CheckToggle } from "@/components/check-toggle";
-import { ConfirmButton } from "@/components/confirm-button";
-import { Field } from "@/components/field";
-import { Sheet } from "@/components/sheet";
+"use client";
+
+import { useState } from "react";
+import { Face } from "@/features/spaces/face";
 import type { Person, Todo } from "@/lib/database.types";
 import { formatShortDay } from "@/lib/dates";
-import { deleteTodo, setTodoDone, updateTodo } from "./actions";
+import { setTodoDone } from "./actions";
+import { TodoPanel } from "./todo-panel";
+import { TodoTick } from "./todo-tick";
+
+/** What a row says: the to-do, and under it by when. */
+export function TodoWords({
+  title,
+  due,
+  isDone = false,
+}: {
+  title: string;
+  due: string | null;
+  isDone?: boolean;
+}) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col">
+      <span
+        className={`as-typed ${isDone ? "text-muted-foreground line-through" : "font-semibold"}`}
+      >
+        {title}
+      </span>
+      {due && (
+        <span className="text-xs text-muted-foreground">
+          By {formatShortDay(due)}
+        </span>
+      )}
+    </span>
+  );
+}
 
 export function TodoRow({
   todo,
   people,
+  days,
   spaceKey,
 }: {
   todo: Todo;
   people: Person[];
+  /** The trip's. */
+  days: string[];
   spaceKey: string;
 }) {
-  const owner = people.find((person) => person.id === todo.person_id)?.name;
-  const meta = [owner, todo.due_date ? formatShortDay(todo.due_date) : null]
-    .filter(Boolean)
-    .join(" · ");
+  const [isOpen, setOpen] = useState(false);
+  const owner = people.find((person) => person.id === todo.person_id);
 
   return (
-    <li className="flex items-center">
-      <CheckToggle
-        checked={todo.done}
-        onChange={setTodoDone.bind(null, spaceKey, todo.id)}
-        label={`${todo.title} done`}
+    <li className="flex items-center" data-todo={todo.id}>
+      <TodoTick
+        id={todo.id}
+        title={todo.title}
+        isDone={todo.done}
+        setDone={setTodoDone.bind(null, spaceKey, todo.id)}
       />
-      <Sheet
-        title="Edit to-do"
-        triggerClassName="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col justify-center py-2 pr-3 text-left"
-        trigger={
-          <>
-            <span className={todo.done ? "text-muted line-through" : ""}>
-              {todo.title}
-            </span>
-            {meta && <span className="text-xs text-muted">{meta}</span>}
-          </>
-        }
+      <button
+        type="button"
+        className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 pr-2 text-left"
+        onClick={() => setOpen(true)}
       >
-        <ActionForm
-          action={updateTodo.bind(null, spaceKey, todo.id)}
-          submitLabel="Save"
-          className="space-y-4"
-          footer={
-            <ConfirmButton
-              action={deleteTodo.bind(null, spaceKey, todo.id)}
-              confirmLabel="Tap again to delete"
-            >
-              Delete
-            </ConfirmButton>
-          }
-        >
-          <Field label="To do">
-            <input
-              name="title"
-              className="input"
-              required
-              maxLength={160}
-              defaultValue={todo.title}
-            />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Who">
-              <select
-                name="person_id"
-                className="input"
-                defaultValue={todo.person_id ?? ""}
-              >
-                <option value="">Anyone</option>
-                {people.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="By" hint="optional">
-              <input
-                type="date"
-                name="due_date"
-                className="input"
-                defaultValue={todo.due_date ?? ""}
-              />
-            </Field>
-          </div>
-          <Field label="Notes" hint="optional">
-            <textarea
-              name="notes"
-              className="input"
-              rows={3}
-              maxLength={2000}
-              defaultValue={todo.notes ?? ""}
-            />
-          </Field>
-        </ActionForm>
-      </Sheet>
+        <TodoWords title={todo.title} due={todo.due_date} isDone={todo.done} />
+        {owner && (
+          <>
+            <span className="sr-only">for {owner.name}</span>
+            <Face person={owner} className="size-8" />
+          </>
+        )}
+      </button>
+      <TodoPanel
+        spaceKey={spaceKey}
+        todo={todo}
+        people={people}
+        days={days}
+        isOpen={isOpen}
+        onClose={() => setOpen(false)}
+      />
     </li>
   );
 }

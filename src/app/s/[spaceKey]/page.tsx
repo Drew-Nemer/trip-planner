@@ -1,21 +1,29 @@
-import { MapPin, Plus, X } from "lucide-react";
+import { CircleHelp, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ActionForm } from "@/components/action-form";
-import { ConfirmButton } from "@/components/confirm-button";
-import { Field } from "@/components/field";
+import { Suspense } from "react";
 import { RememberSpace } from "@/components/resume-link";
-import { Sheet } from "@/components/sheet";
-import { addPerson, removePerson } from "@/features/spaces/actions";
+import { copyLabel } from "@/features/copies/copy-name";
+import { CopyTitle } from "@/features/copies/copy-title";
+import { UndoDelete } from "@/features/copies/undo-delete";
+import {
+  Ground,
+  SCENE_BUTTON,
+  SceneTitle,
+} from "@/features/first-look/scene-page";
+import { Stander } from "@/features/first-look/stander";
+import { HelpButton } from "@/features/guide/help-button";
+import { ReopenApp } from "@/features/navigation/reopen-app";
+import { SceneryPicture } from "@/features/pictures/scenery-picture";
+import { ProfileLink } from "@/features/profile/profile-link";
+import { figureOf } from "@/features/spaces/avatar";
+import { getMe } from "@/features/spaces/me";
+import { PLAIN_CLOTHES } from "@/features/spaces/plain-clothes";
 import { getSpace, listPeople } from "@/features/spaces/queries";
-import { ShareLink } from "@/features/spaces/share-link";
-import { createTrip } from "@/features/trips/actions";
-import { listTrips } from "@/features/trips/queries";
-import { TripForm } from "@/features/trips/trip-form";
-import { TripTiming } from "@/features/trips/trip-timing";
-import { APP_NAME } from "@/lib/app";
-import { formatDateRange } from "@/lib/dates";
+import { listTripScenes } from "@/features/trips/scenes";
+import { TripPictures } from "@/features/trips/trip-pictures";
 import { routes } from "@/lib/routes";
+import { visitorNow } from "@/lib/visitor-clock";
 
 export const metadata: Metadata = { title: "Trips" };
 
@@ -25,136 +33,96 @@ export default async function SpacePage({
   params: Promise<{ spaceKey: string }>;
 }) {
   const { spaceKey } = await params;
+  // A link that opens nothing says so here.
   const space = await getSpace(spaceKey);
-  const [trips, people] = await Promise.all([
-    listTrips(spaceKey),
+  const [people, me, now] = await Promise.all([
     listPeople(spaceKey),
+    getMe(spaceKey),
+    visitorNow(),
   ]);
+  const today = now?.slice(0, 10) ?? null;
+  const { coming, past } = await listTripScenes(
+    spaceKey,
+    people,
+    today ?? new Date().toISOString().slice(0, 10),
+  );
+  const isEmpty = coming.length + past.length === 0;
+  const copy = copyLabel(space.name);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-8">
-      <RememberSpace spaceKey={spaceKey} />
-      <p className="eyebrow">{APP_NAME}</p>
-      <h1 className="mt-1 font-display text-4xl">{space.name}</h1>
-
-      <section className="mt-8">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-display text-2xl">Trips</h2>
-          <Sheet
-            title="New trip"
-            triggerClassName="btn btn-primary"
-            trigger={
-              <>
-                <Plus className="size-4" /> New trip
-              </>
-            }
-          >
-            <TripForm
-              action={createTrip.bind(null, spaceKey)}
-              submitLabel="Create trip"
-            />
-          </Sheet>
-        </div>
-
-        {trips.length === 0 ? (
-          <p className="card p-6 text-muted">
-            No trips yet. Create one and start with whatever you know: a name
-            and rough dates are enough.
-          </p>
+    <main className="relative flex min-h-dvh flex-1 flex-col">
+      <RememberSpace spaceKey={spaceKey} name={space.name} />
+      <Suspense fallback={null}>
+        <UndoDelete spaceKey={spaceKey} />
+      </Suspense>
+      <ReopenApp
+        spaceKey={spaceKey}
+        trips={[...coming, ...past].map(({ id, start_date, end_date }) => ({
+          id,
+          start_date,
+          end_date,
+        }))}
+      />
+      <header className="glass fixed inset-x-2.5 top-[calc(0.625rem+var(--safe-top))] z-20 flex min-h-14 items-center gap-1.5 rounded-[1.25rem] py-1 pr-2 pl-5 lg:inset-x-3 lg:top-[calc(0.75rem+var(--safe-top))] lg:min-h-15 lg:pl-7">
+        {copy ? (
+          <CopyTitle spaceKey={spaceKey} label={copy} />
         ) : (
-          <ul className="space-y-3">
-            {trips.map((trip) => (
-              <li key={trip.id}>
-                <Link
-                  href={routes.trip(spaceKey, trip.id)}
-                  className="card block p-5 transition-colors hover:border-pine/40"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="font-display text-2xl leading-tight">
-                      {trip.name}
-                    </h3>
-                    <TripTiming start={trip.start_date} end={trip.end_date} />
-                  </div>
-                  <p className="mt-1 text-muted">
-                    {formatDateRange(trip.start_date, trip.end_date)}
-                  </p>
-                  {trip.destination && (
-                    <p className="mt-0.5 flex items-center gap-1.5 text-muted">
-                      <MapPin className="size-4" /> {trip.destination}
-                    </p>
-                  )}
-                  {trip.toPack > 0 && (
-                    <div className="mt-4">
-                      <div className="h-1.5 overflow-hidden rounded-full bg-line">
-                        <div
-                          className="h-full rounded-full bg-pine"
-                          style={{
-                            width: `${(trip.packed / trip.toPack) * 100}%`,
-                          }}
-                        />
-                      </div>
-                      <p className="mt-1.5 text-xs text-muted">
-                        {trip.packed} of {trip.toPack} packed
-                      </p>
-                    </div>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <h1 className="min-w-0 flex-1 font-display text-2xl leading-7 italic">
+            {/* The smallest phones have no room for both words. */}
+            <span className="max-[359px]:hidden">Your trips</span>
+            <span className="min-[360px]:hidden">Trips</span>
+          </h1>
         )}
-      </section>
+        <HelpButton
+          aria-label="Help and how-tos"
+          className="press grid size-11 shrink-0 cursor-pointer place-items-center rounded-2xl hover:bg-secondary"
+        >
+          <CircleHelp className="size-5" aria-hidden />
+        </HelpButton>
+        <ProfileLink spaceKey={spaceKey} people={people} />
+        {!isEmpty && (
+          <Link
+            href={routes.newTrip(spaceKey)}
+            aria-label="New trip"
+            title="New trip"
+            className="strip-tool strip-add w-11 justify-center px-0 lg:px-0"
+          >
+            <Plus className="size-5.5" strokeWidth={2.4} aria-hidden />
+          </Link>
+        )}
+      </header>
 
-      <section className="mt-10">
-        <h2 className="font-display text-2xl">Who’s planning</h2>
-        <p className="mt-1 text-sm text-muted">
-          Anyone with the invite link can see and edit everything here. Share it
-          only with the people coming along.
-        </p>
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {people.map((person) => (
-            <li key={person.id} className="chip pr-1">
-              {person.name}
-              <ConfirmButton
-                action={removePerson.bind(null, spaceKey, person.id)}
-                confirmLabel="Remove?"
-                className="grid min-h-7 min-w-7 cursor-pointer place-items-center rounded-full px-1.5 text-xs text-muted hover:bg-line/60"
-              >
-                <X className="size-3.5" aria-label={`Remove ${person.name}`} />
-              </ConfirmButton>
-            </li>
-          ))}
-          <li>
-            <Sheet
-              title="Add a person"
-              triggerClassName="chip cursor-pointer border-dashed text-muted hover:border-pine/40"
-              trigger={
-                <>
-                  <Plus className="size-4" /> Add
-                </>
-              }
+      {isEmpty ? (
+        <>
+          <SceneryPicture
+            scene="countryside"
+            className="fixed inset-0 -z-1 h-lvh w-full"
+          />
+          <div className="flex flex-1 flex-col items-center px-6 pt-[calc(6.25rem+var(--safe-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:pt-32">
+            <SceneTitle>Where to first?</SceneTitle>
+            <Ground className="mt-4 w-full">
+              <Stander
+                looks={PLAIN_CLOTHES}
+                figure={figureOf((me ?? people[0])?.avatar ?? null)}
+                tall={386}
+              />
+            </Ground>
+            <Link
+              href={routes.newTrip(spaceKey)}
+              className={`${SCENE_BUTTON} mt-8 max-w-sm`}
             >
-              <ActionForm
-                action={addPerson.bind(null, spaceKey)}
-                submitLabel="Add"
-                className="space-y-4"
-              >
-                <Field label="First name">
-                  <input
-                    name="name"
-                    className="input"
-                    required
-                    maxLength={40}
-                  />
-                </Field>
-              </ActionForm>
-            </Sheet>
-          </li>
-        </ul>
-        <div className="mt-4">
-          <ShareLink spaceKey={spaceKey} />
-        </div>
-      </section>
+              New trip
+            </Link>
+          </div>
+        </>
+      ) : (
+        <TripPictures
+          spaceKey={spaceKey}
+          coming={coming}
+          past={past}
+          today={today}
+        />
+      )}
     </main>
   );
 }

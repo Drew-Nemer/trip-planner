@@ -1,56 +1,81 @@
-import { Luggage } from "lucide-react";
-import { ActionForm } from "@/components/action-form";
-import { Field } from "@/components/field";
-import { ResumeLink } from "@/components/resume-link";
-import { createSpace } from "@/features/spaces/actions";
+import Image from "next/image";
+import Link from "next/link";
+import { Suspense } from "react";
+import { SignedOutNotice } from "@/features/accounts/sign-in-notice";
+import styles from "@/features/accounts/start.module.css";
+import { StartWays } from "@/features/accounts/start-ways";
+import { type Look, lookFor } from "@/features/outfits/croquis/croquis";
+import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
+import { SceneryPicture } from "@/features/pictures/scenery-picture";
+import dog from "@/features/pictures/standing/dog.webp";
+import suitcase from "@/features/pictures/standing/suitcase.webp";
+import { figureOf } from "@/features/spaces/avatar";
 import { APP_NAME } from "@/lib/app";
+
+const wear = (...pieces: Parameters<typeof lookFor>[]): Look[] =>
+  pieces.flatMap((piece) => lookFor(...piece) ?? []);
+
+const HER_LOOK = wear(
+  ["cream turtleneck", "top"],
+  ["blue jeans", "bottom"],
+  ["camel coat", "layer"],
+  ["plaid scarf", "accessory"],
+  ["tan ankle boots", "shoes"],
+);
+const HIS_LOOK = wear(
+  ["navy sweater", "top"],
+  ["grey trousers", "bottom"],
+  ["white sneakers", "shoes"],
+);
+const HIM = figureOf({
+  skin: "#a8693f",
+  build: "straight",
+  hair: { style: "short", color: "#1d1a19" },
+});
 
 export default function LandingPage() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-8 px-5 py-12">
-      <header>
-        <span className="mb-5 grid size-12 place-items-center rounded-2xl bg-pine text-white">
-          <Luggage className="size-6" />
-        </span>
-        <p className="eyebrow">{APP_NAME}</p>
-        <h1 className="mt-2 font-display text-4xl leading-tight">
-          Plan the trip.
-          <br />
-          Skip the busywork.
-        </h1>
-        <p className="mt-3 text-muted">
-          Jot down what to pack and what to do in whatever order it comes to
-          you. It gets sorted, timed and shared for you.
-        </p>
-      </header>
-
-      <ResumeLink />
-
-      <section className="card p-5">
-        <h2 className="font-display text-xl">Start planning</h2>
-        <p className="mt-1 mb-4 text-sm text-muted">
-          No account needed. You get a private link to share with whoever is
-          coming along.
-        </p>
-        <ActionForm
-          action={createSpace}
-          submitLabel="Create our space"
-          className="space-y-4"
-        >
-          <Field label="Your first name">
-            <input
-              name="your_name"
-              className="input"
-              required
-              maxLength={40}
-              autoComplete="given-name"
-            />
-          </Field>
-          <Field label="Travelling with" hint="optional">
-            <input name="partner_name" className="input" maxLength={40} />
-          </Field>
-        </ActionForm>
-      </section>
+    <main className={styles.page}>
+      <div className={styles.scenery} aria-hidden>
+        <SceneryPicture scene="countryside" />
+      </div>
+      <p className="font-extrabold">{APP_NAME}</p>
+      <h1 className={styles.title}>
+        Plan the trip.
+        <br />
+        Skip the busywork.
+      </h1>
+      <div className={styles.ground} aria-hidden>
+        <div className={styles.cast}>
+          <span className={`${styles.one} ${styles.dog}`}>
+            <Image src={dog} alt="" sizes="180px" draggable={false} />
+          </span>
+          <span className={`${styles.one} ${styles.person}`}>
+            <CroquisFigure looks={HER_LOOK} label="" {...figureOf(null)} />
+          </span>
+          <span className={`${styles.one} ${styles.person} ${styles.him}`}>
+            <CroquisFigure looks={HIS_LOOK} label="" {...HIM} />
+          </span>
+          <span className={`${styles.one} ${styles.suitcase}`}>
+            <Image src={suitcase} alt="" sizes="180px" draggable={false} />
+          </span>
+        </div>
+      </div>
+      <div className={styles.choices}>
+        <SignedOutNotice />
+        {/* Who is signed in is only known once the page is asked for. */}
+        <Suspense fallback={<div className="h-44" aria-hidden />}>
+          <StartWays />
+        </Suspense>
+      </div>
+      <footer className={styles.small}>
+        <Link href="/about" className="min-h-11 content-center">
+          About
+        </Link>
+        <Link href="/privacy" className="min-h-11 content-center">
+          Privacy
+        </Link>
+      </footer>
     </main>
   );
 }

@@ -1,0 +1,1131 @@
+/**
+ * The words of the tour and the how-tos, and nothing else. No React here, so
+ * rewording a step, adding a how-to or dropping one is a change to this file
+ * alone.
+ *
+ * House rules for the words: a step is one short title and one or two
+ * sentences. A how-to is one to three steps. Say what to tap and what happens,
+ * in the words that are on the button.
+ */
+
+/**
+ * The screens a step can be on. The first three are all Trip: the path or
+ * whichever look is open, the calendar at one day (which is the day list), and
+ * the calendar with days side by side. "path" is for a step that only makes
+ * sense on the path itself.
+ */
+export const AREAS = [
+  "trip",
+  "plan",
+  "calendar",
+  "outfits",
+  "packing",
+  "todos",
+  "path",
+  "bookings",
+  "map",
+] as const;
+export type Area = (typeof AREAS)[number];
+
+/**
+ * Every control the guide can point at. A screen marks one by adding
+ * `data-tour="<name>"` to it. Where two layouts each have the control (the
+ * bar at the bottom of a phone, the one at the top elsewhere) both carry the
+ * name and the one on screen is used.
+ *
+ * A marker that is missing breaks nothing: the step shows without a pointer.
+ * So a screen can be rebuilt first and marked again afterwards.
+ */
+export const MARKERS = [
+  /** Trip, Outfits and Packing: the bar at the bottom of a phone, at the top elsewhere. */
+  "nav-areas",
+  /** What opens the menu Help is in: the title on a phone, else the trip's name. */
+  "help",
+  /** The plus in a day's free time, in the day list. */
+  "plan-add",
+  /** The + on Trip. Bookings are pasted in its panel. */
+  "plan-paste",
+  /** A plan in its day. Moving it is inside. */
+  "plan-move",
+  /** "+ Look" on a plan, or whoever stands on it. */
+  "plan-look",
+  /** How far it is to bed, at the end of a day. */
+  "plan-back",
+  /** The view button at the top of Trip: Path, Calendar, Map and Bookings. */
+  "plan-view",
+  /** The two magnifiers beside them, or at the bottom of a phone. */
+  "plan-zoom",
+  /** The strip of little pictures under the path: the trip in order. */
+  "path-strip",
+  /** The first ticket on Bookings. */
+  "booking-ticket",
+  /** "Paste a confirmation" there, under the tickets. */
+  "booking-paste",
+  /** "Add this trip to my calendar" under the day list. */
+  "plan-calendar",
+  /** The + on Outfits. */
+  "outfits-add",
+  /** The View button there: every day, or one. */
+  "outfits-view",
+  /** A look on its shelf, which a tap puts on the figure. */
+  "outfit-figure",
+  /** An empty hanger: a plan with nothing to wear yet. */
+  "outfit-undressed",
+  /** A bag among all of them, which a tap opens. */
+  "bag",
+  /** The + on Packing. */
+  "packing-add",
+  /** The View button at the top of Packing. */
+  "packing-views",
+  /** The + on To-dos. */
+  "todo-add",
+] as const;
+export type Marker = (typeof MARKERS)[number];
+
+export type Step = {
+  title: string;
+  body: string;
+  /** The control this step points at. Left out, the step stands by itself. */
+  target?: Marker;
+  /** The area to be in for this step. The guide goes there by itself. */
+  area?: Area;
+};
+
+export type Guide = {
+  id: string;
+  title: string;
+  /** One line under the title in the Help list. */
+  summary: string;
+  /** Where Help files it: under a part of the app, or what works everywhere. */
+  group: "trip" | "outfits" | "packing" | "todos" | "anywhere";
+  steps: Step[];
+};
+
+/** The question asked once on a device, when the trip has its first plan. */
+export const WELCOME = {
+  title: "Want a quick tour?",
+  accept: "Show me",
+  decline: "Not now",
+  /** Said for a moment after no, so it still teaches where Help is. */
+  declined: "You’ll find it under Help and how-tos",
+};
+
+/** The walk-through itself: the three places, the first thing to do in each, then Help, back on the trip. */
+export const TOUR: Guide = {
+  id: "tour",
+  title: "Take the tour",
+  summary: "About 30 seconds",
+  group: "anywhere",
+  steps: [
+    {
+      target: "nav-areas",
+      area: "trip",
+      title: "Your three places",
+      body: "The house is your trip, the hanger what you’ll wear, the suitcase what you’ll bring.",
+    },
+    {
+      target: "plan-paste",
+      area: "trip",
+      title: "Say it, and it’s planned",
+      body: "Type “Fri dinner 7pm” here. Not sure yet? End it with a question mark.",
+    },
+    {
+      target: "outfits-add",
+      area: "outfits",
+      title: "Add a look",
+      body: "Dress the figure for a plan. What you put on goes on the packing list by itself.",
+    },
+    {
+      target: "packing-add",
+      area: "packing",
+      title: "Empty your head here",
+      body: "Type several things at once, like “3 socks, charger, toothbrush”. They’re sorted for you.",
+    },
+    {
+      target: "help",
+      area: "trip",
+      title: "Help is in this menu",
+      body: "Help and how-tos shows how to do anything, whenever you want. To-dos and settings are here, too.",
+    },
+  ],
+};
+
+/** Only offered where the app has what it takes to send reminders. */
+export const REMINDERS = "reminders";
+
+/** The how-tos, in the order Help lists them inside each group. */
+export const HOW_TOS: Guide[] = [
+  {
+    id: "add-plan",
+    title: "Add a plan",
+    summary: "Type it the way you’d say it",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-paste",
+        area: "trip",
+        title: "Tap here and type it",
+        body: "“Fri dinner 7pm” gives the day, the time and the kind of plan. The buttons under it show what was read. Tap one to change it.",
+      },
+      {
+        target: "plan-add",
+        area: "plan",
+        title: "Or tap the plus in free time",
+        body: "You see it when Calendar is zoomed all the way in to one day. The day and time are picked for you.",
+      },
+      {
+        area: "plan",
+        title: "Know more already?",
+        body: "Tap the plan in its day. Where it is, a booking number, a website, notes. All optional.",
+      },
+    ],
+  },
+  {
+    id: "tell-it",
+    title: "Say several things at once",
+    summary: "Plans, looks, packing, or a question",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-paste",
+        area: "trip",
+        title: "Tap here and just tell it",
+        body: "Type it, or use your keyboard’s microphone: “Dinner Friday at 7, wearing the black dress. Move the ski lesson to Saturday. Pack my wool hat.”",
+      },
+      {
+        area: "trip",
+        title: "Look it over, then save",
+        body: "You get a short list, and nothing is saved yet. Tap an answer where it asks, and leave out what’s wrong. One Undo takes all of it back.",
+      },
+      {
+        area: "trip",
+        title: "Or ask it something",
+        body: "“What’s left to pack?” “When do we leave for dinner?” “What’s the plan for Saturday?” The answer comes from what’s on your trip.",
+      },
+    ],
+  },
+  {
+    id: "paste",
+    title: "Paste a confirmation",
+    summary: "A booking email becomes plans",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-paste",
+        area: "trip",
+        title: "Copy it, then tap here and Paste",
+        body: "Copy the whole email or page for a train, flight, hotel or table. Only have a screenshot? The picture button beside Paste reads it, right on your phone.",
+      },
+      {
+        area: "trip",
+        title: "Check the name and the day",
+        body: "It reads the booking for you. Fix anything it got wrong, then tap Add. Several in one email? Each gets its own ticket, and the X leaves one out.",
+      },
+      {
+        area: "trip",
+        title: "Is it in your Gmail?",
+        body: "If you see Check my Gmail in the same panel, tap it. It finds this trip’s booking emails, and you look before anything is added.",
+      },
+    ],
+  },
+  {
+    id: "maybe",
+    title: "Keep a maybe",
+    summary: "Hold a few options, decide later",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-add",
+        area: "plan",
+        title: "End it with a question mark",
+        body: "“Sushi?” waits as a maybe at the end of that day. Add as many options as you like.",
+      },
+      {
+        area: "plan",
+        title: "Tap it, then Pick this",
+        body: "The one you pick becomes a plan in the day. The others stay as backups.",
+      },
+    ],
+  },
+  {
+    id: "ideas",
+    title: "Keep ideas until you know when",
+    summary: "A place for “we should do that”",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "plan",
+        title: "Tap here, then Ideas",
+        body: "Type anything you’d like to do, like ice skating. It waits there without a day. After that, the trip’s menu has a line Ideas on every page.",
+      },
+      {
+        area: "plan",
+        title: "Tap an idea to see where it fits",
+        body: "The first places are free time in your days. Tap one, or pick a day yourself. You can also drag the idea onto a day.",
+      },
+      {
+        area: "plan",
+        title: "Changed your mind?",
+        body: "Drag the plan down to the foot of the screen, and it goes back to your ideas. Every move can be undone.",
+      },
+    ],
+  },
+  {
+    id: "stay",
+    title: "Add where you’re staying",
+    summary: "With check-in and check-out times",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-add",
+        area: "plan",
+        title: "Tap the plus on arrival day",
+        body: "Type the name of the place. If the picture beside it isn’t a house, tap it and choose Stay.",
+      },
+      {
+        area: "plan",
+        title: "Set check-in and check-out",
+        body: "Each day then starts from where you’re staying, and the last one says when to check out. Don’t know the hour yet? Tap + Time there later.",
+      },
+    ],
+  },
+  {
+    id: "open-plan",
+    title: "Open a plan",
+    summary: "Its times, outfit, map and booking",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-move",
+        area: "plan",
+        title: "Tap any plan",
+        body: "You see when to get ready and leave, what you’re wearing and the booking. Swipe the picture for the map.",
+      },
+      {
+        area: "plan",
+        title: "Tap a piece once it’s packed",
+        body: "A red edge means it isn’t in a bag yet. Tapping it again takes it back out.",
+      },
+      {
+        area: "plan",
+        title: "Change anything with the three dots",
+        body: "Edit shows what is known, one thing per row. Add is for what isn’t. Everything saves itself, and you can undo it.",
+      },
+    ],
+  },
+  {
+    id: "move-plan",
+    title: "Move a plan to another day",
+    summary: "Two taps, and you can undo it",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-move",
+        area: "plan",
+        title: "Tap the plan, then its times",
+        body: "Pick the day, turn the wheel for the time, and tap Done. Move, behind the three dots, does the same. You can undo it.",
+      },
+    ],
+  },
+  {
+    id: "running-late",
+    title: "Running late",
+    summary: "See what still works, and move the rest",
+    group: "trip",
+    steps: [
+      {
+        area: "plan",
+        title: "Tap Running late? on the day itself",
+        body: "It’s there while you’re at a plan, or nearly due at one, with more still to come. On a phone’s path it says Late? Say how late you are.",
+      },
+      {
+        area: "plan",
+        title: "See what still works",
+        body: "One tap moves the rest of the day, and you can undo it. Anything booked stays put: you see when you’d be there, and can call them.",
+      },
+    ],
+  },
+  {
+    id: "arrivals",
+    title: "Let it mark when you arrive",
+    summary: "Check-in and check-out, too",
+    group: "trip",
+    steps: [
+      {
+        target: "help",
+        title: "Tap here, then Profile",
+        body: "Further down that page, open Location and turn it on. Your phone asks next: allow it while you use the app.",
+      },
+      {
+        title: "Then it says so by itself",
+        body: "Undo is right there. Far from your next plan, it tells you to leave sooner. It only looks while the app is open, and where you are stays on this phone.",
+      },
+    ],
+  },
+  {
+    id: "skip-plan",
+    title: "Skip a plan, or do it later",
+    summary: "For when the day went another way",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-move",
+        area: "plan",
+        title: "Tap a plan that is over",
+        body: "Skipped it keeps it in its place, faded. Reschedule gives it a new day and time. You can undo both.",
+      },
+    ],
+  },
+  {
+    id: "getting-around",
+    title: "Say how you get around",
+    summary: "By car, shuttle, train or on foot",
+    group: "trip",
+    steps: [
+      {
+        target: "help",
+        area: "trip",
+        title: "Tap here, then Trip settings",
+        body: "Under Getting around, pick how you usually travel. Travel times and “leave by” are worked out this way.",
+      },
+      {
+        area: "plan",
+        title: "One plan is different?",
+        body: "Tap it, then the three dots, then Edit, then Add, then Getting there. There you can also say how long it takes and when to leave.",
+      },
+    ],
+  },
+  {
+    id: "back-to-stay",
+    title: "Get back to where you’re staying",
+    summary: "How far it is, and the way there",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-back",
+        area: "plan",
+        title: "Each day ends where you sleep",
+        body: "So you never add a plan for that. Tap the time beside it for directions from your last plan.",
+      },
+      {
+        area: "plan",
+        title: "Going back in between?",
+        body: "Tap the plan you come from. It says how far back it is, and Add to day puts the way back right after it.",
+      },
+      {
+        area: "plan",
+        title: "Something happens there?",
+        body: "Open that plan, then its place. Likely places stand first, then the hotel, home and places you’ve used. A new one can be a name, an address or a pasted map link.",
+      },
+    ],
+  },
+  {
+    id: "plan-outfit",
+    title: "Wear an outfit to a plan",
+    summary: "Or keep a few to choose from",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-look",
+        area: "plan",
+        title: "Tap “+ Look” on a plan",
+        body: "Tap one of the looks you have to wear it, or New look to dress the figure for it. Tap whoever stands on a plan to change it.",
+      },
+    ],
+  },
+  {
+    id: "calendar-view",
+    title: "See the trip in four ways",
+    summary: "As a path, a calendar, a map or tickets",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "trip",
+        title: "Tap here and pick a picture",
+        body: "Path strings your plans along a trail, Calendar lines them up by the hour, Map shows where they are, and Bookings has your tickets.",
+      },
+      {
+        target: "plan-zoom",
+        area: "calendar",
+        title: "Zoom out, zoom in",
+        body: "The minus shows more days and the plus shows fewer. All the way in, you get your days as a list.",
+      },
+      {
+        area: "calendar",
+        title: "Tap a free hour to add a plan",
+        body: "The day and time are filled in, so a name is enough. If you type a time, like “Museum 2pm”, that one counts.",
+      },
+    ],
+  },
+  {
+    id: "one-day",
+    title: "Go from day to day",
+    summary: "One day on the screen, with what you’ll wear",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-zoom",
+        area: "path",
+        title: "Come closer with the plus",
+        body: "Each day is a scene of its own. Swipe sideways for the next one, or tap its name at the top.",
+      },
+      {
+        area: "path",
+        title: "Tap what you want to see",
+        body: "A picture opens its plan, and the suitcase opens Packing. Tap yourself to change what you’re wearing.",
+      },
+      {
+        area: "path",
+        title: "See what’s left to do",
+        body: "When something is, a card at the bottom says so. The black button does it, and the one beside it puts it off. On a phone, swiping right or left does the same.",
+      },
+    ],
+  },
+  {
+    id: "walk-path",
+    title: "Walk through the trip",
+    summary: "What’s next, and what you’ll wear there",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-zoom",
+        area: "path",
+        title: "Step back with the minus",
+        body: "The whole trip is one road then. Tap a building and you walk there, and its plan opens.",
+      },
+      {
+        target: "path-strip",
+        area: "path",
+        title: "Slide the little pictures",
+        body: "They’re your whole trip in order. Slide them and you walk along the road, changing clothes on the way. During the trip, Now brings you back.",
+      },
+      {
+        area: "path",
+        title: "Tap someone to dress them",
+        body: "What they’re wearing at that stop opens, ready to change. Nothing chosen yet? Pick a look. You can also drag them along the road.",
+      },
+    ],
+  },
+  {
+    id: "map",
+    title: "See where everything is",
+    summary: "Your plans on a map, and the way between",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "trip",
+        title: "Tap here, then Map",
+        body: "Every plan with a place gets a pin. Tap a pin to open its plan. The minus shows the whole trip, the plus one day.",
+      },
+      {
+        area: "map",
+        title: "Press Play, or slide the strip",
+        body: "You see the day go by from place to place, in what you’ll wear there. Tap a picture in the strip to go to that stop.",
+      },
+      {
+        area: "map",
+        title: "Is a plan missing?",
+        body: "A note over the strip counts the ones without a place. Tap it and say where each one is, and it gets a pin.",
+      },
+    ],
+  },
+  {
+    id: "scenery",
+    title: "Change the scenery",
+    summary: "Mountains, a beach, a city",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "path",
+        title: "Tap here, then a postcard",
+        body: "It’s under the pictures, and you see it behind the menu at once. Match my plans lets the app choose again.",
+      },
+    ],
+  },
+  {
+    id: "one-kind",
+    title: "See only one kind of plan",
+    summary: "Just the food, or just the travel",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "plan",
+        title: "Tap here",
+        body: "Then pick a kind under the pictures, like Food. The button changes to remind you, and All brings every plan back.",
+      },
+      {
+        area: "plan",
+        title: "Outfits have a switch there, too",
+        body: "Turn it off to see only the plans. The calendar has the same switch.",
+      },
+    ],
+  },
+  {
+    id: "bookings",
+    title: "Show a ticket at the desk",
+    summary: "Every booking number in one place",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-view",
+        area: "trip",
+        title: "Tap here, then Bookings",
+        body: "Tickets, stays and tables, in the order you need them. What isn’t booked yet stands in between.",
+      },
+      {
+        target: "booking-ticket",
+        area: "bookings",
+        title: "Tap a ticket to hold it out",
+        body: "Its number fills the screen, and a tap copies it. Is there a code to scan? Add a picture of the ticket, and that shows too.",
+      },
+      {
+        target: "booking-paste",
+        area: "bookings",
+        title: "Paste a confirmation for a new one",
+        body: "It turns into a ticket. For a plan that’s already here, tap it, type its number and tap It’s booked.",
+      },
+    ],
+  },
+  {
+    id: "day-check",
+    title: "Check nothing is missing",
+    summary: "Until the day you leave",
+    group: "trip",
+    steps: [
+      {
+        target: "help",
+        area: "trip",
+        title: "Tap here, then Things to check",
+        body: "A night with no bed, two plans at once, no ticket number. Tap what to change, or tap It’s fine.",
+      },
+    ],
+  },
+  {
+    id: "pets",
+    title: "Leave the pets with a sitter",
+    summary: "Send what they need, in one message",
+    group: "trip",
+    steps: [
+      {
+        target: "help",
+        area: "trip",
+        title: "Tap here, then Pets",
+        body: "It’s in the menu once a pet is in your Profile. Tap a pet to say what it needs.",
+      },
+      {
+        area: "trip",
+        title: "Send the sitter the list",
+        body: "On that page, tap the paper plane at the top, then Copy or Send. The link to your trip is never in it.",
+      },
+      {
+        area: "trip",
+        title: "Is one of them coming along?",
+        body: "Tap that pet and say so, or pick Not this trip. The sitter’s list is only for the ones who stay.",
+      },
+    ],
+  },
+  {
+    id: "stops",
+    title: "Add another stop",
+    summary: "For a trip to more than one place",
+    group: "trip",
+    steps: [
+      {
+        target: "help",
+        area: "trip",
+        title: "Open this menu, then Trip settings",
+        body: "Tap Add a stop, then say where it is and the day you get there. You change or remove one in the same place.",
+      },
+    ],
+  },
+  {
+    id: "calendar",
+    title: "Add the trip to your own calendar",
+    summary: "It keeps itself up to date",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-calendar",
+        area: "plan",
+        title: "Tap Add this trip to my calendar",
+        body: "It says what will happen, then opens the Calendar app. Choose Subscribe there once, and it follows every change.",
+      },
+    ],
+  },
+  {
+    id: "trip-settings",
+    title: "Change the trip’s name or dates",
+    summary: "Both are in Trip settings",
+    group: "trip",
+    steps: [
+      {
+        target: "help",
+        area: "trip",
+        title: "Tap here, then Trip settings",
+        body: "Change what you like and tap Save. Deleting the trip is in there as well, and it asks first.",
+      },
+    ],
+  },
+  {
+    id: "build-outfit",
+    title: "Build an outfit",
+    summary: "Say what it’s for, then dress the figure",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfits-add",
+        area: "outfits",
+        title: "Start a look",
+        body: "Tap here, pick the day and the plan it’s for, or no plan, and tap Dress it. A name is optional: it goes by its plan until you give it one.",
+      },
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Tap a look to dress it",
+        body: "Then tap the black plus at the top and type, like “black turtleneck”. It’s on the figure and the packing list at once.",
+      },
+      {
+        area: "outfits",
+        title: "Try pieces on",
+        body: "Tap a part of the figure, like the legs, to see what else fits there. Swipe across it to flip through. Undo takes back the last change.",
+      },
+    ],
+  },
+  {
+    id: "undressed",
+    title: "See which plans need an outfit",
+    summary: "And choose one on the spot",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-undressed",
+        area: "outfits",
+        title: "Look for an empty hanger",
+        body: "Each one is a plan with nothing to wear yet. Tap it to pick a look you already have, or to start a new one.",
+      },
+    ],
+  },
+  {
+    id: "change-outfit",
+    title: "Change an outfit",
+    summary: "Its pieces, name, plans and notes",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Tap the look",
+        body: "Tap or drag clothes on and off. Tap its name at the top for its plans and notes. Delete is behind the three dots there.",
+      },
+    ],
+  },
+  {
+    id: "move-look",
+    title: "Move a look to another day",
+    summary: "Drag it there, and you can undo it",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Drag the look to where it goes",
+        body: "With a finger, hold it a moment first. Drop it on another day, or on a plan’s hanger to wear it there.",
+      },
+      {
+        area: "outfits",
+        title: "Or do it without dragging",
+        body: "Tap the look, then its name at the top. Under Worn to, pick another day, a plan, or a time of day.",
+      },
+    ],
+  },
+  {
+    id: "lock-look",
+    title: "Keep a finished look as it is",
+    summary: "Lock it, so nothing changes by accident",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Open the look, then close its lock",
+        body: "It’s the brass padlock by the feet. Nothing goes on or comes off until you tap it again. Once everything is packed, it locks by itself.",
+      },
+    ],
+  },
+  {
+    id: "swipe-looks",
+    title: "Swipe through your looks",
+    summary: "One at a time, in the place you’ll wear it",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfits-view",
+        area: "outfits",
+        title: "Choose Carousel here",
+        body: "Swipe for the next look, or tap one in the row at the bottom. Tap the figure to change what’s worn, or a face at the top for someone else’s looks.",
+      },
+    ],
+  },
+  {
+    id: "pack-look",
+    title: "Pack a look while you dress",
+    summary: "Into the small suitcase beside the figure",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfit-figure",
+        area: "outfits",
+        title: "Tap the suitcase in the look",
+        body: "It stands by the feet. Tap a piece to put it in, or “Pack all”, or drag pieces onto it. The last one shuts the suitcase and locks the look.",
+      },
+    ],
+  },
+  {
+    id: "look-without-plan",
+    title: "Add a look with no plan",
+    summary: "Anywhere between getting up and bed",
+    group: "outfits",
+    steps: [
+      {
+        target: "outfits-view",
+        area: "outfits",
+        title: "Open one day",
+        body: "Choose One day here, or tap a day’s name. The shelves become its morning, afternoon and evening.",
+      },
+      {
+        area: "outfits",
+        title: "Tap the plus on a shelf",
+        body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap its name at the top.",
+      },
+    ],
+  },
+  {
+    id: "pack-fast",
+    title: "Add things fast",
+    summary: "Several at once, sorted for you",
+    group: "packing",
+    steps: [
+      {
+        target: "packing-add",
+        area: "packing",
+        title: "Tap here and type several",
+        body: "Commas split them and numbers count them: “3 socks, charger, toothbrush”. By the box you say whose: “Each of us” gives everyone their own.",
+      },
+      {
+        area: "packing",
+        title: "Check where it goes",
+        body: "The bag named by the box is a guess: a toothbrush goes in your toiletry bag. Tap it to choose another one.",
+      },
+      {
+        area: "packing",
+        title: "Or tap what this trip asks for",
+        body: "Under the box are ideas for your weather and plans. A cross says not this trip. Lists, the first in that row, has ready-made ones, like Snow day.",
+      },
+    ],
+  },
+  {
+    id: "swipe-to-pack",
+    title: "Tap or slide to pack",
+    summary: "Into the bag, and out again",
+    group: "packing",
+    steps: [
+      {
+        target: "bag",
+        area: "packing",
+        title: "Open a bag",
+        body: "Tap it. What’s packed lies inside, and what’s left waits on the shelf below.",
+      },
+      {
+        area: "packing",
+        title: "Tap a thing to pack it",
+        body: "Or slide it a little toward the bag. Tap it there to take it out again, or slide it back. You can carry it onto another bag, too. Undo puts it back.",
+      },
+      {
+        area: "packing",
+        title: "Hold a thing to change it",
+        body: "Rest your finger on it and let go to change its name, bag or look. With a mouse, right-click it.",
+      },
+    ],
+  },
+  {
+    id: "packing-list",
+    title: "See it all as a list",
+    summary: "By kind, by bag or by look",
+    group: "packing",
+    steps: [
+      {
+        target: "packing-views",
+        area: "packing",
+        title: "Tap here, then List",
+        body: "Group by sorts it by kind, bag or person. By look shows each outfit with its own things.",
+      },
+      {
+        area: "packing",
+        title: "Swipe right to pack",
+        body: "Swipe left to take it out. That’s for a phone or tablet. Tapping its box does the same everywhere.",
+      },
+    ],
+  },
+  {
+    id: "bags",
+    title: "Put things in bags",
+    summary: "One at a time, or several in one go",
+    group: "packing",
+    steps: [
+      {
+        target: "bag",
+        area: "packing",
+        title: "Start with all your bags",
+        body: "Drag a thing onto a bag, or tap it and pick the bag. Add a bag saves one for every trip. A garment bag or a small bag can lie in a suitcase: open it and tap its name.",
+      },
+      {
+        target: "packing-views",
+        area: "packing",
+        title: "Tap here, then Pick several things",
+        body: "Tap everything that goes in the same bag.",
+      },
+      {
+        area: "packing",
+        title: "Tap Move to…",
+        body: "Pick a bag and a pocket. “Mark them packed too” ticks them off, because a tick means it’s in the bag.",
+      },
+    ],
+  },
+  {
+    id: "hide-packed",
+    title: "Hide what’s packed",
+    summary: "See only what’s left",
+    group: "packing",
+    steps: [
+      {
+        target: "packing-views",
+        area: "packing",
+        title: "Tap here, then Show",
+        body: "Pick Left to pack. A red dot on this button means some things are hidden. Everything shows them again.",
+      },
+    ],
+  },
+  {
+    id: "repack",
+    title: "Repack for the way home",
+    summary: "The same list with fresh ticks",
+    group: "packing",
+    steps: [
+      {
+        target: "packing-views",
+        area: "packing",
+        title: "Tap here, then Pack to go home",
+        body: "It’s there once something is packed. You get fresh ticks for the same list. The day before you leave, it also stands beside the count.",
+      },
+      {
+        area: "packing",
+        title: "Switch back whenever you like",
+        body: "The same button brings back the way there. What you ticked for it is still ticked, and so is what you’ve packed to go home.",
+      },
+      {
+        target: "packing-add",
+        area: "packing",
+        title: "Add what you got there",
+        body: "Souvenirs and gifts go on the list for going home only. You can add them as soon as the trip starts.",
+      },
+    ],
+  },
+  {
+    id: "check-out",
+    title: "Leave nothing behind",
+    summary: "The evening before, and the last look round",
+    group: "packing",
+    steps: [
+      {
+        area: "plan",
+        title: "The evening before, tap Pack up",
+        body: "It’s beside “Check out” in your list of days. Tap The rest is packed, and what you need in the morning stays out.",
+      },
+      {
+        area: "plan",
+        title: "Before you go, tap each room",
+        body: "Its light goes out once you’ve looked. Tap a room’s name to see each thing in it, or tap Everything’s in to be done at once.",
+      },
+      {
+        area: "plan",
+        title: "Take the souvenirs, too",
+        body: "Tap Souvenir and type it in, like “Mug for Mom”. When everything’s in and you’re traveling on, Directions and your ticket are right there.",
+      },
+    ],
+  },
+  {
+    id: "todos",
+    title: "Keep a to-do list",
+    summary: "What to sort out before you go",
+    group: "todos",
+    steps: [
+      {
+        target: "help",
+        area: "trip",
+        title: "Tap here, then To-dos",
+        body: "What to sort out before you go, in one list for the whole trip.",
+      },
+      {
+        target: "todo-add",
+        area: "todos",
+        title: "Add one in a few words",
+        body: "Like “Book the dog sitter Friday”. The day is when it’s due. Tap it on the list to say who does it.",
+      },
+    ],
+  },
+  {
+    id: "looks-like",
+    title: "Change how someone looks",
+    summary: "Build, skin, hair and name",
+    group: "anywhere",
+    steps: [
+      {
+        target: "help",
+        title: "Tap here, then Profile",
+        body: "On your list of trips, Profile is right there. Tap the person you want to change.",
+      },
+      {
+        title: "Swipe, slide and tap",
+        body: "Swipe the figure for another build, slide the color for the skin, and tap the hair for other hair. The name is under the feet. It all saves itself.",
+      },
+    ],
+  },
+  {
+    id: "home-screen",
+    title: "Put it on your Home Screen",
+    summary: "Open it like any app on an iPhone",
+    group: "anywhere",
+    steps: [
+      {
+        target: "help",
+        title: "Open your trips page in Safari",
+        body: "In a trip, tap the title at the top, then All trips. Save that page, so the icon always opens on your trips.",
+      },
+      {
+        title: "Tap Share",
+        body: "The square with an arrow. If you don’t see it, open Safari’s own menu beside the address and it’s in there.",
+      },
+      {
+        title: "Choose Add to Home Screen",
+        body: "Then open your trip once from the new icon while you have signal, so it’s saved on the phone.",
+      },
+    ],
+  },
+  {
+    id: REMINDERS,
+    title: "Get told when it’s time to go",
+    summary: "Reminders on your iPhone, if you want",
+    group: "anywhere",
+    steps: [
+      {
+        target: "help",
+        title: "Tap here, then Profile",
+        body: "Do this on your iPhone, in the app on your Home Screen. Further down that page, open Reminders and tap Turn on reminders.",
+      },
+      {
+        title: "Lock your phone for the test",
+        body: "If your iPhone asks, tap Allow, then lock it. A test arrives about 20 seconds later. If it doesn’t, that page says what to check.",
+      },
+      {
+        title: "Pick what you want to hear",
+        body: "Time to leave, the evening before, time to get ready. They need a signal, so use Clock to wake up, and Health for medicine you can’t miss.",
+      },
+    ],
+  },
+  {
+    id: "no-signal",
+    title: "Use it with no signal",
+    summary: "What still works, and what waits",
+    group: "anywhere",
+    steps: [
+      {
+        title: "Your whole trip is saved here",
+        body: "Open it once while you’re connected. After that its days, looks, bags and photos open on this device without a signal.",
+      },
+      {
+        title: "Packing waits for a signal",
+        body: "Tick things and put them in bags as usual, and tick at checkout. It’s sent once you’re connected. Other changes need a signal: the app says so and keeps your words.",
+      },
+    ],
+  },
+  {
+    id: "invite",
+    title: "Plan with someone",
+    summary: "Add them and send one link",
+    group: "anywhere",
+    steps: [
+      {
+        target: "help",
+        title: "Tap Invite someone",
+        body: "In a trip, it’s in the menu: tap the title at the top of a phone, or the trip’s name on a bigger screen.",
+      },
+      {
+        title: "Add a name, then send the link",
+        body: "Tap Send the link, or Copy the invite on a computer. Whoever opens it taps their own name and is in.",
+      },
+      {
+        title: "Only for people coming along",
+        body: "The link opens all your trips, not just this one, and anyone who has it can change them.",
+      },
+    ],
+  },
+];
+
+/** What Help calls each group, in the order it lists them. */
+export const GROUPS: { group: Guide["group"]; label: string }[] = [
+  { group: "trip", label: "Trip" },
+  { group: "outfits", label: "Outfits" },
+  { group: "packing", label: "Packing" },
+  { group: "todos", label: "To-dos" },
+  { group: "anywhere", label: "Anywhere" },
+];
+
+/** The part of the app a screen belongs to. */
+function groupOf(area: Area): Guide["group"] {
+  switch (area) {
+    case "plan":
+    case "calendar":
+    case "path":
+    case "bookings":
+    case "map":
+      return "trip";
+    default:
+      return area;
+  }
+}
+
+/** A how-to that only makes sense with a trip open: it has a step in an area. */
+export const needsTrip = (guide: Guide) =>
+  guide.steps.some((step) => step.area !== undefined);
+
+/**
+ * The Help list for someone standing in `area`: that area's how-tos first,
+ * under "On this screen", then the rest group by group. With no trip open
+ * only the how-tos that work anywhere are listed. `without` names the ones
+ * for something this copy of the app doesn't have.
+ */
+export function helpList(
+  area: Area | null,
+  tripOpen: boolean,
+  without: string[] = [],
+): { label: string; guides: Guide[] }[] {
+  const offered = HOW_TOS.filter(
+    (guide) => (tripOpen || !needsTrip(guide)) && !without.includes(guide.id),
+  );
+  const group = area && groupOf(area);
+  const here = offered.filter((guide) => guide.group === group);
+  const sections = GROUPS.filter((section) => section.group !== group).map(
+    ({ group, label }) => ({
+      label,
+      guides: offered.filter((guide) => guide.group === group),
+    }),
+  );
+  return [{ label: "On this screen", guides: here }, ...sections].filter(
+    (section) => section.guides.length > 0,
+  );
+}

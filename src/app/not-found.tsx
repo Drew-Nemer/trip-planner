@@ -1,16 +1,19 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { signpost } from "@/features/support/objects";
+import { ScenePage } from "@/features/support/scene-page";
+import { TripsLink } from "@/features/support/trips-link";
 
+export const metadata: Metadata = { title: "Not found" };
+
+/** An address the app doesn't have, such as one that was cut short. */
 export default function NotFound() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-4 px-5 py-12">
-      <h1 className="font-display text-3xl">That link doesn’t open anything</h1>
-      <p className="text-muted">
-        It may be missing a few characters, or the trip was deleted. Ask whoever
-        shared it to send the link again.
-      </p>
-      <Link href="/" className="btn btn-quiet self-start">
-        Go to the start page
-      </Link>
-    </main>
+    <ScenePage
+      objects={[{ picture: signpost, width: 250 }]}
+      title="This page isn’t here"
+      actions={<TripsLink />}
+    >
+      Nothing you saved is lost.
+    </ScenePage>
   );
 }

@@ -1,0 +1,236 @@
+/**
+ * Hears what is said of clothes: "I'm wearing the black dress to dinner",
+ * "make it red velvet". It is only about clothes where a garment is named, so
+ * "make dinner special" is left alone.
+ */
+import { slotByName } from "@/features/outfits/garments";
+import type { Meaning } from "./meant";
+
+const DAY =
+  "(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\b";
+const OUR = "(?:the|my|our|her|his|their)";
+const LOOK = "(?:look|outfit)";
+/** "I'm", "we're going to", "Sam is", or nothing before "wearing". */
+const WEARS =
+  "(?:(?:(?:i|we)(?:'m|'re|'ll|'d| am| are| will| would| might| should| could)?|(\\p{L}+)(?:'s|'ll| is| will| should))(?: (?:be|probably|definitely|maybe|also|just|both|going to|gonna|planning (?:to|on)|thinking of|want to|plan to|like to|have to|need to))* )?(?:wear(?:ing|s)?|dress(?:ed|ing)? in)";
+const FOR = "(?:to|for|on|at)";
+
+const says = (words: string) => new RegExp(`^${words}$`, "iu");
+
+export const isGarment = (words: string) => {
+  const slot = slotByName(words);
+  return slot !== null && slot !== "extra";
+};
+/** Its last word says what a piece is: "my black boots". */
+export const isPiece = (words: string) =>
+  isGarment(words.trim().split(/\s+/).at(-1) ?? "");
+
+/** "The black dress red velvet" is that dress, and how it is to look. */
+function pieceAndRest(words: string): [what: string, as: string] | null {
+  const all = words.trim().split(/\s+/);
+  for (let count = all.length - 1; count > 0; count--) {
+    const what = all.slice(0, count).join(" ");
+    if (isPiece(what)) return [what, all.slice(count).join(" ")];
+  }
+  return null;
+}
+
+type Fields = { things?: string; off?: string; plan?: string; whom?: string };
+/** Only what was said, so nothing is there and empty. */
+function wear({ things, off, plan, whom }: Fields): Meaning[] {
+  // "To dinner with the black boots": they are worn, and not whom she meets.
+  const [, to, more] = plan?.match(/^(.+?) with (.+)$/i) ?? [];
+  const isMore = more !== undefined && isGarment(more);
+  const said = {
+    things: isMore ? [things, more].filter(Boolean).join(", ") : things,
+    off,
+    plan: isMore ? to : plan,
+    whom,
+  };
+  return [
+    {
+      do: "wear",
+      ...Object.fromEntries(Object.entries(said).filter(([, words]) => words)),
+    },
+  ];
+}
+const restyle = (what: string, as: string): Meaning[] => [
+  { do: "restyle", what, as },
+];
+
+/** Nothing from any of them means it was about something else. */
+export const WORN: [RegExp, (...found: string[]) => Meaning[]][] = [
+  // "For dinner Friday, I'm wearing the black dress."
+  [
+    says(`(?:for|to|on|at) (.+?),? ${WEARS} (.+)`),
+    (plan, whom, things) => wear({ things, plan, whom }),
+  ],
+  [
+    says(
+      `${WEARS} (.+?) (?:instead of|rather than) (.+?)(?: ${FOR} (?!it\\b)(.+))?`,
+    ),
+    (whom, things, off, plan) => wear({ things, off, plan, whom }),
+  ],
+  [
+    says(
+      `${WEARS} (?:on )?(${DAY}(?: (?:morning|afternoon|evening|night))?),? (.+)`,
+    ),
+    (whom, plan, things) => wear({ things, plan, whom }),
+  ],
+  [
+    says(`${WEARS} (.+?) (?:on )?(${DAY}.*)`),
+    (whom, things, plan) =>
+      new RegExp(` ${FOR}(?: |$)`, "i").test(things)
+        ? []
+        : wear({ things, plan, whom }),
+  ],
+  [
+    says(`${WEARS} (.+?) ${FOR} (?!it\\b|top\\b)(.+)`),
+    (whom, things, plan) => wear({ things, plan, whom }),
+  ],
+  [says(`${WEARS} (.+)`), (whom, things) => wear({ things, whom })],
+
+  // "Outfit for dinner: black dress and heels", with or without the pieces.
+  [
+    says(
+      `(?:(?:make|build|create|put together|plan|style|start)(?: me| us)? )?(?:(?:an?|${OUR}) )?(?:new )?${LOOK} for (.+?)(?:(?:,|:| is| will be| with| from| out of| using) (.+))?`,
+    ),
+    (plan, things) => wear({ things, plan }),
+  ],
+  [
+    says(
+      `(?:make|build|create|put together)(?: me)? (?:an?|${OUR}) (?:new )?${LOOK} (?:with|from|out of|using) (.+?)(?: for (.+))?`,
+    ),
+    (things, plan) => wear({ things, plan }),
+  ],
+  [
+    says(`(?:${OUR} )?(.+?) ${LOOK}(?::| is) (.+)`),
+    (plan, things) => (isGarment(things) ? wear({ things, plan }) : []),
+  ],
+
+  // On and off.
+  [
+    says(
+      `(?:put|throw) (?:on (.+?)|(.+?) on)(?: ${FOR} (?!it\\b)(.+))?|with (.+)`,
+    ),
+    (one, other, plan, more) => {
+      const things = one ?? other ?? more;
+      return isPiece(things) ? wear({ things, plan }) : [];
+    },
+  ],
+  [
+    says(
+      `(?:add|put) (.+?) (?:to|on|with) (?:${OUR} )?(?:(.+?) )?${LOOK}(?: for (.+))?`,
+    ),
+    (things, one, other) => wear({ things, plan: one ?? other }),
+  ],
+  [
+    says(
+      `(?:take|remove|drop|leave|lose) (.+?) (?:off(?: of)?|from|out of) (?:${OUR} )?(?:(.+?) )?${LOOK}(?: for (.+))?`,
+    ),
+    (off, one, other) => wear({ off, plan: one ?? other }),
+  ],
+  [
+    says(`(?:take|leave) (?:off (.+?)|(.+?) off)(?: ${FOR} (?!it\\b)(.+))?`),
+    (one, other, plan) => {
+      const off = one ?? other;
+      return isPiece(off) ? wear({ off, plan }) : [];
+    },
+  ],
+  [
+    says(`(.+?) instead of (.+?)(?: (?:for|to) (.+))?`),
+    (things, off, plan) =>
+      isPiece(things) && isGarment(off) ? wear({ things, off, plan }) : [],
+  ],
+  [
+    says("(?:swap|replace|trade)(?: out)? (.+?) (?:for|with) (.+)"),
+    (what, to) => (isPiece(what) ? [{ do: "change", what, to }] : []),
+  ],
+
+  // How a piece looks.
+  [
+    says(
+      "(?:change|make|switch|turn) the (?:colou?r|look|style|fabric|material|print|pattern|length) of (.+?) (?:to|into) (.+)",
+    ),
+    (what, as) => (isPiece(what) ? restyle(what, as) : []),
+  ],
+  [
+    says("(?:make|give|turn|color|colour|dye) (.+)"),
+    (words) => {
+      const found = pieceAndRest(words);
+      return found ? restyle(found[0], found[1].replace(/^into /i, "")) : [];
+    },
+  ],
+  [
+    says("(.+?) (?:should be|needs to be|(?:is|are) (?:really|actually)) (.+)"),
+    (what, as) => (isPiece(what) ? restyle(what, as) : []),
+  ],
+];
+
+const PUTS =
+  "(?:(?:let's|(?:can|could) (?:i|we|you)|(?:i|we)(?:'ll|'d like to| want to| will| could| should| would like to)?) )?";
+const TOGETHER: RegExp[] = [
+  new RegExp(
+    `\\b${PUTS}put (?!together\\b)([^.;]+?) together(?: with ([^.;]+?))?(?=$|[,.;]| (?:for|to|on|and)\\b)`,
+    "i",
+  ),
+  new RegExp(
+    `\\b${PUTS}put together ([^.;]+?)(?=$|[,.;]| (?:for|to|on)\\b)`,
+    "i",
+  ),
+  new RegExp(
+    `\\b${PUTS}(?:pair|match|combine|style) ([^.;]+?) (?:with|and) ([^.;]+?)(?=$|[,.;]| (?:for|to|on)\\b)`,
+    "i",
+  ),
+  new RegExp(
+    `\\b${PUTS}(?:use|pick(?! up\\b)|choose|go with|i want) ([^.;]+?)(?= (?:for|to|on)\\b)`,
+    "i",
+  ),
+];
+
+/**
+ * "Put the turtleneck and jeans together for the ferry" is what is worn there.
+ * It is said around the clothes, so it is heard before a line is parted.
+ */
+export function asWorn(sentence: string): string {
+  for (const way of TOGETHER) {
+    const [all, one, other] = sentence.match(way) ?? [];
+    if (!all || !isPiece(one) || (other && !isPiece(other))) continue;
+    const things = [one, other].filter(Boolean).join(" and ");
+    return sentence.replace(all, `wearing ${things}`);
+  }
+  return sentence;
+}
+
+/** "Buy boots and gloves for the hike" is something to do. */
+const DOES =
+  /\b(?:buy|get|pick|rent|return|wash|clean|iron|find|order|mend|fix|try|shop)/i;
+
+/** "Black dress and gold heels for dinner": two pieces or more, and what for. */
+export function isLookFor(words: string): boolean {
+  const [, clothes] = words.match(/^(.+?) for \S/i) ?? [];
+  if (!clothes || DOES.test(clothes) || asWorn(words) !== words) return false;
+  const pieces = clothes.split(/\s*,\s*(?:and\s+)?|\s+(?:and|with)\s+/i);
+  return pieces.length > 1 && pieces.every(isPiece);
+}
+
+/** "Make it red", once nothing else is made of it. */
+export const IT_LOOKS: [RegExp, (...found: string[]) => Meaning[]] = [
+  says("(?:make|give|turn) (it|that|them|this|those) (?:into )?(.+)"),
+  restyle,
+];
+
+/** "Dinner in the red dress" is dinner, and what is worn to it. */
+export function plansInClothes(
+  words: string,
+): [plan: string, clothes: string] | null {
+  const [, plan, clothes] =
+    words.match(/^(.+?) in ((?:the|my|an?|our|her|his) .+)$/i) ?? [];
+  return clothes && isPiece(clothes) ? [plan, clothes] : null;
+}
+
+/** Says what for, and waits for the clothes: "For dinner", "Friday's look". */
+const WHAT_FOR = says(
+  `(?:for|to|on|at) .+|(?:(?:an?|${OUR}) )?(?:new )?${LOOK} for .+|.+ ${LOOK}`,
+);
+export const saysWhatFor = (words: string) => WHAT_FOR.test(words);

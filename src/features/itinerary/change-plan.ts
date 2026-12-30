@@ -1,0 +1,356 @@
+import type { Activity, ActivityStatus, Trip } from "@/lib/database.types";
+import { addDays, daysBetween, formatTime, formatWeekday } from "@/lib/dates";
+import { apart } from "./goers";
+
+/** Everything about a plan that a person can change. */
+export type PlanFields = Pick<
+  Activity,
+  | "title"
+  | "category"
+  | "status"
+  | "day"
+  | "start_time"
+  | "end_time"
+  | "end_day"
+  | "location"
+  | "arrives_at"
+  | "goes_to"
+  | "url"
+  | "phone"
+  | "confirmation"
+  | "entry"
+  | "entry_ready"
+  | "cancel_day"
+  | "cancel_time"
+  | "notes"
+  | "travel_mode"
+  | "travel_minutes"
+  | "spare_minutes"
+  | "leave_at"
+  | "goers"
+  | "place_at"
+  | "skipped_from"
+>;
+
+/** One change, as a person makes it: only what they touched. */
+export type PlanChange = Partial<Omit<PlanFields, "skipped_from">>;
+
+/** What plans were before a change, for putting them back. */
+export type PlanBefore = { id: string; was: Partial<PlanFields> }[];
+
+type Settled =
+  | { ok: true; set: Partial<PlanFields> }
+  /** Why it can't be, in words to show. */
+  | { ok: false; error: string };
+
+const DAY = 24 * 60;
+/** Longer than this from start to end is a slip, not a plan past midnight. */
+const LONGEST = 16 * 60;
+/** A sleeper train or a long flight takes more. */
+const LONGEST_JOURNEY = 20 * 60;
+
+const refuse = (error: string): Settled => ({ ok: false, error });
+
+function toMinutes(clock: string): number {
+  return Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+}
+
+/** "00:30" for 23:45 put 45 minutes later. */
+function shifted(clock: string, by: number): string {
+  const at = (((toMinutes(clock) + by) % DAY) + DAY) % DAY;
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${two(Math.floor(at / 60))}:${two(at % 60)}`;
+}
+
+/** What a skipped plan is again once they did go, or once it has a new day. */
+export function cameBackAs(
+  plan: Pick<Activity, "skipped_from" | "confirmation">,
+): Exclude<ActivityStatus, "skipped"> {
+  return plan.skipped_from ?? (plan.confirmation ? "booked" : "planned");
+}
+
+/**
+ * What one change to a plan means for the rest of it, or why it can't be.
+ * The page uses it to show a change at once and the server to save it, so
+ * the two can't disagree.
+ *
+ * A later start takes the end along. A stay that moves keeps its nights. A
+ * booking number makes a plan booked. An end before the start is after
+ * midnight, unless that would make it absurdly long. A plan is at an address
+ * or wherever they are staying, whichever was said last.
+ */
+export function settle(
+  plan: PlanFields,
+  change: PlanChange,
+  trip: Pick<Trip, "start_date" | "end_date">,
+): Settled {
+  const set: Partial<PlanFields> = { ...change };
+  const category = set.category ?? plan.category;
+  const isStay = category === "lodging";
+
+  if (set.title !== undefined && !set.title.trim()) {
+    return refuse("It needs a name.");
+  }
+
+  if (set.category !== undefined && set.category !== plan.category) {
+    if (isStay) {
+      set.end_day ??= addDays(set.day ?? plan.day, 1);
+      set.end_time ??= null;
+    } else if (plan.category === "lodging") {
+      set.end_day ??= null;
+      set.end_time ??= null;
+    }
+    // The way of travelling said what kind of journey it was.
+    if (plan.category === "travel") set.travel_mode ??= null;
+  }
+
+  const from = addDays(trip.start_date, -1);
+  const until = addDays(trip.end_date, 1);
+  const outside = (day: string) => day < from || day > until;
+  if (set.day !== undefined && set.day !== plan.day) {
+    if (outside(set.day)) return refuse("That day isn’t part of this trip.");
+    if (plan.end_day && set.end_day === undefined) {
+      set.end_day = addDays(set.day, daysBetween(plan.day, plan.end_day));
+    }
+  }
+  if (isStay && change.end_day) {
+    if (change.end_day <= (set.day ?? plan.day)) {
+      return refuse("Check-out has to be after check-in.");
+    }
+    if (change.end_day !== plan.end_day && outside(change.end_day)) {
+      return refuse("That day isn’t part of this trip.");
+    }
+  }
+
+  // A place of its own and "wherever they are staying" rule each other out,
+  // and a stay is itself that place.
+  if (set.location !== undefined) set.goes_to ??= null;
+  if (isStay && (set.goes_to ?? plan.goes_to)) set.goes_to = null;
+  if (set.goes_to) set.location = null;
+
+  if (!isStay) {
+    const refused = settleTimes(plan, set, category === "travel");
+    if (refused) return refuse(refused);
+  }
+  if (set.start_time) set.place_at ??= null;
+
+  if (set.travel_mode !== undefined && set.travel_mode !== plan.travel_mode) {
+    // Both were typed for the way they went before.
+    set.travel_minutes ??= null;
+    if (plan.spare_minutes) set.spare_minutes ??= null;
+  }
+
+  const booked = () => (set.status ?? plan.status) === "booked";
+  if (set.confirmation && !plan.confirmation) {
+    if (set.status === undefined && /^(planned|idea)$/.test(plan.status)) {
+      set.status = "booked";
+    }
+  }
+  if (set.entry === null) set.entry_ready = false;
+  if (set.entry && !plan.entry) set.entry_ready ??= booked();
+  if (set.cancel_day === null) set.cancel_time = null;
+
+  if (set.status !== undefined && set.status !== plan.status) {
+    set.skipped_from =
+      set.status === "skipped" && plan.status !== "skipped"
+        ? plan.status
+        : null;
+  }
+
+  return { ok: true, set: onlyNew(plan, set) };
+}
+
+/** Works out the times in place. Returns why they can't be, if they can't. */
+function settleTimes(
+  plan: PlanFields,
+  set: Partial<PlanFields>,
+  journey: boolean,
+): string | null {
+  const start = set.start_time === undefined ? plan.start_time : set.start_time;
+  if (set.start_time !== undefined) {
+    if (!start) {
+      if (set.end_time) return "Say when it starts first.";
+      set.end_time = null;
+      set.leave_at ??= null;
+    } else if (plan.start_time) {
+      const by = toMinutes(start) - toMinutes(plan.start_time);
+      if (by !== 0) {
+        if (plan.end_time && set.end_time === undefined) {
+          set.end_time = shifted(plan.end_time, by);
+        }
+        if (plan.leave_at && set.leave_at === undefined) {
+          set.leave_at = shifted(plan.leave_at, by);
+        }
+      }
+    }
+  }
+  if (set.end_time) {
+    if (!start) return "Say when it starts first.";
+    const length = toMinutes(set.end_time) - toMinutes(start);
+    if (length === 0) return "It can’t end the minute it starts.";
+    if (length < 0 && length + DAY > (journey ? LONGEST_JOURNEY : LONGEST)) {
+      return "It can’t end before it starts.";
+    }
+  }
+  if (set.leave_at && start && toMinutes(set.leave_at) > toMinutes(start)) {
+    // Moved along past midnight it says nothing any more; typed, it's a slip.
+    if (set.start_time === undefined) return "That’s after it starts.";
+    set.leave_at = null;
+  }
+  return null;
+}
+
+/** The database says "19:30:00" where a person's change says "19:30". */
+const plain = (value: unknown) =>
+  typeof value === "string" && /^\d\d:\d\d:\d\d$/.test(value)
+    ? value.slice(0, 5)
+    : value;
+
+/** Leaves out whatever the plan already says. */
+function onlyNew(
+  plan: PlanFields,
+  set: Partial<PlanFields>,
+): Partial<PlanFields> {
+  return Object.fromEntries(
+    Object.entries(set).filter(
+      ([field, value]) =>
+        value !== undefined &&
+        JSON.stringify(plain(value)) !==
+          JSON.stringify(plain(plan[field as keyof PlanFields])),
+    ),
+  );
+}
+
+/** Any field a change touches, as it was. */
+export function wasBefore(
+  plan: PlanFields,
+  set: Partial<PlanFields>,
+): Partial<PlanFields> {
+  return Object.fromEntries(
+    Object.keys(set).map((field) => [field, plan[field as keyof PlanFields]]),
+  );
+}
+
+/** Several changes put together: the oldest answer for each field stands. */
+export function firstOf(changes: PlanBefore[]): PlanBefore {
+  const plans = new Map<string, Partial<PlanFields>>();
+  for (const { id, was } of changes.flat()) {
+    plans.set(id, { ...was, ...plans.get(id) });
+  }
+  return [...plans].map(([id, was]) => ({ id, was }));
+}
+
+/**
+ * The stays a new one ends. Checking in somewhere on Thursday means the
+ * nights at the place before it stop on Thursday.
+ */
+export function endedBy<
+  Stay extends Pick<
+    Activity,
+    "id" | "category" | "status" | "day" | "end_day" | "on_shelf"
+  >,
+>(stay: Pick<Activity, "id" | "status" | "day">, plans: Stay[]): Stay[] {
+  if (stay.status === "idea" || stay.status === "skipped") return [];
+  return plans.filter(
+    (other) =>
+      other.id !== stay.id &&
+      other.category === "lodging" &&
+      other.status !== "idea" &&
+      other.status !== "skipped" &&
+      !other.on_shelf &&
+      other.end_day !== null &&
+      other.day < stay.day &&
+      stay.day < other.end_day,
+  );
+}
+
+type Clashing = Pick<
+  Activity,
+  | "id"
+  | "title"
+  | "category"
+  | "status"
+  | "day"
+  | "start_time"
+  | "end_time"
+  | "goers"
+  | "on_shelf"
+>;
+
+/** From when to when a plan lasts, in minutes of its day, or null. */
+function stretch(plan: Clashing): [number, number] | null {
+  if (
+    !plan.start_time ||
+    !plan.end_time ||
+    plan.category === "lodging" ||
+    plan.status === "idea" ||
+    plan.status === "skipped" ||
+    plan.on_shelf
+  ) {
+    return null;
+  }
+  const start = toMinutes(plan.start_time);
+  const end = toMinutes(plan.end_time);
+  return [start, end < start ? end + DAY : end];
+}
+
+/** The first plan of the same day that is on at the same time, for someone who goes to both. */
+export function clashWith<Plan extends Clashing>(
+  plan: Clashing,
+  plans: Plan[],
+  /** Whether two plans are for different people: see `apartFor`. */
+  forOthers: (one: Clashing, other: Clashing) => boolean = (one, other) =>
+    apart(one.goers, other.goers),
+): Plan | null {
+  const mine = stretch(plan);
+  if (!mine) return null;
+  return (
+    plans.find((other) => {
+      if (other.id === plan.id || other.day !== plan.day) return false;
+      const theirs = stretch(other);
+      if (!theirs || forOthers(plan, other)) return false;
+      return mine[0] < theirs[1] && theirs[0] < mine[1];
+    }) ?? null
+  );
+}
+
+/** What to say once a plan has been changed, beside the button to undo it. */
+export function changedWords(
+  was: PlanFields,
+  now: PlanFields,
+  more: {
+    /** Name of a plan it now overlaps. */
+    clash: string | null;
+    /** Names of the stays that now end when this one starts. */
+    ended: string[];
+  },
+): string {
+  const at = now.start_time?.slice(0, 5) ?? null;
+  const before = was.start_time?.slice(0, 5) ?? null;
+  const moved = now.day !== was.day || at !== before;
+  const said = [
+    moved ? movedWords(was.day, before, now.day, at) : `Changed ${now.title}`,
+    // Only the app's copy moved. Whoever took the booking doesn't know.
+    moved &&
+      (was.skipped_from ?? was.status) === "booked" &&
+      "The booking itself isn’t changed",
+    more.clash && `Overlaps ${more.clash}`,
+    more.ended.length > 0 &&
+      `${more.ended.join(" and ")} now ends ${formatWeekday(now.day)}`,
+  ].filter(Boolean);
+  return said.join(". ");
+}
+
+/** Only what is new: a plan that gets its first time has not moved. */
+function movedWords(
+  wasOn: string,
+  wasAt: string | null,
+  day: string,
+  at: string | null,
+): string {
+  if (day !== wasOn) {
+    return `Moved to ${formatWeekday(day)}${at ? `, ${formatTime(at)}` : ""}`;
+  }
+  if (!at) return "No set time now";
+  return `${wasAt ? "Moved to" : "Now at"} ${formatTime(at)}`;
+}
