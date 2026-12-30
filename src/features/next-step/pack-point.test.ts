@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Activity } from "@/lib/database.types";
-import { packLine } from "./lines";
+import { packPoint } from "./pack-point";
 
 const plan = (title: string, more: Partial<Activity> = {}) =>
   ({
@@ -22,21 +22,16 @@ const PLANS = [
   plan("Dinner at The Copper Pot", { category: "food" }),
 ];
 
-const said = (more: Partial<Parameters<typeof packLine>[0]> = {}) =>
-  packLine({
-    spaceKey: "k",
-    trip: { id: "t", start_date: "2027-01-08" },
-    plans: PLANS,
-    today: "2027-01-06",
-    listed: 0,
-    ...more,
-  });
+const point = (more: Partial<Parameters<typeof packPoint>[0]> = {}) =>
+  packPoint({ spaceKey: "k", tripId: "t", plans: PLANS, listed: 0, ...more });
 
-describe("the line from the plans into packing", () => {
+describe("the step from the plans into packing", () => {
   it("names what they are packing for, and opens what to bring", () => {
-    expect(said()).toEqual({
-      title: "Ready to pack?",
-      line: "See what to bring for skiing, horse riding, and dinner.",
+    expect(point()).toEqual({
+      is: "pack",
+      id: "pack",
+      title: "No packing list yet",
+      about: "See what to bring for skiing, horse riding, and dinner",
       href: "/s/k/t/t/packing?start=ideas",
     });
   });
@@ -45,21 +40,19 @@ describe("the line from the plans into packing", () => {
     const plans = ["one", "two", "three"].map((which) =>
       plan(`See the ${which} with everybody from the office`),
     );
-    expect(said({ plans })?.line).toBe("See what to bring for your plans.");
+    expect(point({ plans })?.about).toBe("See what to bring for your plans");
   });
 
   it("waits until there is something to pack for", () => {
-    expect(said({ plans: PLANS.slice(0, 4) })).toBeNull();
+    expect(point({ plans: PLANS.slice(0, 4) })).toBeNull();
     const skipped = PLANS.map((one) => ({
       ...one,
       status: "skipped" as const,
     }));
-    expect(said({ plans: skipped })).toBeNull();
+    expect(point({ plans: skipped })).toBeNull();
   });
 
-  it("is gone once something is on the list, and once they leave", () => {
-    expect(said({ listed: 1 })).toBeNull();
-    expect(said({ today: "2027-01-08" })).toBeNull();
-    expect(said({ today: null })).toBeNull();
+  it("is gone once something is on the list", () => {
+    expect(point({ listed: 1 })).toBeNull();
   });
 });

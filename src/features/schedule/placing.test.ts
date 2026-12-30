@@ -99,6 +99,16 @@ describe("placeDay", () => {
     expect(plans.map(({ isShaded }) => isShaded)).toEqual([true, false]);
   });
 
+  it("knows where a head reaches over the line above", () => {
+    const shaded = (changes: string[]) =>
+      place([
+        planOf("check out", [11, 11], { isMoment: true }),
+        planOf("lunch", [11.5, 12.25], { changes }),
+      ]).lines.map(({ isShaded }) => isShaded);
+    expect(shaded(["look"])).toEqual([true]);
+    expect(shaded([])).toEqual([false]);
+  });
+
   it("draws someone smaller who stands right under someone else", () => {
     const { plans } = place([
       planOf("skating", [11, 12], { changes: ["one"] }),

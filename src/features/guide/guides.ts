@@ -55,6 +55,8 @@ export const MARKERS = [
   "plan-zoom",
   /** The strip of little pictures under the path: the trip in order. */
   "path-strip",
+  /** The number of things still to settle, while there are any. */
+  "to-settle",
   /** The first ticket on Bookings. */
   "booking-ticket",
   /** "Paste a confirmation" there, under the tickets. */
@@ -246,9 +248,15 @@ export const HOW_TOS: Guide[] = [
   {
     id: "not-booked",
     title: "Finish a plan later",
-    summary: "What the ticket with a question mark means",
+    summary: "The red number, and the ticket with a question mark",
     group: "trip",
     steps: [
+      {
+        target: "to-settle",
+        area: "trip",
+        title: "The red number: still to settle",
+        body: "It counts what your trip still needs before you leave, like a bed, a way home, a booking, or packing. Tap it, then tap one to sort it out.",
+      },
       {
         area: "trip",
         title: "A ticket with a question mark?",
@@ -511,13 +519,13 @@ export const HOW_TOS: Guide[] = [
       },
       {
         area: "path",
-        title: "Tap what you want to see",
-        body: "A picture opens its plan, and the suitcase opens Packing. Tap Outfit to change what you’re wearing.",
+        title: "Tap a plan to open it",
+        body: "On a phone, slide the pictures at the bottom: the name at the top and what you’re wearing go with the one in the middle. Tap Outfit to change clothes.",
       },
       {
         area: "path",
-        title: "See what’s left to do",
-        body: "When something is, a card at the bottom says so. The black button does it, and the one beside it puts it off. On a phone, swiping right or left does the same.",
+        title: "See what can’t wait",
+        body: "When it’s time to leave or to check in, a card at the bottom says so. The black button does it, and the one beside it puts it off.",
       },
     ],
   },
@@ -531,7 +539,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-zoom",
         area: "path",
         title: "Step back with the minus",
-        body: "The whole trip is one road then. The day named at its far end takes you on. Tap a building and you walk there, and its plan opens.",
+        body: "The whole trip reads from the top down then. The day named at the bottom takes you on. Tap a building and you walk there, and its plan opens.",
       },
       {
         target: "path-strip",

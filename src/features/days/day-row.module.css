@@ -1,0 +1,196 @@
+/* The day's plans on one card right above the menu. As high as `--row` in
+   `days.module.css` says, so her feet stand clear of it. */
+.row {
+  position: absolute;
+  z-index: 7;
+  right: 0;
+  bottom: calc(var(--frame-bottom) + 10px);
+  left: 0;
+  width: min(100% - 20px, 40rem);
+  height: var(--row);
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 24px;
+  container-type: inline-size;
+}
+.rail {
+  --edge: 0.5rem;
+  --cell: clamp(6.5rem, (100cqw - 2 * var(--edge)) / var(--fit), 7.375rem);
+  /* Where the first plan stands at the start of the slide: at the left, or
+     further in if all of them leave room. */
+  --first: max(var(--edge), (100cqw - var(--many) * var(--cell)) / 2);
+  /* And at its end, when the last one has come in. */
+  --last: min(var(--first), 100cqw - var(--edge) - var(--many) * var(--cell));
+  position: relative;
+  height: 100%;
+}
+.rail[data-slides] {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.rail::-webkit-scrollbar {
+  display: none;
+}
+.plans {
+  display: flex;
+  align-items: center;
+  /* One cell of sliding for each plan after the first. */
+  width: calc(100cqw + (var(--many) - 1) * var(--cell));
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plans > li {
+  flex: none;
+  width: var(--cell);
+  /* Before the page wakes up it cannot scroll: the plans stand as they will. */
+  translate: clamp(
+    var(--last),
+    (100cqw - var(--cell)) /
+    2 -
+    var(--here) *
+    var(--cell),
+    var(--first)
+  );
+}
+/* The plan in front would always be in the middle. The edges hold the plans
+   back at both ends, so that none of the card stays empty. */
+.rail[data-slides] .plans::before {
+  content: "";
+  flex: none;
+  width: calc((100cqw - var(--cell)) / 2);
+}
+.rail[data-slides] .plans > li {
+  position: sticky;
+  right: calc(100cqw - var(--first) - (var(--at) + 1) * var(--cell));
+  left: calc(var(--last) + var(--at) * var(--cell));
+  translate: none;
+}
+/* Where a slide comes to rest. */
+.rest {
+  position: absolute;
+  top: 0;
+  left: calc(var(--at) * var(--cell));
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  scroll-snap-align: start;
+}
+
+.plan {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  width: 100%;
+  height: calc(var(--row) - 1rem);
+  padding: 0 0.3125rem;
+  text-align: center;
+  cursor: pointer;
+}
+.picture {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 6rem;
+  aspect-ratio: var(--picture, 10 / 6);
+  margin: 5px 0 9px;
+  overflow: hidden;
+  border-radius: 13px;
+}
+.picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.picture svg {
+  width: 40%;
+  height: auto;
+}
+.plan[aria-current] .picture {
+  outline: 2.5px solid var(--foreground);
+  outline-offset: 2.5px;
+}
+.plan[data-maybe] .picture {
+  outline: 1.5px dashed #a58f70;
+  outline-offset: 1.5px;
+}
+.plan[data-maybe][aria-current] .picture {
+  outline: 2.5px dashed var(--foreground);
+}
+/* Behind her, or called off. In front it has its color back. */
+.plan[data-over]:not([aria-current]) .picture {
+  opacity: 0.5;
+  filter: saturate(0.55);
+}
+.plan[data-off] .picture {
+  opacity: 0.6;
+  filter: grayscale(1);
+}
+.time {
+  color: #4a4a55;
+  font-size: 0.78125rem;
+  line-height: 1.0625rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.875rem;
+  line-height: 1.125rem;
+  font-weight: 700;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  hyphenate-limit-chars: 10 5 3;
+  text-wrap: balance;
+}
+.plan[aria-current] .name {
+  font-weight: 800;
+}
+.toPack {
+  color: #a3190f;
+  font-size: 0.78125rem;
+  line-height: 1.125rem;
+  font-weight: 800;
+}
+
+/* A day with nothing decided yet: a place for a plan. */
+.add {
+  border: 1.5px dashed #a58f70;
+  background: rgb(253 250 244 / 0.8);
+}
+.add svg {
+  width: 1.5rem;
+}
+
+/* The zoom buttons stand at the right here, one above the other. */
+@media (max-width: 349px) {
+  .row {
+    width: calc(100% - 74px);
+    margin-left: 10px;
+  }
+}
+/* On its side, a phone has room for the words alone. */
+@media (max-height: 499.9px) {
+  .picture {
+    display: none;
+  }
+  .plan[aria-current] .name {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+}
+/* A computer has the plans on the path itself. */
+@media (min-width: 900px) {
+  .row {
+    display: none;
+  }
+}

@@ -1,13 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import {
-  type ComponentProps,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-} from "react";
+import { type ComponentProps, useCallback, useEffect, useMemo } from "react";
 import { settleTaps } from "@/components/double-tap";
 import { AddAnything } from "@/features/add-plan/add-anything";
 import { useSaid } from "@/features/leaving/use-said";
@@ -49,7 +43,6 @@ export function TripScenes({
   late,
   needing,
   wardrobe,
-  next,
   ...shared
 }: {
   /** What the address said to the server. */
@@ -63,8 +56,6 @@ export function TripScenes({
   late: ComponentProps<typeof Days>["late"];
   needing: ComponentProps<typeof Days>["needing"];
   wardrobe: ComponentProps<typeof Days>["wardrobe"];
-  /** What to do next with this trip, for over the whole path. */
-  next: ReactNode;
 } & Pick<ComponentProps<typeof Days>, Shared>) {
   const { trip, nowOnServer } = shared;
   const daysAsked = useAsked("days", asked.days);
@@ -181,23 +172,20 @@ export function TripScenes({
           until={trip.end_date}
         />
       ) : (
-        <>
-          {next}
-          <TripPath
-            {...shared}
-            {...path}
-            asked={day}
-            places={lands}
-            timings={days.timings}
-            plans={days.travellers[0].plans}
-            said={said}
-            onDay={(to) => {
-              // The suitcase of the day comes up under the finger.
-              settleTaps();
-              goTo(1, to);
-            }}
-          />
-        </>
+        <TripPath
+          {...shared}
+          {...path}
+          asked={day}
+          places={lands}
+          timings={days.timings}
+          plans={days.travellers[0].plans}
+          said={said}
+          onDay={(to) => {
+            // The suitcase of the day comes up under the finger.
+            settleTaps();
+            goTo(1, to);
+          }}
+        />
       )}
     </>
   );

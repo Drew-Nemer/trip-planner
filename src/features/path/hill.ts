@@ -16,7 +16,7 @@ export type Hill = {
 
 export type Seen = Point & { scale: number };
 
-const LEAST = 0.82;
+export const LEAST = 0.82;
 
 export function see({ middle, foot, from, ease }: Hill, at: Point): Seen {
   const ahead = at.y - from;
