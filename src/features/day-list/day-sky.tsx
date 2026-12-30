@@ -568,7 +568,7 @@ function Row({
         {!ends && hasHairline(row, after) && (
           <span
             aria-hidden
-            className={`absolute right-6 -bottom-1.25 left-[7.6875rem] h-px ${HAIRLINE}`}
+            className={`absolute right-6 -bottom-1.25 left-[7.8125rem] h-px ${HAIRLINE}`}
           />
         )}
       </div>
@@ -795,7 +795,7 @@ function DraftBar({ draft }: { draft: ShownDraft }) {
   return (
     <div
       id="draft"
-      className={`relative flex min-h-14 scroll-mt-[calc(var(--frame-top)+5rem)] items-center gap-2.75 py-1.5 pr-3 pl-0.5 ${SHEET_DASHED} border-[#302c7c]`}
+      className={`relative flex min-h-14 scroll-mt-[calc(var(--frame-top)+5rem)] items-center gap-2.5 py-1.5 pr-3 ${SHEET_DASHED} border-[#302c7c]`}
     >
       <Image
         src={draft.picture}
