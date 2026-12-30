@@ -2,7 +2,8 @@
 import { clockOf } from "@/features/add-plan/booking";
 import { type Around, readDay } from "@/features/add-plan/day-in-line";
 import { type Draft, type Picks, readDraft } from "@/features/add-plan/draft";
-import { placeInName } from "@/features/add-plan/where";
+import { notesOf } from "@/features/add-plan/shorten";
+import { placeInName, stayNamed } from "@/features/add-plan/where";
 import {
   type PlanChange,
   type PlanFields,
@@ -58,9 +59,10 @@ const noPlan = (what: string) =>
  */
 function placeOf(draft: Draft, { plans, home }: Facts): Picks["place"] {
   if (draft.place || draft.goesTo || !draft.day) return null;
-  const used = knownPlaces(plans, draft.day, home).filter(
-    ({ kind }) => kind === "used",
-  );
+  const places = knownPlaces(plans, draft.day, home);
+  const stay = stayNamed(draft, places);
+  if (stay) return { choice: stay.choice, says: stay.name };
+  const used = places.filter(({ kind }) => kind === "used");
   const name = placeInName(draft);
   const found =
     name && used.find((place) => nameKey(place.name) === nameKey(name));
@@ -78,7 +80,7 @@ const withoutDay = (line: string, day: string) =>
 
 /** The plan a line makes, as the add panel would read it. */
 function planStep(
-  { line, near, isBooked }: Of<"plan">,
+  { line, near, note, isBooked }: Of<"plan">,
   facts: Facts,
 ): PlanToAdd {
   const around = { ...facts.around, near: near ?? facts.around.near };
@@ -90,7 +92,7 @@ function planStep(
   const picks: Picks = isBooked ? { status: "booked" } : {};
   const place = placeOf(readDraft(text, picks, around), facts);
   if (place) picks.place = place;
-  const step = { line: text, near: around.near, picks };
+  const step = { line: text, near: around.near, picks, note };
   return {
     do: "plan",
     ...step,
@@ -101,9 +103,17 @@ function planStep(
 
 /** How a plan that was told reads, with what was picked for it since. */
 export const draftOf = (
-  { line, picks, near }: Pick<PlanToAdd, "line" | "picks" | "near">,
+  {
+    line,
+    picks,
+    near,
+    note = "",
+  }: Pick<PlanToAdd, "line" | "picks" | "near" | "note">,
   around: Around,
-): Draft => readDraft(line, picks, { ...around, near });
+): Draft => {
+  const draft = readDraft(line, picks, { ...around, near });
+  return { ...draft, note: notesOf([draft.note ?? "", note]) };
+};
 
 /** What a draft says of when it is, as a change to a plan there already. */
 function whenOf(draft: Draft, was: Activity): PlanChange {

@@ -31,6 +31,20 @@ import { answerFor, savedWords, wordsFor } from "./words";
 const PROBLEM = "text-[#a3260f]";
 const isAsking = (row: Row) => !row.isLeftOut && isOpen(row);
 
+/** A few plans of one day that are not each at an hour of their own. */
+function canBeOne(rows: Row[]): boolean {
+  if (rows.length < 2 || rows.length > 3) return false;
+  const drafts = rows.map((row) => {
+    const step = stepOf(row);
+    return step?.do === "plan" ? step.draft : null;
+  });
+  const timed = drafts.filter((one) => one?.when && "at" in one.when);
+  return (
+    timed.length < 2 &&
+    drafts.every((one) => one !== null && one.day === drafts[0]?.day)
+  );
+}
+
 /** What a row is about, drawn: the plan's object, the thing, or the to-do. */
 function pictureOf(step: Step): ReactNode {
   const picture = (() => {
@@ -98,6 +112,7 @@ export function CheckList({
   people,
   bags,
   onSaved,
+  onAsOne,
   onLeave,
   ...places
 }: Places & {
@@ -107,6 +122,8 @@ export function CheckList({
   bags: Named[];
   /** With what was not understood, which stays in the line. */
   onSaved: (did: Saved, left: string) => void;
+  /** It was one plan after all, which is saved as it was said. */
+  onAsOne?: () => void;
   /** Back to the line, as it was. */
   onLeave: () => void;
 }) {
@@ -242,6 +259,15 @@ export function CheckList({
             </li>
           ))}
         </ul>
+      )}
+      {onAsOne && canBeOne(rows) && (
+        <button
+          type="button"
+          onClick={onAsOne}
+          className="press min-h-11 shrink-0 cursor-pointer rounded-2xl border border-foreground/20 bg-glass-strong px-3.5 text-[0.95rem] font-bold hover:border-foreground/40"
+        >
+          Keep as one plan
+        </button>
       )}
       {problem && (
         <p role="alert" className="as-typed px-1.5 text-sm text-clay">

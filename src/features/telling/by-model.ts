@@ -63,6 +63,7 @@ const reading = z.object({
             "HH:MM, 24 hours, only if they said when it ends",
           ),
           part: z.enum(["morning", "lunch", "afternoon", "evening"]).nullable(),
+          note: z.string().nullable(),
           newName: z.string().nullable(),
           bag: z.string().nullable(),
           wornFor: z.string().nullable(),
@@ -82,7 +83,7 @@ const INSTRUCTIONS = `You sort what someone typed or dictated about their trip i
 One item for each thing told, in the order told. "said" is their own words for it, without filler words. "may" has one entry, or several if it could mean different things. Leave "may" empty if you can't tell what it means; never make something up to fill it. A question they want answered gets isQuestion true and an empty "may". A wish put as a question, "can we do 8 instead?", is no question but what they wish for.
 
 "do" is one of:
-- plan: something new to do, or a place to stay. "what" is a short title in their words, with the place if they named one: "Dinner at Joe Beef". isBooked only if they said it is booked or reserved.
+- plan: something new to do, or a place to stay. "what" is a title of two to six words, as a calendar would call it, with the place if they named one: "Dinner at Joe Beef", "Coach to Dorset", "Back to the lodge". No "take", "go", "get", no day and no time in it. Checking in somewhere is the name of the place alone, "Pine Lodge", with lastDay if they said when they leave. "note" is everything else they said about it, short, in their words: from where, with whom, why, what to bring. isBooked only if they said it is booked or reserved. For a journey startsAt is when it leaves. If they only said when it gets there, leave startsAt empty and begin the note with "Arrives at 2:40 PM".
 - change: another day, time or name for a plan. "what" is the title of that plan from the list. Give only what changes: day, startsAt, endsAt, part, or newName. "Move it to 3" and "make it 3" say when it starts.
 - booked, cancel: a plan that is now booked, or is off.
 - pack: things to bring. packed: things already in the bag. unpack: things not in the bag after all. leave-home: things that stay at home. bought: things bought on the trip. "what" is the things in their words, "black boots, 3 sweaters". "bag" is the bag they named.
@@ -91,6 +92,8 @@ One item for each thing told, in the order told. "said" is their own words for i
 - restyle: a piece of clothing that looks different from now on, "make the black dress red velvet". "what" is the piece as it is called now, "newName" only how it looks now: "red velvet", "long sleeves".
 - todo: something to get done, such as a call. "what" is the whole of it, with the day if they said one.
 - checked-in, checked-out, arrived: they did so just now. "what" is the place, or empty.
+
+They dictate without commas, so find where one plan ends and the next starts: at another place, another hour or another day. "Get to the hotel and get ready for dinner" are two plans, and so is "do skiing and snowmobiling". What is done one after the other in one place is one plan: "wake up, get ready, get breakfast" is "Breakfast", with "Wake up, get ready" as its note. Photos taken on the way belong into the note. What only breaks off, such as "take", is no item.
 
 Something told about a plan in the list is a change of it, not a new plan. If their words fit several plans, use their own words as "what" and they will be asked. Clothes told right after a plan are worn to that plan. A thing said later that corrects an earlier one, "no, make that 8", belongs into the earlier item: "museum at ten, wait no make that eleven" is one plan at 11:00. Give days and times only if they said them. Work out "the day after" or "an hour later" from the list. An hour without AM or PM is what makes sense for that activity.`;
 
@@ -108,7 +111,8 @@ function whenIn(read: Reading): string {
   return [
     first && last && first !== last ? `${first} to ${last}` : first,
     from && to ? `${from} - ${to}` : from,
-    !from && read.part,
+    // "Lunch somewhere" says when by itself.
+    !from && !new RegExp(read.part ?? "$^", "i").test(read.what) && read.part,
   ]
     .filter(Boolean)
     .join(" ");
@@ -120,6 +124,10 @@ const REACHED: { [kind in Reading["do"]]?: Reached } = {
   arrived: "here",
 };
 
+/** "Arrives at 2:40 PM", which says where a journey stands in its day. */
+const ARRIVES =
+  /^arriv(?:es?|ing) (?:at|around|by) \d{1,2}(?::\d\d)?\s?(?:[ap]\.?m\.?)?[.,;]?/i;
+
 /** What the model answered, as what the rules would have said for it. */
 function meaningOf(read: Reading): Meaning | null {
   const what = read.what.trim();
@@ -129,12 +137,19 @@ function meaningOf(read: Reading): Meaning | null {
   if (reached) return { do: "reach", step: reached, ...(what && { what }) };
   if (!what) return null;
   switch (read.do) {
-    case "plan":
+    case "plan": {
+      const said = read.note?.trim() ?? "";
+      const [arrives = ""] = read.startsAt ? [] : (said.match(ARRIVES) ?? []);
+      const note = said.replace(arrives, "").replace(/^[\s.,;]+/, "");
       return {
         do: "plan",
-        line: `${what} ${when}`.trim(),
+        line: [what, when, arrives.replace(/[.,;\s]+$/, "")]
+          .filter(Boolean)
+          .join(" "),
+        ...(note && { note }),
         ...(read.isBooked && { isBooked: true }),
       };
+    }
     case "change": {
       const to = read.bag?.trim() || [read.newName?.trim(), when].join(" ");
       return to.trim() ? { do: "change", what, to: to.trim() } : null;
