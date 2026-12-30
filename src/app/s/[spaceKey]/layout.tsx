@@ -9,6 +9,7 @@ import { pushKeys } from "@/features/reminders/keys";
 import { ReminderKeeper } from "@/features/reminders/reminder-keeper";
 import { NewVersion } from "@/features/support/new-version";
 import { TapAnswer } from "@/features/support/tap-answer";
+import { TestUse } from "@/features/testers/test-use";
 
 export default function SpaceLayout({
   children,
@@ -25,6 +26,7 @@ export default function SpaceLayout({
         <InstallLink />
         <TapAnswer />
         <ReminderKeeper />
+        <TestUse />
         <DailyCopy params={params} />
       </Suspense>
       <Suspense fallback={null}>
