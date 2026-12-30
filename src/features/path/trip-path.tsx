@@ -1409,6 +1409,8 @@ export function TripPath({
       <div
         ref={dock}
         className={styles.dock}
+        // The notice with Undo keeps off the pictures, where the next tap goes.
+        data-foot={stops.length > 0 ? "shelf" : undefined}
         onPointerDownCapture={letGo}
         onWheelCapture={letGo}
       >
