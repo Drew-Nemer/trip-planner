@@ -57,6 +57,30 @@ const dressedFor = ({ heading, before, after }: Moment) =>
 /** What she has on where three days stand side by side. */
 export const outfitOn = (moment: Moment) => dressedFor(moment)?.outfit ?? null;
 
+/** The plan she stands on the path for. */
+export const standsFor = (
+  moment: Moment,
+  front: Front | null,
+  wide: boolean,
+) => (wide ? (dressedFor(moment) ?? moment.heading) : front?.stop);
+
+/**
+ * Whether that plan asks for an outfit and none is chosen. Then she is only an
+ * outline, as she is in Outfits, instead of standing there in plain clothes
+ * that nobody picked. On a plan that needs none she keeps those.
+ */
+export const isUndressed = (
+  stop: Stop | null | undefined,
+  look: Look | undefined,
+  { plans, now }: { plans: Traveller["plans"]; now: Now | null },
+): boolean =>
+  Boolean(
+    stop &&
+      !look?.pieces.length &&
+      (stop.outfit || wantsOutfit(stop.plan)) &&
+      !isOver(stop, plans, now),
+  );
+
 /** Short enough for a card: the place it is about opens with a tap. */
 const nameOf = (stop: Stop) =>
   stop.checkOut
@@ -143,7 +167,7 @@ export function DayPage({
   const name = formatWeekday(day.day);
   // Side by side she may wear what is for a later plan, and says for which.
   const ahead = isWide && after.find((stop) => stop === dressedFor(moment));
-  const hers = isWide ? (dressedFor(moment) ?? heading) : front?.stop;
+  const hers = standsFor(moment, front, isWide);
   const worn = isWide ? outfitOn(moment) : front?.wears;
   const look = worn ? looks[worn] : undefined;
   // What she still has on from before is not this plan's to change.

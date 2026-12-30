@@ -276,6 +276,8 @@
   top: calc(var(--tall) * var(--down));
   pointer-events: none;
   will-change: transform;
+  /* Her outline, while nothing is chosen, in the color of Trip. */
+  --dashes: #302c7c;
 }
 /* The drawing has some empty space below the soles. */
 .her > div {

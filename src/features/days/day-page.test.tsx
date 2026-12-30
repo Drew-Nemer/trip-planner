@@ -1,10 +1,10 @@
 import type { ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { stopsOf } from "@/features/board/stops";
+import { type Look, type Stop, stopsOf } from "@/features/board/stops";
 import { buildItinerary } from "@/features/itinerary/days";
 import type { Activity } from "@/lib/database.types";
-import { DayPage } from "./day-page";
+import { DayPage, isUndressed } from "./day-page";
 import { shapeOf } from "./land";
 import { frontOf, leadOf, momentOf } from "./moments";
 
@@ -144,5 +144,35 @@ describe("the row of a day's plans on a phone", () => {
       "Add a plan on Saturday",
       "Plan at 10, 10 AM, not decided yet",
     ]);
+  });
+});
+
+describe("her outline, while nothing is chosen to wear", () => {
+  const stopOf = (over: Partial<Activity>, outfit: string | null = null) => {
+    const one = plan(19, over);
+    return { id: one.id, day: SATURDAY, plan: one, outfit } as Stop;
+  };
+  const look = (...names: string[]) =>
+    ({ name: "Dinner", pieces: names.map((name) => ({ name })) }) as Look;
+  const facts = { plans: [], now: null };
+  const dinner = { title: "Dinner", category: "food" } as const;
+
+  it("is there for a plan that asks for an outfit", () => {
+    expect(isUndressed(stopOf(dinner), undefined, facts)).toBe(true);
+    expect(isUndressed(stopOf(dinner, "empty"), look(), facts)).toBe(true);
+  });
+  it("goes once she has something on", () => {
+    expect(isUndressed(stopOf(dinner, "a"), look("Dress"), facts)).toBe(false);
+  });
+  it("never shows for a plan that needs none, or without a plan", () => {
+    const nap = { title: "Nap", category: "downtime" } as const;
+    expect(isUndressed(stopOf(nap), undefined, facts)).toBe(false);
+    expect(isUndressed(undefined, undefined, facts)).toBe(false);
+  });
+  it("is gone when the plan is over", () => {
+    const now = { today: "2027-02-07", minutes: 600 } as never;
+    const stop = stopOf(dinner);
+    const over = { plans: [stop.plan], now };
+    expect(isUndressed(stop, undefined, over)).toBe(false);
   });
 });
