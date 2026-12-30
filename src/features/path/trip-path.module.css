@@ -180,6 +180,9 @@
   background: rgb(253 250 244 / 0.88);
   box-shadow: none;
 }
+.plate[data-maybe][data-here] {
+  outline: 2px dashed var(--foreground);
+}
 .plate[data-over] {
   background: rgb(253 250 244 / 0.8);
   color: var(--muted-foreground);

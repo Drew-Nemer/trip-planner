@@ -81,13 +81,20 @@
 }
 .tile[data-here] {
   background: #fff;
-  box-shadow: 0 3px 10px -3px rgb(34 58 74 / 0.45);
+  box-shadow:
+    inset 0 0 0 2px var(--foreground),
+    0 3px 10px -3px rgb(34 58 74 / 0.45);
 }
 .tile[data-here] img {
   opacity: 1;
 }
 .tile[data-maybe] {
   outline: 1.5px dashed #a58f70;
+}
+.tile[data-maybe][data-here] {
+  outline: 2px dashed var(--foreground);
+  outline-offset: -2px;
+  box-shadow: 0 3px 10px -3px rgb(34 58 74 / 0.45);
 }
 .hour {
   letter-spacing: -0.01em;
