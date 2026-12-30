@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { frost } from "@/components/kit/day/frost";
 import { TicketPaper } from "@/features/bookings/ticket-paper";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
+import { SUMMARY_PLACE, SUMMARY_SHEET } from "@/features/summary/sheet";
 import { TODO_COLUMN } from "@/features/todos/column";
 import trips from "@/features/trips/trip-pictures.module.css";
 import { useSeenTrip } from "./seen-trip";
@@ -113,6 +114,35 @@ export function BookingsShape() {
             </div>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** The trip in a few lines on its way: the sheet they stand on. */
+export function SummaryShape() {
+  const seen = useSeenTrip(usePathname().split("/")[4]);
+  return (
+    <div aria-hidden className="flex-1">
+      <div className="fixed inset-0">
+        {seen?.scene && (
+          <SceneryPicture
+            scene={seen.scene}
+            className="scene-arrives size-full"
+          />
+        )}
+      </div>
+      <div className={SUMMARY_PLACE}>
+        <div className={SUMMARY_SHEET}>
+          <div className="animate-pulse divide-y divide-foreground/12">
+            {["there", "bed", "one", "two", "three", "home"].map((line) => (
+              <div key={line} className="flex h-16 items-center gap-4 pl-2">
+                <span className={`size-10 ${BLOCK}`} />
+                <span className={`h-4.5 w-1/2 ${BLOCK}`} />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

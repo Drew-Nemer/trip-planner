@@ -14,6 +14,7 @@ describe("placeOf", () => {
       "packing",
       "todos",
       "bookings",
+      "summary",
       "map",
     ] as const) {
       expect(placeOf(areaHref(area, KEY, TRIP))).toEqual({
@@ -52,6 +53,7 @@ describe("isIn", () => {
       "plan",
       "calendar",
       "bookings",
+      "summary",
       "map",
     ] as const) {
       expect(isIn("trip", look)).toBe(true);

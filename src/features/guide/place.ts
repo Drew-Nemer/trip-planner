@@ -18,6 +18,7 @@ const AREA_PATHS: Record<Area, (spaceKey: string, tripId: string) => string> = {
   packing: routes.packing,
   todos: routes.todos,
   bookings: routes.bookings,
+  summary: routes.summary,
   map: routes.map,
   // The same page as "trip", which comes first and so names it in `placeOf`.
   path: routes.board,
@@ -46,6 +47,7 @@ export const isIn = (area: Area, at: Area | null) =>
     (at === "plan" ||
       at === "calendar" ||
       at === "bookings" ||
+      at === "summary" ||
       at === "map")) ||
   (area === "path" && at === "trip");
 

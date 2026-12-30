@@ -26,6 +26,19 @@ function Columns({ blocks }: { blocks: [number, number, number, number][] }) {
 }
 
 const PICTURES: Record<View, React.ReactNode> = {
+  summary: (
+    <>
+      <path
+        d="M11 2H45a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H11a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4Z"
+        fill="currentColor"
+        opacity={0.22}
+      />
+      <g stroke="currentColor" strokeWidth={3.5} strokeLinecap="round">
+        <path d="M14 11H16M14 21H16M14 31H16" />
+        <path d="M23 11H42M23 21H42M23 31H36" opacity={0.75} />
+      </g>
+    </>
+  ),
   path: (
     <>
       <path

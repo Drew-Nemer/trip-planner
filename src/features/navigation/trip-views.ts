@@ -14,10 +14,28 @@ export const LOOKS = {
 
 export type Look = keyof typeof LOOKS;
 
-/** What the switch in the title strip offers: the looks, and the bookings. */
-export const VIEWS = { ...LOOKS, bookings: { label: "Bookings" } } as const;
+/**
+ * What the switch in the title strip offers: the whole trip in a few lines,
+ * the looks, and the bookings.
+ */
+export const VIEWS = {
+  summary: { label: "Summary" },
+  ...LOOKS,
+  bookings: { label: "Bookings" },
+} as const;
 
 export type View = keyof typeof VIEWS;
+
+/** A view that is a page of its own, without days or a zoom. */
+export type PageView = Exclude<View, Look>;
+
+export const PAGE_VIEWS: Record<
+  PageView,
+  (spaceKey: string, tripId: string) => string
+> = { summary: routes.summary, bookings: routes.bookings };
+
+export const isPageView = (view: View): view is PageView =>
+  Object.hasOwn(PAGE_VIEWS, view);
 
 /** How many days there are across the screen. */
 export type Days = number | "all";
@@ -56,8 +74,8 @@ export type Kept = Partial<TripPlace> & {
   who?: string;
   /** The bag that was open, or "all" for all of them. */
   bag?: string;
-  /** Trip was left on its bookings, not on one of the looks. */
-  bookings?: true;
+  /** Trip was left on this page, not on one of the looks. */
+  page?: PageView;
 };
 
 /** Just enough of a trip to know how far it stretches. */
@@ -251,7 +269,9 @@ export function isTripView(
   spaceKey: string,
   tripId: string,
 ): boolean {
-  return [routes.trip, ...Object.values(PAGES), routes.bookings].some(
-    (page) => page(spaceKey, tripId) === pathname,
-  );
+  return [
+    routes.trip,
+    ...Object.values(PAGES),
+    ...Object.values(PAGE_VIEWS),
+  ].some((page) => page(spaceKey, tripId) === pathname);
 }

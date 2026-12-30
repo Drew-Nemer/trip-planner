@@ -66,7 +66,9 @@ export const routes = {
   /** One day of it, with her dressed for a plan. */
   boardDay: (spaceKey: string, tripId: string, day: string) =>
     `/s/${spaceKey}/t/${tripId}/board/${day}`,
-  /** A trip's home: the big picture, and today while the trip is on. */
+  /** The whole trip in a few lines, with what is missing in its place. */
+  summary: (spaceKey: string, tripId: string) =>
+    `/s/${spaceKey}/t/${tripId}/summary`,
   /** Everything booked for the trip, and what still isn't. */
   bookings: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/bookings`,
