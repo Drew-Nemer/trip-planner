@@ -1,85 +1,64 @@
 "use client";
 
+import { ArrowUpRight, Camera, Check, Phone, X } from "lucide-react";
 import {
-  Armchair,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Clock,
-  CreditCard,
-  DoorClosed,
-  IdCard,
-  Link as LinkIcon,
-  type LucideIcon,
-  Pencil,
-  Phone,
-  Users,
-  X,
-} from "lucide-react";
-import Link from "next/link";
-import {
+  type CSSProperties,
   type ReactNode,
-  type RefObject,
   useEffect,
   useRef,
-  useState,
   useTransition,
 } from "react";
-import { glide } from "@/components/kit/motion/flights";
-import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import type { Now } from "@/components/use-now";
 import { setEntryReady } from "@/features/itinerary/actions";
-import { tripHref } from "@/features/navigation/trip-views";
 import { usePhoto } from "@/features/photos/use-photo";
 import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
 import type { Activity } from "@/lib/database.types";
-import { type BookingState, saveBooking } from "./actions";
 import { BookingNumber } from "./booking-number";
 import type { Ticket } from "./booking-ticket";
-import { type FactKind, openedFacts } from "./opened-facts";
+import { openedFacts } from "./opened-facts";
 import { PlanStand } from "./plan-stand";
-import { AddPicture, NumberForm, TicketPicture } from "./ticket-code";
+import { AddPicture, TicketPicture } from "./ticket-code";
 import { bookingName, momentLine, placeLine } from "./ticket-facts";
 
-/** Lines in the deep indigo of the area, on its palest tint. */
-const SOFT = "bg-[#ebe9f7] text-[#2c2a7d] hover:bg-[#e0ddf2]";
+/** Bites out of both sides where the ticket tears, on one of its halves. */
+const torn = (edge: "0" | "100%"): CSSProperties => ({
+  mask: ["0", "100%"]
+    .map(
+      (side) =>
+        `radial-gradient(circle 9px at ${side} ${edge}, transparent 96%, black) ${side === "0" ? "left" : "right"} / 51% 100% no-repeat`,
+    )
+    .join(", "),
+});
+
+/** What is written small on the paper. */
+const SMALL = "text-[#5a5648]";
 
 /**
- * A booking as it is held out at a door or a desk: the code or the number as
- * large as it goes, on white, with where to be and when under it. Everything
- * else that is known is one scroll further.
+ * A booking, opened: a paper ticket as tall as what it has to say. What, when
+ * and where come first, with the way there. Under the tear is what is needed
+ * at a desk. Everything else about it is on the plan, behind "Edit".
  */
 export function OpenedBooking({
   ticket,
   spaceKey,
-  tripId,
   now,
-  draft,
-  onDraft,
   onClose,
   onEdit,
+  onAddNumber,
 }: {
   ticket: Ticket;
   spaceKey: string;
-  tripId: string;
   now: Now | null;
-  /** A booking number typed before and not saved. */
-  draft: string;
-  onDraft: (typed: string) => void;
   onClose: () => void;
   onEdit: () => void;
+  /** Goes to where the plan's booking is filled in. */
+  onAddNumber: () => void;
 }) {
-  const { plan, picture, who } = ticket;
-  const { confirmation: code } = plan;
+  const { plan, picture, who, directions } = ticket;
+  const code = plan.confirmation?.trim();
   const own = usePhoto(spaceKey, plan.id, picture, "ticket");
-  const [adding, setAdding] = useState(false);
-  const [saving, startSaving] = useTransition();
   const top = useRef<HTMLElement>(null);
-  const middle = useRef<HTMLDivElement>(null);
-  const shown = useRef<HTMLDivElement>(null);
-  const more = useRef<HTMLDivElement>(null);
-  const passed = usePassed(shown);
 
   // Whoever has the page read aloud, or uses it by keyboard, starts at the
   // top. A dialog that is about to open looks for the attribute instead.
@@ -88,28 +67,7 @@ export function OpenedBooking({
     top.current?.focus({ preventScroll: true });
   }, []);
 
-  const before: BookingState = { status: plan.status, confirmation: code };
-  const save = (change: BookingState, text: string) =>
-    startSaving(async () => {
-      if (!(await saved(() => saveBooking(spaceKey, plan.id, change)))) return;
-      setAdding(false);
-      toast(text, {
-        action: {
-          label: "Undo",
-          onClick: () => saved(() => saveBooking(spaceKey, plan.id, before)),
-        },
-      });
-    });
-  // With nothing to hold out there is nothing to give the screen to.
-  const holdsOut = Boolean(code || own.shown);
-  const typing = { draft, onDraft, saving };
-  const addPicture = (file: File) => {
-    middle.current?.scrollIntoView({ block: "center" });
-    own.add(file);
-  };
   const place = placeLine(plan, now);
-  const facts = openedFacts(plan, who, now);
-
   return (
     <article
       ref={top}
@@ -117,255 +75,152 @@ export function OpenedBooking({
       aria-labelledby="opened-booking"
       className="relative outline-none"
     >
-      <TopBar shown={passed} onClose={onClose}>
-        {code ? (
-          <BookingNumber code={code} size="line" />
-        ) : (
-          <span className="as-typed line-clamp-1 text-lg font-extrabold">
-            {bookingName(plan)}
-          </span>
-        )}
-      </TopBar>
-      <div className={`flex flex-col ${holdsOut ? "max-sm:min-h-dvh" : ""}`}>
-        <Strip ticket={ticket} />
-        <div
-          ref={middle}
-          className={`@container flex flex-1 flex-col items-center justify-center gap-1.5 px-5 ${holdsOut ? "py-6" : "py-3"}`}
-        >
-          {own.shown && <TicketPicture src={own.shown} busy={own.busy} />}
-          {/* What the bar at the top takes over once it has scrolled away. */}
-          <div ref={shown} className="flex max-w-full flex-col items-center">
-            {code && !own.shown && (
-              <p className="mb-1.5 text-[15px] font-semibold text-muted-foreground">
-                Booking number
-              </p>
-            )}
-            {code && (
-              <BookingNumber code={code} size={own.shown ? "line" : "fill"} />
-            )}
-          </div>
-          {!code && adding && (
-            <NumberForm
-              {...typing}
-              button="Save"
-              onSave={(confirmation) =>
-                save({ status: plan.status, confirmation }, "Number added")
-              }
-            />
-          )}
-          {own.problem && (
-            <p role="alert" className="text-center text-sm text-destructive">
-              {own.problem}
-            </p>
-          )}
+      <div className="sticky top-0 z-20 h-0">
+        <div className="absolute top-2.5 right-2.5 flex gap-2.5">
+          <button
+            type="button"
+            className="press h-11 cursor-pointer rounded-[16px] bg-white/95 px-4 text-base font-extrabold"
+            onClick={onEdit}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            aria-label="Close"
+            className="press grid size-11 cursor-pointer place-items-center rounded-[16px] bg-white/95"
+            onClick={onClose}
+          >
+            <X className="size-5.5" strokeWidth={2.4} aria-hidden />
+          </button>
         </div>
-        <header className="px-5">
+      </div>
+      <div className="bg-[#fdf6e6]" style={torn("100%")}>
+        {own.shown ? (
+          // A scanner reads it from here, so it is as large as it goes.
+          <div className="flex justify-center bg-white px-4.5 pt-16 pb-4">
+            <TicketPicture src={own.shown} busy={own.busy} />
+          </div>
+        ) : (
+          <Scenery ticket={ticket} />
+        )}
+        <div className="px-4.5 pt-4 pb-4.5">
           <h2
             id="opened-booking"
-            className="as-typed font-display text-4xl leading-10 break-words sm:text-3xl sm:leading-9"
+            className="as-typed font-display text-3xl leading-8.5 text-balance break-words"
           >
             {bookingName(plan)}
           </h2>
-          <p className="as-typed mt-1 text-xl leading-7 font-extrabold">
+          <p className="as-typed mt-1.5 text-lg leading-6 font-extrabold">
             {momentLine(plan, now)}
           </p>
           {place && (
-            <p className="as-typed mt-0.5 text-[15.5px] leading-5.5 break-words text-muted-foreground select-text">
+            <p
+              className={`as-typed mt-0.5 text-[15.5px] leading-5.5 break-words select-text ${SMALL}`}
+            >
               {place}
             </p>
           )}
-        </header>
-        <WaysThere plan={plan} directions={ticket.directions} />
-        {holdsOut && (
-          <button
-            type="button"
-            aria-label="Show the rest"
-            className={`mx-auto mt-1 mb-[calc(1rem+env(safe-area-inset-bottom))] grid size-11 cursor-pointer place-items-center text-muted-foreground transition-opacity motion-reduce:transition-none sm:hidden ${passed ? "opacity-0" : ""}`}
-            onClick={() =>
-              more.current?.scrollIntoView({ block: "end", behavior: glide() })
-            }
-          >
-            <ChevronDown className="size-6" aria-hidden />
-          </button>
-        )}
-      </div>
-      <div
-        ref={more}
-        className="px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
-      >
-        {facts.length > 0 && (
-          <ul className="mb-4">
-            {facts.map(({ kind, text, pressing }) => (
-              <li
-                key={kind}
-                className="as-typed flex min-h-14.5 items-center gap-4.5 border-b border-line py-3 text-base leading-5.5 font-semibold last:border-b-0 data-pressing:-mx-3 data-pressing:rounded-xl data-pressing:border-0 data-pressing:bg-[#fdf0cf] data-pressing:px-3 data-pressing:font-extrabold"
-                data-pressing={pressing || undefined}
-              >
-                <FactPicture kind={kind} plan={plan} />
-                <span className="min-w-0 flex-1 break-words whitespace-pre-line select-text">
-                  {text}
-                </span>
-                {kind === "entry" && <InHand plan={plan} spaceKey={spaceKey} />}
-              </li>
-            ))}
-          </ul>
-        )}
-        <Link
-          href={tripHref(spaceKey, tripId, {
-            look: "calendar",
-            days: 1,
-            day: plan.day,
-          })}
-          className={`press flex min-h-14.5 items-center justify-between rounded-[19px] px-4.5 text-base font-extrabold ${SOFT}`}
-        >
-          See it in the day
-          <ChevronRight className="size-5" strokeWidth={2.4} aria-hidden />
-        </Link>
-        <div className="mt-1 flex flex-wrap justify-center gap-x-5">
-          <Quiet onClick={onEdit}>Edit</Quiet>
-          {!code && !adding && (
-            <Quiet
-              onClick={() => {
-                setAdding(true);
-                middle.current?.scrollIntoView({ block: "center" });
-              }}
-            >
-              Add the number
-            </Quiet>
-          )}
-          {!own.shown ? (
-            <AddPicture busy={own.busy} onPick={addPicture} />
-          ) : (
-            <Quiet disabled={own.busy} onClick={own.takeOff}>
-              Take the picture off
-            </Quiet>
+          {(directions || plan.phone) && (
+            <div className="mt-3.5 flex gap-2.25">
+              {directions && (
+                <a
+                  href={directions}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`${WAY} flex-[1.36] bg-foreground text-background`}
+                >
+                  <TurnSign /> Directions
+                </a>
+              )}
+              {plan.phone && (
+                <a
+                  href={`tel:${plan.phone}`}
+                  className={`${WAY} flex-1 bg-[#efe4cb] text-[#2c2a7d]`}
+                >
+                  <Phone className="size-4.5 shrink-0" aria-hidden /> Call
+                </a>
+              )}
+            </div>
           )}
         </div>
+      </div>
+      <div
+        className="relative -mt-px bg-[#fdf6e6] px-4.5 pt-1 pb-2"
+        style={torn("0")}
+      >
+        <span
+          aria-hidden
+          className="absolute inset-x-3 top-0 border-t-2 border-dashed border-[#cbb48c]"
+        />
+        <ul className="divide-y divide-[#eadfc6]">
+          {code ? (
+            <li>
+              <BookingNumber code={code} />
+            </li>
+          ) : (
+            !own.shown && (
+              <li>
+                <button
+                  type="button"
+                  className={LEADS_ON}
+                  onClick={onAddNumber}
+                >
+                  Add the booking number
+                </button>
+              </li>
+            )
+          )}
+          <Facts plan={plan} who={who} now={now} spaceKey={spaceKey} />
+          <OpenTheBooking url={plan.url} />
+        </ul>
+        <div className={`flex ${SMALL}`}>
+          {own.shown ? (
+            <button
+              type="button"
+              disabled={own.busy}
+              className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px] font-bold"
+              onClick={own.takeOff}
+            >
+              <Camera className="size-4.5" aria-hidden />
+              Take the picture off
+            </button>
+          ) : (
+            <AddPicture busy={own.busy} onPick={own.add} />
+          )}
+        </div>
+        {own.problem && (
+          <p role="alert" className="pb-2 text-sm text-destructive">
+            {own.problem}
+          </p>
+        )}
       </div>
     </article>
   );
 }
 
-/** Whether something has been scrolled up out of sight, under the bar. */
-function usePassed(part: RefObject<HTMLElement | null>): boolean {
-  const [passed, setPassed] = useState(false);
-  useEffect(() => {
-    const element = part.current;
-    const dialog = element?.closest("dialog");
-    if (!element || !dialog) return;
-    const watch = new IntersectionObserver(
-      ([{ isIntersecting, boundingClientRect, rootBounds }]) =>
-        setPassed(
-          !isIntersecting && boundingClientRect.top < (rootBounds?.top ?? 0),
-        ),
-      // It leaves as the bar's own number comes to stand where it was.
-      { root: dialog, rootMargin: "-48px 0px 0px" },
-    );
-    watch.observe(element);
-    return () => watch.disconnect();
-  }, [part]);
-  return passed;
-}
-
-/** The way out, always in reach, and the number once it has scrolled away. */
-function TopBar({
-  shown,
-  onClose,
-  children,
-}: {
-  shown: boolean;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className="sticky top-0 z-20 h-0">
-      <div
-        inert={!shown}
-        className={`absolute inset-x-0 top-0 flex h-[calc(4.25rem+env(safe-area-inset-top))] items-center justify-center border-b-2 border-dashed border-[#cfcfda] bg-white px-16 pt-[env(safe-area-inset-top)] transition-opacity duration-150 motion-reduce:transition-none ${shown ? "" : "pointer-events-none opacity-0"}`}
-      >
-        {children}
-      </div>
-      <button
-        type="button"
-        aria-label="Close"
-        className="press absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-3 grid size-11.5 cursor-pointer place-items-center rounded-[17px] bg-white/95 text-foreground sm:right-3 sm:left-auto"
-        onClick={onClose}
-      >
-        <X className="size-5.5" strokeWidth={2.4} aria-hidden />
-      </button>
-    </div>
-  );
-}
-
-/** Where it is, in the light of its hour, down to where the ticket tears. */
-function Strip({ ticket: { plan, scene } }: { ticket: Ticket }) {
+/** Where it is, in the light of its hour. */
+function Scenery({ ticket: { plan, scene } }: { ticket: Ticket }) {
   const { phone } = sceneFiles(scene, lightAt(plan.start_time ?? "12:00"));
   return (
-    <div className="relative shrink-0 overflow-x-clip" aria-hidden>
-      <div className="relative h-[calc(clamp(7rem,23dvh,12.25rem)+env(safe-area-inset-top))] overflow-hidden sm:h-38">
-        {/* The horizon, 300 of 844 down the picture, sits low in the strip. */}
-        {/* biome-ignore lint/performance/noImgElement: already the right size, and kept for offline as it is */}
-        <img
-          src={phone}
-          alt=""
-          draggable={false}
-          className="absolute top-[78%] left-0 w-full -translate-y-[35.5%]"
-        />
-        <PlanStand
-          plan={plan}
-          className="absolute bottom-2 left-1/2 h-[calc(88%-env(safe-area-inset-top))] max-w-44 -translate-x-1/2 drop-shadow-[0_6px_5px_rgb(44_40_60/0.3)]"
-        />
-      </div>
-      <div className="h-0 border-t-2 border-dashed border-[#cfcfda]" />
-      <span className="absolute -bottom-2.5 -left-2.5 size-5 rounded-full bg-[#d9dae4]" />
-      <span className="absolute -right-2.5 -bottom-2.5 size-5 rounded-full bg-[#d9dae4]" />
+    <div aria-hidden className="relative h-37.5 overflow-hidden">
+      {/* The horizon, 300 of 844 down the picture, sits low in the strip. */}
+      {/* biome-ignore lint/performance/noImgElement: already the right size, and kept for offline as it is */}
+      <img
+        src={phone}
+        alt=""
+        draggable={false}
+        className="absolute top-[78%] left-0 w-full -translate-y-[35.5%]"
+      />
+      <PlanStand
+        plan={plan}
+        className="absolute bottom-2 left-1/2 h-[88%] max-w-36 -translate-x-1/2 drop-shadow-[0_6px_5px_rgb(44_40_60/0.3)]"
+      />
     </div>
   );
 }
 
 const WAY =
-  "press flex min-h-14.5 cursor-pointer items-center justify-center gap-2.5 rounded-[19px] px-3 text-base font-extrabold max-[359px]:gap-1.5 max-[359px]:px-2 max-[359px]:text-sm";
-
-/** Getting there, calling and its page: only what leads somewhere. */
-function WaysThere({
-  plan,
-  directions,
-}: {
-  plan: Activity;
-  directions: string | null;
-}) {
-  const web = plan.url && /^https?:/i.test(plan.url) ? plan.url : null;
-  if (!directions && !plan.phone && !web) return null;
-  return (
-    <div className="mt-6 flex gap-2.25 px-3.5 pb-1 sm:mt-4 sm:px-5 sm:pb-3">
-      {directions && (
-        <a
-          href={directions}
-          target="_blank"
-          rel="noreferrer"
-          className={`${WAY} flex-[1.36] bg-foreground text-background`}
-        >
-          <TurnSign /> Directions
-        </a>
-      )}
-      {plan.phone && (
-        <a href={`tel:${plan.phone}`} className={`${WAY} flex-1 ${SOFT}`}>
-          <Phone className="size-4.5 shrink-0" aria-hidden /> Call
-        </a>
-      )}
-      {web && (
-        <a
-          href={web}
-          target="_blank"
-          rel="noreferrer"
-          className={`${WAY} flex-1 ${SOFT}`}
-        >
-          <LinkIcon className="size-4.5 shrink-0" aria-hidden /> Link
-        </a>
-      )}
-    </div>
-  );
-}
+  "press flex min-h-13 cursor-pointer items-center justify-center gap-2.5 rounded-[17px] px-3 text-base font-extrabold max-[359px]:gap-1.5 max-[359px]:px-2 max-[359px]:text-sm";
 
 /** The road sign for a turn, which maps use for the way somewhere. */
 const TurnSign = () => (
@@ -384,29 +239,56 @@ const TurnSign = () => (
   </svg>
 );
 
-const PICTURES: Record<FactKind, [LucideIcon, string]> = {
-  who: [Users, "For"],
-  spot: [Armchair, "Place"],
-  cancel: [Clock, "Cancelling"],
-  entry: [IdCard, "To get in"],
-  note: [Pencil, "Note"],
-  cost: [CreditCard, "Cost"],
-};
+/** A line that goes somewhere else. */
+const LEADS_ON =
+  "press flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 py-2 text-left text-base font-extrabold text-[#2c2a7d]";
 
-function FactPicture({ kind, plan }: { kind: FactKind; plan: Activity }) {
-  const [Picture, name] = PICTURES[kind];
-  const Shown =
-    kind === "spot" && plan.category === "lodging" ? DoorClosed : Picture;
+/** Whether an address is only somebody's front page: "https://example.com/". */
+const isFrontPage = (url: URL) => url.pathname === "/" && !url.search;
+
+/** Back to where it was booked, which knows everything else about it. */
+function OpenTheBooking({ url }: { url: string | null }) {
+  const page =
+    url && /^https?:/i.test(url) && URL.canParse(url) ? new URL(url) : null;
+  if (!page) return null;
   return (
-    <>
-      <Shown
-        className="size-5 shrink-0 text-[#2c2a7d]"
-        strokeWidth={2}
-        aria-hidden
-      />
-      <span className="sr-only">{name}:</span>
-    </>
+    <li>
+      <a href={page.href} target="_blank" rel="noreferrer" className={LEADS_ON}>
+        {isFrontPage(page) ? "Website" : "Open the booking"}
+        <ArrowUpRight
+          className="size-5 shrink-0"
+          strokeWidth={2.2}
+          aria-hidden
+        />
+      </a>
+    </li>
   );
+}
+
+/** What it says besides, a line each, and only what is new. */
+function Facts({
+  plan,
+  who,
+  now,
+  spaceKey,
+}: {
+  plan: Activity;
+  who: string[];
+  now: Now | null;
+  spaceKey: string;
+}): ReactNode {
+  return openedFacts(plan, who, now).map(({ kind, text }) => (
+    <li
+      key={kind}
+      data-pressing={kind === "cancel" || undefined}
+      className="as-typed flex min-h-12 items-center gap-3 py-2.5 text-base leading-5.5 font-semibold data-pressing:-mx-2.5 data-pressing:my-1 data-pressing:rounded-xl data-pressing:border-0 data-pressing:bg-[#f9dd92] data-pressing:px-2.5 data-pressing:font-extrabold"
+    >
+      <span className="min-w-0 flex-1 break-words whitespace-pre-line select-text">
+        {text}
+      </span>
+      {kind === "entry" && <InHand plan={plan} spaceKey={spaceKey} />}
+    </li>
+  ));
 }
 
 /** Ticks off that what it takes to get in is in the bag. */
@@ -431,27 +313,6 @@ function InHand({ plan, spaceKey }: { plan: Activity; spaceKey: string }) {
       >
         {ready && <Check className="size-4" strokeWidth={3} aria-hidden />}
       </span>
-    </button>
-  );
-}
-
-function Quiet({
-  onClick,
-  disabled,
-  children,
-}: {
-  onClick: () => void;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      className="min-h-11 cursor-pointer text-[15px] font-bold text-foreground/80 hover:text-foreground"
-      onClick={onClick}
-    >
-      {children}
     </button>
   );
 }

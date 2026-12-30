@@ -22,7 +22,7 @@ export async function setPieceLook(
   const item = unwrapRow(
     await client
       .from("packing_items")
-      .select("name, category, slot")
+      .select("name, category, slot, look")
       .eq("id", itemId)
       .single(),
   );

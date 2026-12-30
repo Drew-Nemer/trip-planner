@@ -27,18 +27,18 @@ export function xAt(minutes: number, { width, isWide }: RowScale): number {
 /** The hours named over the rows. */
 export const ROW_HOURS = {
   phone: [
-    { at: 8 * 60, label: "8 am" },
+    { at: 8 * 60, label: "8 AM" },
     { at: 12 * 60, label: "noon" },
     { at: 16 * 60, label: "4" },
     { at: 20 * 60, label: "8" },
   ],
   wide: [
-    { at: 6 * 60, label: "6 am" },
+    { at: 6 * 60, label: "6 AM" },
     { at: 9 * 60, label: "9" },
     { at: 12 * 60, label: "noon" },
     { at: 15 * 60, label: "3" },
     { at: 18 * 60, label: "6" },
-    { at: 21 * 60, label: "9 pm" },
+    { at: 21 * 60, label: "9 PM" },
   ],
 };
 

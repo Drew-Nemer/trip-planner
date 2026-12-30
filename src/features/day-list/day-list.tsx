@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Empty } from "@/components/empty";
 import { looksOf } from "@/features/board/stops";
 import { CalendarLink } from "@/features/calendar/calendar-link";
+import { gmailClient } from "@/features/gmail/google";
 import { getTripChecks } from "@/features/itinerary/check-queries";
 import { buildItinerary, stayName } from "@/features/itinerary/days";
 import { goersIn } from "@/features/itinerary/goers";
@@ -266,7 +267,11 @@ export async function DayList({
             night={nightOn(plan.day)}
             firstSteps={
               plan.day === firstToFill && (
-                <FirstSteps from={plan.day} until={trip.end_date} />
+                <FirstSteps
+                  from={plan.day}
+                  until={trip.end_date}
+                  gmailFor={gmailClient() && { spaceKey, tripId }}
+                />
               )
             }
             weather={inWords(forecast?.days[plan.day])}
@@ -336,13 +341,13 @@ function TripEnd({
         <CalendarLink path={calendar} />
       </div>
       {noTown && (
-        <p className="pt-3 text-center text-sm font-medium text-white">
+        <p className={`pt-3 text-center text-sm font-medium ${ON_LAND}`}>
           Weather needs a town in {noTown}. Add where you’re staying, and it
           shows up here.
         </p>
       )}
       {(weather || roads) && (
-        <p className="pt-3 text-center text-xs font-medium text-white">
+        <p className={`pt-3 text-center text-xs font-medium ${ON_LAND}`}>
           {weather && (
             <Credit href="https://open-meteo.com/">
               {`Weather for ${weather}: Open-Meteo`}
@@ -359,6 +364,10 @@ function TripEnd({
     </footer>
   );
 }
+
+/** White on the land at night, with its own shade where snow lies behind it. */
+const ON_LAND =
+  "text-white [text-shadow:0_0_2px_rgb(24_24_70/0.9),0_0_6px_rgb(24_24_70/0.9),0_0_10px_rgb(24_24_70/0.7)]";
 
 function Credit({ href, children }: { href: string; children: string }) {
   return (

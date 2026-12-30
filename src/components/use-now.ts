@@ -6,7 +6,7 @@ import type { Stamp } from "@/lib/clock";
 const TICK_MS = 15_000;
 
 /** This device's date and time to the minute. */
-function localStamp(): Stamp {
+export function localStamp(): Stamp {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;

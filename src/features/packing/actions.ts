@@ -36,11 +36,12 @@ import {
   parsePockets,
 } from "./bags";
 import { guessCategory, PACKING_CATEGORY_VALUES } from "./categories";
-import { detailsFor, detailsOf, WHEN_VALUES } from "./details";
+import { detailsFor, detailsOf, WHEN_VALUES, withFacts } from "./details";
 import { withWhom } from "./gift";
 import type { LeftIn } from "./left-home";
 import { gotOnTrip, LEGS, type Leg, notComing, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
+import { renamed } from "./rename";
 import { basicsFor } from "./starters";
 import { nameKey } from "./words";
 
@@ -420,6 +421,55 @@ export async function updatePackingItem(
   );
   refresh();
   return ok;
+}
+
+const change = z
+  .strictObject({
+    name: item.shape.name,
+    quantity: item.shape.quantity,
+    category: item.shape.category,
+    person_id: id.nullable(),
+    when: z.enum(WHEN_VALUES).nullable(),
+    keep_close: z.boolean(),
+    charge: z.boolean(),
+    last: z.boolean(),
+    for: text(40).nullable(),
+  })
+  .partial();
+export type ThingChange = z.input<typeof change>;
+
+/** Saves what one tap changed about a thing, and leaves the rest alone. */
+export async function changeThing(
+  spaceKey: string,
+  itemId: string,
+  to: ThingChange,
+) {
+  const { name, quantity, category, person_id, ...facts } = change.parse(to);
+  const client = db(spaceKey);
+  const before = unwrapRow(
+    await client
+      .from("packing_items")
+      .select("name, category, slot, look, details")
+      .eq("id", id.parse(itemId))
+      .single(),
+  );
+  const called = name ? renamed(before, name) : {};
+  const kind = category ?? called.category;
+  unwrap(
+    await client
+      .from("packing_items")
+      .update({
+        quantity,
+        person_id,
+        ...called,
+        category: kind,
+        ...((kind || Object.keys(facts).length > 0) && {
+          details: withFacts(before, kind ?? before.category, facts),
+        }),
+      })
+      .eq("id", itemId),
+  );
+  refresh();
 }
 
 const leg = z.enum(LEGS);

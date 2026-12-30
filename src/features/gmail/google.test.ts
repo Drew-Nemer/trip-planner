@@ -46,6 +46,10 @@ describe("a check of Gmail", () => {
 
   it("comes back whole from its cookie", () => {
     expect(readCheck(JSON.stringify(check))).toEqual(check);
+    const fromBookings = beginCheck("key", "trip", check.returnTo, {
+      page: "bookings",
+    });
+    expect(readCheck(JSON.stringify(fromBookings))?.page).toBe("bookings");
   });
 
   it("is refused when its cookie is missing, broken or partial", () => {

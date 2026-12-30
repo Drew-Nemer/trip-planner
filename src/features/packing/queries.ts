@@ -25,13 +25,13 @@ export async function listTicks(
 ): Promise<
   Pick<
     PackingItem,
-    "id" | "bag_id" | "packed" | "packed_at" | "home" | "home_at"
+    "id" | "quantity" | "bag_id" | "packed" | "packed_at" | "home" | "home_at"
   >[]
 > {
   return unwrap(
     await db(spaceKey)
       .from("packing_items")
-      .select("id, bag_id, packed, packed_at, home, home_at")
+      .select("id, quantity, bag_id, packed, packed_at, home, home_at")
       .eq("trip_id", tripId),
   );
 }
