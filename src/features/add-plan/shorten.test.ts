@@ -21,7 +21,12 @@ describe("a name that is one already", () => {
     "Take a break",
     "Let's Eat",
     "Night market",
-    "Visit the museum",
+    "Visit Jenna",
+    "Watch the kids",
+    "Meet Jenna at the lodge",
+    "Pick up rental skis",
+    "See if the shop is open",
+    "Explore the town",
     "Check out",
     "Hair and makeup",
   ])("%s stays as it was typed", (said) => {
@@ -55,6 +60,62 @@ describe("a sentence as a name", () => {
     expect(title.length).toBeLessThanOrEqual(48);
     expect(said.startsWith(title)).toBe(true);
     expect(asides.join(" ")).toContain("lookout");
+  });
+});
+
+describe("the standard parts of a trip", () => {
+  it.each([
+    ["Go to bed", ["Sleep", "downtime"]],
+    ["Lights out", ["Sleep", "downtime"]],
+    ["Sleep in", ["Sleep in", "downtime"]],
+    ["Pack up everything", ["Packing", "downtime"]],
+    ["Finish packing", ["Packing", "downtime"]],
+    ["Pack up the car", ["Pack up the car", "downtime"]],
+    ["Check in at the hotel", ["Check in", "lodging"]],
+    ["Checkout", ["Check out", "lodging"]],
+    ["Check out of Pine Lodge", ["Check out", "lodging", "Pine Lodge"]],
+    ["Get ready for dinner", ["Get ready for dinner", "downtime"]],
+    ["Head home", ["Travel home", "travel"]],
+    ["Fly home", ["Flight home", "travel"]],
+    ["Leave for Dorset", ["Travel to Dorset", "travel"]],
+    ["Go to the airport", ["Travel to the airport", "travel"]],
+    ["Get waffles", ["Waffles", "food"]],
+  ])("%s", (said, expected) => {
+    expect(short(said)).toEqual(expected);
+  });
+});
+
+describe("what it is, then where", () => {
+  it.each([
+    ["Visit the cheese factory", "Cheese factory"],
+    ["Visit the Statue of Liberty", "The Statue of Liberty"],
+    ["Watch the fireworks", "Fireworks"],
+    ["See the ice castles", "Ice castles"],
+    ["Go to Tony's Pizza", "Tony's Pizza"],
+    ["Try the new ramen place for dinner", "Dinner at the new ramen place"],
+    ["Listen to live music at the tavern", "Live music at the tavern"],
+    ["Relax in the hot tub", "Hot tub"],
+    ["Play board games", "Board games"],
+    ["Go on a sleigh ride", "Sleigh ride"],
+    ["Try snowshoeing", "Snowshoeing"],
+  ])("%s", (said, title) => {
+    expect(short(said)[0]).toBe(title);
+  });
+
+  it("is a visit and no place to sleep", () => {
+    expect(short("Check out the old mill")).toEqual(["Old mill", "activity"]);
+    expect(short("Visit Pine Lodge")).toEqual(["Pine Lodge", "activity"]);
+  });
+
+  it("calls a meal by its hour", () => {
+    const at = (hour: number | null) =>
+      shorten("Eat at The Barn", "food", hour && hour * 60).title;
+    expect([at(8), at(13), at(19), at(null)]).toEqual([
+      "Breakfast at The Barn",
+      "Lunch at The Barn",
+      "Dinner at The Barn",
+      "Meal at The Barn",
+    ]);
   });
 });
 

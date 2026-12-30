@@ -1,8 +1,8 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { id, text } from "@/lib/forms";
+import { refresh } from "@/lib/refresh";
 import { readChanges } from "./croquis/details";
 import { renamedPiece } from "./garments";
 

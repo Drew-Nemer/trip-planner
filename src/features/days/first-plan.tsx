@@ -43,18 +43,14 @@ export function FirstPlan({
         </p>
       </div>
       <div className={styles.ground}>
-        <Link
-          href={who.links.outfits}
-          aria-label={look ? `Change ${look.name}` : "Choose what to wear"}
-          className={styles.her}
-        >
+        <div className={styles.her}>
           <OutfitFigure
             pieces={look?.pieces ?? BASE_CLOTHES}
             styling={look?.styling}
             figure={who.figure}
             label=""
           />
-        </Link>
+        </div>
         <Link
           href={who.links.packing}
           aria-label="Open packing"

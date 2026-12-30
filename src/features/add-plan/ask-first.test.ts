@@ -34,6 +34,10 @@ describe("which day", () => {
     const dinner = { day: FRI, at: 19 * 60 };
     expect(ask("Breakfast at 7am", { before: dinner })).toEqual([SAT, FRI]);
     expect(ask("Breakfast", { before: dinner })).toEqual([SAT, FRI]);
+    expect(ask("Wake up and get waffles", { before: dinner })).toEqual([
+      SAT,
+      FRI,
+    ]);
     // Drinks before it are that same evening.
     expect(ask("Drinks at 6pm", { before: dinner })).toBeNull();
     expect(ask("Fireworks at 9pm", { before: dinner })).toBeNull();

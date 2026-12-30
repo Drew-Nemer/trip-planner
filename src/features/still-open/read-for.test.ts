@@ -36,6 +36,10 @@ Order number: EX-3310`;
     };
     expect(await says(TABLE)).toMatch(/booking for a table/);
     expect(await says("hello there")).toMatch(/No booking was found/);
+    const lodge = plan({ title: "Example Lodge", category: "lodging" });
+    expect(await readFor(lodge, "see you at noon", DAYS)).toMatchObject({
+      problem: expect.stringMatching(/No booking was found/),
+    });
     expect(await says(`Subject: Your booking is cancelled\n${TABLE}`)).toMatch(
       /cancelled/,
     );

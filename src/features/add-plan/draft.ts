@@ -182,7 +182,8 @@ export function readDraft(
 ): Draft {
   const aside = setAside(text);
   const read = readLine(aside.line, around, picks.kind === "stay");
-  const inShort = read && shorten(read.title, read.category);
+  const hour = read?.start_time ? toMinutes(read.start_time) : null;
+  const inShort = read && shorten(read.title, read.category, hour);
   const name = read?.title ?? "";
   const says = inShort?.category ?? "activity";
   const picked =
@@ -235,7 +236,7 @@ export function readDraft(
   const long = isTimed ? read?.long : null;
   const nights = category === "lodging" ? read?.nights : null;
   const full = nights?.title ?? long?.title ?? name;
-  const short = full === name ? inShort : shorten(full, category);
+  const short = full === name ? inShort : shorten(full, category, hour);
   const title = short?.title ?? "";
 
   const typedLength = (): number | null => {

@@ -154,15 +154,26 @@ export function StayProfile({
 
   const open = !settled && plan.open?.about === "booking" ? plan.open : null;
   const from = !settled && (
-    <FillFrom
-      plan={stay}
-      trip={trip}
-      onFound={(read) => {
-        const fill = fillPlan(stay, read, trip);
-        act(saysOf(fill), fill.change);
-        return null;
-      }}
-    />
+    <div className="mt-3">
+      <p className="mb-2 text-[13.5px] leading-[18px] font-semibold text-muted-foreground">
+        Fill it in from the confirmation
+      </p>
+      <FillFrom
+        plan={stay}
+        trip={trip}
+        onFound={(read) => {
+          const fill = fillPlan(stay, read, trip);
+          act(saysOf(fill), fill.change);
+          // The number stands on the ticket now, so nothing asks for it.
+          if (typing === "confirmation" && fill.change.confirmation) {
+            field.current?.show(fill.change.confirmation);
+            setTyping(null);
+          }
+          setNumbering(false);
+          return null;
+        }}
+      />
+    </div>
   );
 
   const missing: { label: string; onAdd: () => void }[] = [
@@ -221,9 +232,7 @@ export function StayProfile({
           </NotBooked>
         )
       )}
-      {isBooked && !stay.confirmation && isNumbering && (
-        <div className="mt-3">{from}</div>
-      )}
+      {isBooked && !stay.confirmation && isNumbering && from}
       {typing === "confirmation" && (
         <div className="mt-2">
           {typed("confirmation")}
@@ -458,7 +467,7 @@ function NotBooked({
           It’s booked
         </button>
       </div>
-      <div className="mt-3">{children}</div>
+      {children}
       <button
         type="button"
         className="-mb-1.5 min-h-11 cursor-pointer text-sm font-semibold text-muted-foreground underline underline-offset-4"

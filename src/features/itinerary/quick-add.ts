@@ -79,6 +79,17 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
       "cocktail",
       "ice cream",
       "diner",
+      "pub",
+      "waffle",
+      "pancake",
+      "bagel",
+      "pastry",
+      "pastries",
+      "donut",
+      "sandwich",
+      "soup",
+      "fondue",
+      "steak",
     ],
   ],
   [
@@ -91,6 +102,10 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
       "check-in",
       "check out",
       "check-out",
+      "checkin",
+      "checkout",
+      "checking in",
+      "checking out",
       "motel",
       "hostel",
       "vrbo",
@@ -128,6 +143,7 @@ const KEYWORDS: [ActivityCategory, string[]][] = [
       "alarm",
       "sleep",
       "sleep in",
+      "go to bed",
       "bedtime",
       "bed time",
       "free time",
@@ -243,7 +259,7 @@ const COUNTED =
 const MEETING =
   /\bmeet(?:ing)?\s+(?:up\s+)?(?:with\s+)?(?!(?:up|with|the|our|at|in|by|for|on|guide|group|driver|instructor)\b)[a-z]/i;
 const EVENING =
-  /dinner|supper|drinks|cocktail|nightcap|dessert|show|concert|movie|theat|tonight|evening|night|sunset|party/i;
+  /dinner|supper|drinks|cocktail|nightcap|dessert|show|concert|movie|theat|tonight|evening|night|sunset|party|\b(?:pub|tavern|(?<!coffee |juice )bar|pizza|sushi|ramen|fondue|steak|eat(?:ing)? at|karaoke|fireworks|live music|jazz|bed|bedtime|sleep(?! in)|lights out)\b/i;
 const MORNING = /\bmorning\b|breakfast|sunrise|\bwake up\b|\bget up\b/i;
 
 const TRANSPORT = /flight|fly|train|amtrak|bus|ferry|shuttle|depart|airport/i;
