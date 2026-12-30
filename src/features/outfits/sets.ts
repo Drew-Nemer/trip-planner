@@ -107,8 +107,16 @@ export function atJoints(line: string): string {
 /** "For dinner I'm wearing the red dress" is about the dress. */
 const WEARING =
   /^.*?\b(?:i|we|she)(?:['’](?:m|ll|re|d|s))?(?:\s+(?:am|are|is|will|would|want|to|going|gonna|be|might|could|should|just|also|probably))*\s+wear(?:ing)?\s+/i;
+/** "Can I bring the green boots", "swap the jeans for black pants". */
+const BRINGING =
+  /^\s*(?:(?:(?:can|could|should|may) (?:i|we)|let['’]?s|i(?: want|['’]d like) to) (?:bring|wear|pack|add|try|put on)|i(?: want| need|['’]d like)|(?:please )?(?:add|put on))\s+/i;
+const INSTEAD =
+  /^\s*(?:swap|replace|switch|exchange|trade)\s+.+?\s+(?:for|with|to)\s+/i;
 const withoutWearing = (said: string) =>
-  said.replace(WEARING, (talk) => (slotByName(talk) ? talk : ""));
+  said
+    .replace(WEARING, (talk) => (slotByName(talk) ? talk : ""))
+    .replace(BRINGING, "")
+    .replace(INSTEAD, "");
 
 /**
  * Every piece in what was typed or said: "navy suit, white tee with boots" is

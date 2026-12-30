@@ -56,6 +56,7 @@ describe("restyleSaid", () => {
     ["make both boots black", "Brown boots > Black boots"],
     ["the ski jacket is actually blue", "Red ski jacket > Blue ski jacket"],
     ["make my coat black", "Red ski jacket > Black ski jacket"],
+    ["I want the boots in black", "Brown boots > Black boots"],
   ])("“%s” gives %s", (said, changed) => {
     expect(read(said)).toBe(changed);
   });
@@ -67,6 +68,14 @@ describe("restyleSaid", () => {
     "make the jeans black and then change the boots to white",
   ])("“%s” is about both", (said) => {
     expect(read(said)).toBe(`${BLACK}, Brown boots > White boots`);
+  });
+
+  it("gives one color to both that are named", () => {
+    expect(read("make the jeans and the turtleneck black")).toBe(
+      "White turtleneck > Black turtleneck, Blue jeans > Black jeans",
+    );
+    // It is red already, and the boots are something else.
+    expect(read("make the jacket red and the boots black")).toBe("why");
   });
 
   it("takes “it” for the piece that was tapped", () => {
@@ -97,6 +106,9 @@ describe("restyleSaid", () => {
     "make the jeans blue",
     "make the kimono red",
     "make the jeans happy",
+    "make the jeans",
+    "make everything black",
+    "make the whole outfit black",
     "take off the dress",
     "make the jeans black with white boots",
     "make the jeans black and add a red scarf",
@@ -114,6 +126,12 @@ describe("restyleSaid", () => {
     "red dress with heels",
     "jeans, black top",
     "add black jeans",
+    "I want the black velvet dress",
+    "I need my white turtleneck",
+    "I'd like to wear the black dress",
+    "can I bring the green boots",
+    "swap the jeans for black pants",
+    "off the shoulder top",
     "I'm wearing the red dress with boots",
   ])("“%s” is something to add", (said) => {
     expect(read(said)).toBeNull();

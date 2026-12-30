@@ -387,12 +387,17 @@ const LONG = BRANDS.filter(({ words }) => words.includes(" ")).map(
   ({ words }) => new RegExp(`(?<![a-z])(?:${words})(?![a-z])`, "gi"),
 );
 
+/** Cuts whose small words don't start the next thing. */
+const CUTS =
+  /(?<![a-z])(?:(?:off|over|above|below) the (?:shoulders?|knees?|calf|ears?|head)|fit (?:and|&) flare)(?![a-z])/gi;
+
 /**
  * A line in which every brand is one word, so that "Nine West boots" are not
- * nine and "H and M sweater" is not two things. `unglued` undoes it.
+ * nine and "H and M sweater" is not two things. An "off the shoulder top" is
+ * one as well. `unglued` undoes it.
  */
 export const glued = (line: string) =>
-  LONG.reduce(
+  [...LONG, CUTS].reduce(
     (text, brand) => text.replace(brand, (all) => all.replaceAll(" ", GLUE)),
     line,
   );
