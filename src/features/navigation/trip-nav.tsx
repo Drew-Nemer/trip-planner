@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type CSSProperties, startTransition, useOptimistic } from "react";
 import { AREA_ICONS } from "@/components/icons";
+import { useKeyboardUp } from "@/components/use-keyboard-up";
 import { useToday } from "@/components/use-today";
 import { stillToPack } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
@@ -59,7 +60,7 @@ function Left({ count, className }: { count?: number; className: string }) {
  * On a phone they are three pictures with their names, in a box of dark glass
  * that floats at the bottom, so it reads as its own thing over any scenery. A
  * finger can also slide along it: the highlight goes with it, and letting go
- * opens where it is.
+ * opens where it is. While the phone's keyboard is up it makes room.
  * From tablet width up they join the title in one bar at the top: this draws its surface and
  * its left end, and each page's `TitleBar` lies over its right end. There is
  * no side menu; the trip's name opens everything else.
@@ -165,9 +166,15 @@ export function TripNav({
     },
   });
 
+  const isTyping = useKeyboardUp();
+
   return (
     <>
-      <nav aria-label="Trip areas" className="tab-bar z-20 md:hidden">
+      <nav
+        aria-label="Trip areas"
+        data-away={isTyping ? "" : undefined}
+        className="tab-bar z-20 md:hidden"
+      >
         <ul
           {...bar("onDark")}
           {...finger}
