@@ -75,12 +75,21 @@ self.addEventListener("fetch", (event) => {
 let slowUntil = 0;
 /** A page waited for the app long enough, and is about to ask for its copy. */
 let isCopyWanted = false;
+/**
+ * The other way around: somebody tapped "Refresh". Safari doesn't tell a page
+ * that is loaded again from one that is opened (WebKit bug 181285), so the
+ * page says it itself.
+ */
+let isNewestWanted = false;
 
 self.addEventListener("message", (event) => {
   const { data } = event;
   if (data?.type === "keep") event.waitUntil(keep(data));
   if (data?.type === "wait") hold(data.waiting === true);
-  if (data?.type === "slow") isCopyWanted = true;
+  if (data?.type === "slow" || data?.type === "newest") {
+    isCopyWanted = data.type === "slow";
+    isNewestWanted = !isCopyWanted;
+  }
   if (data?.type === "forget") {
     const done = () => event.ports[0]?.postMessage("done");
     event.waitUntil(forget(data.household).then(done));
@@ -117,6 +126,13 @@ async function page(event, url) {
   const cache = await caches.open(PAGES);
   const copy = await copyOf(cache, url);
   if (isCopyWanted) slowUntil = Date.now() + STILL_SLOW_MS;
+  const isAgain =
+    !isCopyWanted &&
+    (isNewestWanted ||
+      request.cache === "no-cache" ||
+      request.cache === "reload");
+  isCopyWanted = false;
+  isNewestWanted = false;
   const keepThis = (response) =>
     event.waitUntil(keepOpened(cache, url, response.clone()).catch(() => {}));
   if (!copy) {
@@ -129,10 +145,6 @@ async function page(event, url) {
     }
   }
   if (url.searchParams.has("saved")) return copy;
-  const isAgain =
-    !isCopyWanted &&
-    (request.cache === "no-cache" || request.cache === "reload");
-  isCopyWanted = false;
   if (!isAgain && Date.now() < slowUntil) return copy;
   const response = await inTime(request, isAgain ? AGAIN_MS : SLOW_MS);
   if (!response) slowUntil = Date.now() + STILL_SLOW_MS;
