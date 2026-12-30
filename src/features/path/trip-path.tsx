@@ -23,6 +23,7 @@ import {
   stopFor,
   stopNow,
 } from "@/features/board/stops";
+import { asMaybe } from "@/features/itinerary/kinds";
 import { partOfDay } from "@/features/itinerary/loose-time";
 import { stampOf } from "@/features/itinerary/over";
 import type { Said } from "@/features/leaving/steps";
@@ -149,7 +150,7 @@ const BETWEEN = 12;
 
 /** What a plate says: its building shows which place she checks out of. */
 const nameOn = ({ name, checkOut, plan }: Stop) =>
-  checkOut ? "Check out" : plan.status === "idea" ? `${name}?` : name;
+  checkOut ? "Check out" : plan.status === "idea" ? asMaybe(name) : name;
 
 /** The room a name needs on a plate, on two lines at the most. */
 function roomFor(name: string, { letter, least, most }: Measures): number {

@@ -117,10 +117,22 @@ export function readLine(
   const hasName =
     found !== null && parseQuickActivity(readDay(found.rest, around).rest);
   const words = hasName ? found.rest : text;
-  const read = readStay(words, around, isStay) ?? readWords(words, around);
+  // "Jazz festival Friday to Sunday" starts on Friday.
+  const first = readFromTo(words, around)?.rest ?? words;
+  const read = readStay(words, around, isStay) ?? readWords(first, around);
   const address = found?.address ?? null;
   return read && { ...read, address, goes_to: address ? null : read.goes_to };
 }
+
+/** Goes on for days as well, and nobody sleeps in it. */
+const GOES_ON =
+  /\b(?:festival|fest|fair|market|camp|conference|summit|tournament|cup|classic|championships?|games|tour|trip|week|weekend|days|sale|show|exhibition|exhibit)\b/i;
+
+/** "Lantern House", all in capitals but for its small words. */
+const isPlaceName = (title: string) =>
+  /^\p{Lu}\S*(?:\s+(?:(?:of|the|at|on|and|&|by|in|de|la|le)|\p{Lu}\S*))+$/u.test(
+    title,
+  ) && !GOES_ON.test(title);
 
 /** "Hotel Topnotch Fri to Sun": the day they check in, and how many nights. */
 function readStay(
@@ -130,8 +142,12 @@ function readStay(
 ): WithoutAddress | null {
   const found = readFromTo(text, around);
   const read = found && readWords(found.rest, around);
-  if (!read || !(isStay || read.category === "lodging")) return null;
-  return { ...read, nights: { nights: found.nights, title: read.title } };
+  if (!read) return null;
+  // "Lantern House Friday to Sunday": what has a name and nights is slept in.
+  const isInn = read.category === "activity" && isPlaceName(read.title);
+  if (!isStay && !isInn && read.category !== "lodging") return null;
+  const nights = { nights: found.nights, title: read.title };
+  return { ...read, ...(isInn && { category: "lodging" }), nights };
 }
 
 function readWords(text: string, around: Around): WithoutAddress | null {

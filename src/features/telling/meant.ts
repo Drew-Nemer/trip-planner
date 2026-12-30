@@ -14,6 +14,8 @@ export type Meaning =
       /** What else was said about it, where that is not in the line. */
       note?: string;
       isBooked?: boolean;
+      /** Somewhere to stay, whatever its name says. */
+      isStay?: boolean;
     }
   /** Another time, another name, or another bag: "spa" to "Sunday at 2". */
   | { do: "change"; what: string; to: string }

@@ -130,6 +130,17 @@ describe("a winter weekend in the snow", () => {
     expect(names).not.toContain("Tickets");
   });
 
+  it("knows snowmobiling, and a dinner to get ready for", () => {
+    const { get } = ask({
+      ...VERMONT,
+      plans: [plan("Snowmobiling"), plan("Getting ready for dinner")],
+    });
+    expect(get("Snow pants")?.why).toBe("For Snowmobiling");
+    expect(get("Waterproof gloves")?.why).toBe("For Snowmobiling");
+    expect(get("Gloves")).toBeUndefined();
+    expect(get("Heels")?.why).toBe("For Getting ready for dinner");
+  });
+
   it("leaves out what is only for a plan someone doesn't go to", () => {
     const facts = {
       ...VERMONT,

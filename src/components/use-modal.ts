@@ -1,5 +1,6 @@
 import { type SyntheticEvent, useEffect, useRef } from "react";
 import { closeOnBack } from "./back-closes";
+import { settleTaps } from "./double-tap";
 
 /**
  * Opens a `<dialog>` over the page for as long as `showing` is true, and
@@ -15,10 +16,12 @@ export function useModal(showing = true) {
     const panel = dialog.current;
     if (!showing || !panel) return;
     panel.showModal();
+    settleTaps();
     const forget = closeOnBack(() => panel.requestClose());
     return () => {
       forget();
       panel.close();
+      settleTaps();
     };
   }, [showing]);
   return dialog;

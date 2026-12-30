@@ -1,4 +1,5 @@
 import { type PointerEvent, useCallback, useRef } from "react";
+import { settleTaps } from "./double-tap";
 
 /**
  * On a phone, a tap beside a panel while something is typed in it only puts
@@ -32,6 +33,8 @@ export function useKeysFirst() {
     const at = typedIn.current;
     typedIn.current = null;
     at?.blur();
+    // Twice in a hurry is still only the keyboard.
+    if (at) settleTaps();
     return at !== null;
   }, []);
   return { look, wereUp };

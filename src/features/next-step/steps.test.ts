@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readDraft } from "@/features/add-plan/draft";
 import { plan, TRIP } from "@/features/itinerary/test-plans";
+import { isTelling } from "@/features/telling/by-rules";
 import { eachDay } from "@/lib/dates";
 import { type NextStep, type StepPlace, stepsOf } from "./steps";
 
@@ -147,11 +148,13 @@ describe("the examples", () => {
   ])("are read as what they say, on %s", (_, trip) => {
     const days = eachDay(trip.start_date, trip.end_date);
     for (const { kind, asks, start } of steps([], { trip })) {
-      const draft = readDraft(
+      const around = { days, near: SAT, today: null };
+      // One plain plan is in with one tap, without "Is this right?".
+      expect([asks.example, isTelling(asks.example, "plan", around)]).toEqual([
         asks.example,
-        {},
-        { days, near: SAT, today: null },
-      );
+        false,
+      ]);
+      const draft = readDraft(asks.example, {}, around);
       const last = trip.end_date;
       const read = { kind: draft.kind, day: draft.day, when: draft.when };
       if (kind === "there")

@@ -1,8 +1,8 @@
 /**
  * Gives a plan that was said in a whole sentence a short, clear name, by one
  * rule for the whole app: what it is, then where, in two to five words, with
- * no verb in front and no day or hour. "Take coach from Boston to Dorset and
- * arrive at 2:40" is "Coach to Dorset", and nothing she said is lost: what
+ * no verb in front and no day or hour. "Take train from Albany to Lakeport and
+ * arrive at 4:10" is "Train to Lakeport", and nothing she said is lost: what
  * leaves the name goes into the plan's notes.
  *
  * A verb stays where it is what the plan is about, "Pick up skis" and "Meet
@@ -34,8 +34,8 @@ const DRINK = "(?:coffee|drinks?|cocktails?|dessert|hot chocolate|ice cream)";
 const CLOCK =
   "(?:noon|midnight|\\d{1,2}(?::\\d\\d)?(?:\\s?[ap]\\.?m\\b\\.?)?)(?![\\d:])";
 const PHOTOS = "(?:photos?|pictures?|pics?|selfies?)";
-/** "Cute pictures", and "you pictures", which is how a phone hears "cute". */
-const SOME_PHOTOS = `(?:(?:you|some|a few|lots of|more|cute|pretty|nice|good|great|fun|our|the)\\s+)*${PHOTOS}\\b`;
+/** "Nice pictures", and "you pictures", as a phone sometimes hears it. */
+const SOME_PHOTOS = `(?:(?:you|us|some|(?:a )?few|a couple of|lots of|more|cute|pretty|nice|good|great|fun|our|the)\\s+)*${PHOTOS}\\b`;
 const TAKE = "(?:tak(?:e|ing)|get(?:ting)?|snap(?:ping)?|do(?:ing)?)";
 
 /** What is said beside the plan and goes on to the end of the sentence. */
@@ -71,13 +71,13 @@ const LEAVING = new RegExp(
 const JOURNEY =
   /\b(?:drive|driving|train|bus|coach|flight|fly|ferry|shuttle|uber|taxi|ride)\b/i;
 
-/** "and arrive at 2:40 PM", for a line that never says when it leaves. */
+/** "and arrive at 4:10 PM", for a line that never says when it leaves. */
 const ARRIVES = new RegExp(
   `[\\s,]+(?:and\\s+)?(?:arriv(?:e|es|ing)|gets? (?:in|there)|getting (?:in|there)|lands?|landing)\\s+(?:there\\s+)?(?:at|around|by|about)\\s+(${CLOCK})(.*)$`,
   "i",
 );
 
-/** "Arriving in Dorset at 2:40": where it goes, and when it gets there. */
+/** "Arriving in Lakeport at 4:10": where it goes, and when it gets there. */
 const ARRIVES_IN = new RegExp(
   `[\\s,]+(?:and\\s+)?arriv(?:e|es|ing)\\s+(?:in|at)\\s+(?!\\d|noon|midnight)([^,]+?)\\s+(at|around|by)\\s+(${CLOCK})`,
   "i",
@@ -102,7 +102,7 @@ export type Aside = {
   line: string;
   /** What was said beside it, in the order it was said. */
   asides: string[];
-  /** "2:40 PM", for a journey of which only the end is known. */
+  /** "4:10 PM", for a journey of which only the end is known. */
   arrives: string | null;
 };
 
@@ -175,7 +175,7 @@ export function setAside(text: string): Aside {
 const KNOWN =
   /^(?:\w+ ){0,2}?(?:\w+ing\b|ski|snowboard|sled|skat|hik|spa\b|massage|tour|swim|shop|tubing|museum|galler|show\b|concert|movie|party|pool\b|walk|yoga|gym|sauna|game|church|hair|nails|facial|fireworks|market|gondola|lift|sleigh|carriage|horse|\w+ (?:ride|cruise)\b|nap\b|bath|class|lesson|coach\b)/i;
 const WAY =
-  /^(?:(?:the|a|an|our|my)\s+)?(?:coach|shuttle|bus|train|ferry|flight|taxi|cab|uber|lyft|gondola|boat)\b/i;
+  /^(?:(?:the|a|an|our|my)\s+)?(?:coach|shuttle|bus|train|tram|trolley|streetcar|ferry|flight|taxi|cab|uber|lyft|gondola|boat)\b/i;
 /** Starts a sentence and says nothing that the rest doesn't. */
 const VERB =
   /^(?:(?:i|we)(?:'ll| will| want to| need to)? )?(?:go(?:ing)?(?: out)?(?: (?:to|for|on))?|try(?:ing)?(?: out)?|tak(?:e|ing)|hav(?:e|ing)|get(?:ting)?|grab(?:bing)?|do(?:ing)?|eat(?:ing)?|catch(?:ing)?|stop(?:ping)? for|head(?:ing)?(?: out)?(?: (?:to|for))|spend(?:ing)? (?:(?:the|a|all|our|my) )*(?:(?:whole|rest of the) )?(?:day|morning|afternoon|evening|night))\s+/i;
@@ -189,7 +189,7 @@ const without = (start: RegExp, words: string) => {
 const KEEPS_VERB =
   /^(?:(?:a|the)\s+)?(?:gas|break|ready|going|dressed|moving|started|home|back)\b/i;
 
-const PLACE_TO_SLEEP =
+export const PLACE_TO_SLEEP =
   "(?:lodge|hotel|inn|motel|hostel|resort|cabin|chalet|cottage|condo|airbnb|rental|house|room)";
 const BACK =
   /^(?:(?:mak(?:e|ing) (?:my |our |the |a )?way|go(?:ing)?|get(?:ting)?|head(?:ing)?|walk(?:ing)?|com(?:e|ing)) back|return(?:ing)?|back)\s+(?:to\s+)?(?=\S)(.+)$/i;
@@ -207,6 +207,11 @@ const CHECK_IN =
 const RESERVED = new RegExp(
   `^((?:\\p{L}+\\s+)?(?:${MEAL}|spa|massage|table|${DRINK}))\\s+(?:reservations?|bookings?|appointments?)\\b`,
   "iu",
+);
+/** "Reservation for brunch" is a brunch reservation as well. */
+const RESERVED_FOR = new RegExp(
+  `^(?:a |our |the )?(?:reservations?|booking) (?:for|to have) (${MEAL}|${DRINK})\\b`,
+  "i",
 );
 const STOP_FOR = new RegExp(
   `^(?:stop(?:ping)? (?:by|at|in|off at)|go(?:ing)? to|try(?:ing)?(?: out)?|hit(?: up)?|visit(?:ing)?) (.+?) for ((?:a |some )?(?:quick )?(?:${MEAL}|${DRINK}))$`,
@@ -230,7 +235,7 @@ const ROUTINE = new RegExp(
 export const isStep = (words: string) =>
   new RegExp(`^${STEP}$`, "i").test(tidy(words));
 const JUST_PHOTOS = new RegExp(
-  `^(?=${TAKE}|you |some |cute |nice |pretty )(?:${TAKE}\\s+)?((?:(?:you|some|a few|lots of|more|our|the)\\s+)*)((?:(?:cute|pretty|nice|good|great|fun)\\s+)*)${PHOTOS}\\b(.*)$`,
+  `^(?=${TAKE}|you |us |some |a few |few |cute |nice |pretty )(?:${TAKE}\\s+)?((?:(?:you|us|some|(?:a )?few|a couple of|lots of|more|our|the)\\s+)*)((?:(?:cute|pretty|nice|good|great|fun)\\s+)*)${PHOTOS}\\b(.*)$`,
   "i",
 );
 
@@ -346,9 +351,9 @@ export function shorten(
     short.title = lift(without(ARTICLE, bare));
     short.category = guessActivityCategory(short.title);
   }
-  if (WAY.test(short.title)) {
-    short.category = "travel";
-    // "Coach from Boston to Dorset" is named for where it goes.
+  if (WAY.test(short.title)) short.category = "travel";
+  if (short.category === "travel") {
+    // "Train from Albany to Lakeport" is named for where it goes.
     const [, way, from, there] =
       short.title.match(/^(.+?) (from .+?) (to .+)$/i) ?? [];
     if (from) {
@@ -356,6 +361,7 @@ export function shorten(
       short.title = `${way} ${there}`;
     }
   }
+  short.title = lift(short.title.replace(RESERVED_FOR, "$1 reservation"));
   const reserved = short.title.match(RESERVED);
   if (reserved) {
     short.isReserved = true;
@@ -379,9 +385,10 @@ function gettingReady(short: Short, ready: RegExpMatchArray): Short {
     what.match(
       new RegExp(`^(?:the |our |my )?((?:\\p{L}+ )?${MEAL})\\b(.*)$`, "iu"),
     ) ?? [];
-  const isDressed = /dressed/i.test(short.title);
-  const getting = isDressed ? "get dressed" : "get ready";
   const start = tidy(first);
+  const isDressed = /dressed/i.test(short.title);
+  // "Nap and get ready", but "Getting ready" where that is all of it.
+  const getting = `${start ? "get" : "getting"} ${isDressed ? "dressed" : "ready"}`;
   const title =
     link === "for" && what
       ? `${start} ${getting} for ${meal ?? what}`
@@ -424,7 +431,7 @@ function trimmed(short: Short): Short {
 }
 
 const BARE_VERB =
-  /^(?:i|we|let's|and|then|so|to|the|a|an|go|going|take|taking|get|getting|do|doing|have|having|make|making|return|returning|head|heading|leave|check|check into|check in to|pick|pick up|drop off|stop|stop at|stop for|meet|meet up|visit|see|watch|try|eat at|go to|go back to|get to|get back to|head to|take a|take the|have a|do some|i want to|we want to|we're going to|i'm going to)$/i;
+  /^(?:i|we|let's|and|then|so|to|the|a|an|go|going|take|taking|get|getting|do|doing|have|having|make|making|return|returning|head|heading|leave|check|check into|check in to|pick|pick up|drop off|stop|stop at|stop for|meet|meet up|visit|see|watch|try|eat at|go to|go back to|get to|get back to|head to|do some|i want to|we want to|we're going to|i'm going to)(?: (?:the|a|an|our|my|some))?$/i;
 
-/** "Take" is only the start of a sentence that was sent too early. */
+/** "Go to the" is only the start of a sentence that was sent too early. */
 export const isHalfSaid = (text: string) => BARE_VERB.test(tidy(text));

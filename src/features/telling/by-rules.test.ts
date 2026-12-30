@@ -506,3 +506,31 @@ describe("a paragraph as a dictation app pastes it", () => {
     }
   });
 });
+
+describe("days that belong to the name beside them", () => {
+  it.each([
+    ["Pine Lodge, Friday to Sunday", "Pine Lodge, Friday to Sunday"],
+    ["Hotel, Mar 5 to 7", "Hotel, Mar 5 to 7"],
+    ["Friday to Sunday, Pine Lodge", "Friday to Sunday, Pine Lodge"],
+  ])("%s is one stay", (said, line) => {
+    expect(isTelling(said, "plan", around)).toBe(false);
+    const told = readTold(said, around);
+    expect(told.map(({ may }) => may)).toEqual([
+      [expect.objectContaining({ do: "plan", line })],
+    ]);
+  });
+});
+
+describe("a line that is no plain plan", () => {
+  it.each([
+    "The boat ride is not happening anymore",
+    "That's all for today thanks",
+    "I hope the roads will be clear by then",
+    "Walk up to the old tower on the hill and look around",
+    "Put yoga right after the boat ride",
+    "Could we do the boat ride half an hour earlier",
+  ])("%s goes on to be looked over", (said) => {
+    expect(isTelling(said, "plan", around)).toBe(true);
+    expect(isAsking(said, around)).toBe(false);
+  });
+});
