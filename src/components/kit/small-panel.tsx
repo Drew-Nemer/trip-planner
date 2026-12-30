@@ -4,6 +4,7 @@ import { ArrowLeft, Ellipsis, type LucideIcon, X } from "lucide-react";
 import { DropdownMenu as Menu } from "radix-ui";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { BackCloses } from "@/components/back-closes";
+import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { cn } from "@/lib/utils";
 import { useKeysFirst } from "../use-keys-first";
@@ -59,6 +60,7 @@ export function SmallPanel({
 }) {
   const dialog = useModal(isOpen);
   useAboveKeyboard(dialog, staysOnKeys && isOpen);
+  useFieldInSight(dialog, staysOnKeys && isOpen);
   const keys = useKeysFirst();
   // The panel itself has the keyboard first, so nothing in it looks chosen,
   // unless there is a field in it that it was opened for.
