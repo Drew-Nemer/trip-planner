@@ -16,6 +16,8 @@ import { HOW_TOS, MARKERS, TOUR } from "./guides";
 /** Names of buttons and labels the how-tos tell people to look for. */
 const NAMES = [
   "Help and how-tos",
+  "Keep as one plan",
+  "See what to bring",
   "Trip settings",
   "Getting around",
   "Show",
