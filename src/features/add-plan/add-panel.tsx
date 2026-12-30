@@ -46,6 +46,7 @@ import {
 } from "./adding";
 import { AddsRow } from "./adds-row";
 import { fromClipboard } from "./clipboard";
+import { FirstQuestion } from "./first-question";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
@@ -164,9 +165,17 @@ export function AddPanel(to: AddingTo) {
   // The line itself keeps every letter as it came in: changing it under a
   // phone that is taking dictation makes it stop, or say things twice.
   const typedLine = oneLine(text);
+  /** Words that sound like several plans, and are one after all. */
+  const [asOne, setAsOne] = useState<string | null>(null);
+  /** More than one plan, or something to change or tick: a list comes first. */
+  const isTold = useMemo(
+    () => adds !== "todo" && text !== asOne && isTelling(text, adds, around),
+    [adds, text, asOne, around],
+  );
   const plan = usePlanWay({
     ...to,
     text: typedLine,
+    isTold,
     around,
     onName: setText,
   });
@@ -185,13 +194,6 @@ export function AddPanel(to: AddingTo) {
     todo: useTodoWay({ spaceKey, tripId, text: typedLine, days, today }),
   };
   const way = ways[adds];
-  /** Words that sound like several plans, and are one after all. */
-  const [asOne, setAsOne] = useState<string | null>(null);
-  /** More than one plan, or something to change or tick: a list comes first. */
-  const isTold = useMemo(
-    () => adds !== "todo" && text !== asOne && isTelling(text, adds, around),
-    [adds, text, asOne, around],
-  );
   const isAsked = useMemo(
     () => isTold && isAsking(text, around),
     [isTold, text, around],
@@ -200,6 +202,12 @@ export function AddPanel(to: AddingTo) {
   const answered =
     note && typeof note !== "string" && "asked" in note ? note.asked : null;
   const isTalk = isTold || answered !== null;
+  /** Add was tapped, and her words leave something open. */
+  const [isSettling, setSettling] = useState(false);
+  const question =
+    isSettling && adds === "plan" && !isAsked && !isListening
+      ? plan.question
+      : null;
   const canAdd = way.needsNoWords || text.trim() !== "";
 
   // Set up afresh each time it is opened, before it is drawn.
@@ -221,6 +229,7 @@ export function AddPanel(to: AddingTo) {
       // The trip may be another by now, and the words are still in the line.
       setHearing(null);
       setHoldToPaste(false);
+      setSettling(false);
       plan.open(asked, words === "");
       pack.open(asked);
     }
@@ -298,6 +307,8 @@ export function AddPanel(to: AddingTo) {
 
   function add(words?: string) {
     if (words === undefined && !canAdd) return line.current?.focus();
+    // A second tap on Done is no answer.
+    if (words === undefined && question) return;
     // The Done key ends a dictation as well, and "Take" is no plan yet.
     if (words === undefined && adds === "plan" && isHalfSaid(typedLine)) {
       setNote({ hint: `“${typedLine.trim()}” what? Say or type the rest.` });
@@ -354,6 +365,8 @@ export function AddPanel(to: AddingTo) {
   }
 
   function send() {
+    if (adds === "plan" && !isAsked && plan.question) return setSettling(true);
+    setSettling(false);
     if (isTold) return listen();
     const typed = text;
     const saving = way.save;
@@ -549,7 +562,11 @@ export function AddPanel(to: AddingTo) {
             tripId={tripId}
             placed={to.placed}
             home={to.home}
-            onSaved={(did, left) => {
+            onSaved={(did, left, last) => {
+              if (last) {
+                setNear(last.day);
+                plan.goOnFrom(last);
+              }
               setDone({
                 ...did,
                 adds,
@@ -622,6 +639,7 @@ export function AddPanel(to: AddingTo) {
                     const { value } = event.target;
                     setText(value);
                     setSwitching(false);
+                    setSettling(false);
                     if (value === "") plan.forget();
                     setNote(null);
                     seen.drop();
@@ -642,7 +660,7 @@ export function AddPanel(to: AddingTo) {
                   }}
                 />
               </div>
-              {canAdd ? (
+              {question ? null : canAdd ? (
                 <button
                   type="submit"
                   className={styles.add}
@@ -688,7 +706,19 @@ export function AddPanel(to: AddingTo) {
                   : "In your own words: what, which day, what time."}
               </p>
             )}
-            {isTalk ? (
+            {question ? (
+              <FirstQuestion
+                question={question}
+                days={days}
+                near={near}
+                isSeveral={isTold}
+                onAnswer={(picks) => {
+                  if (isTold && picks.day) setNear(picks.day);
+                  plan.answer(picks);
+                  setSending({ typed: text });
+                }}
+              />
+            ) : isTalk ? (
               <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
                 {isListening
                   ? "Reading…"
@@ -709,10 +739,10 @@ export function AddPanel(to: AddingTo) {
               </p>
             )}
             {note && <NoteLine note={note} />}
-            {!isTalk && way.below}
+            {!isTalk && !question && way.below}
             {/* It stands right on the keyboard, so it goes away while there
                 are words: a slip there turned a plan into a to-do. */}
-            {text === "" || isSwitching ? (
+            {question ? null : text === "" || isSwitching ? (
               <AddsRow
                 legend="What to add"
                 adds={adds}

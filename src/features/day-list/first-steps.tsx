@@ -29,7 +29,7 @@ export function FirstSteps({ from, until }: { from: string; until: string }) {
     {
       says: "Something to do",
       picture: OBJECTS.outing,
-      onPick: () => start({ adds: "plan", day: from }),
+      onPick: () => start({ adds: "plan", day: from, isInView: true }),
     },
   ];
   return (

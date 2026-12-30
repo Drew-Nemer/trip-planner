@@ -53,6 +53,7 @@ describe("reading what is typed", () => {
       goesTo: null,
       place: null,
       outside: null,
+      isDayOpen: false,
       note: null,
       arrives: null,
     });

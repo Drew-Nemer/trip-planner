@@ -96,6 +96,8 @@ export type Draft = {
   place: PickedPlace | null;
   /** A day the line names that is not on the trip: "Wednesday". */
   outside: string | null;
+  /** No word and no tap said which day, so it is the one in view. */
+  isDayOpen: boolean;
   /** What was said beside its name, which is kept as its notes. */
   note: string | null;
   /**
@@ -298,6 +300,7 @@ export function readDraft(
     goesTo: category === "lodging" ? null : (place?.choice.goes_to ?? saidToGo),
     place,
     outside: picks.day === undefined ? (read?.outside ?? null) : null,
+    isDayOpen: picks.day === undefined && !read?.day && !from?.day,
     note: notesOf([...aside.asides, ...(short?.asides ?? [])]),
     arrives,
   };

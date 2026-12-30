@@ -1,4 +1,6 @@
 /** What she says of plans: new ones, changed ones, booked ones, dropped ones. */
+
+import { maybeNextDay, standsAt } from "@/features/add-plan/ask-first";
 import { clockOf } from "@/features/add-plan/booking";
 import { type Around, readDay } from "@/features/add-plan/day-in-line";
 import { type Draft, type Picks, readDraft } from "@/features/add-plan/draft";
@@ -235,12 +237,34 @@ function alreadyThere(draft: Draft, { plans, around }: Facts): Activity[] {
   return same.length > 0 || !meal ? same : plansCalled(meal, day, around);
 }
 
+const onDay = (step: PlanToAdd, day: string, around: Around): PlanToAdd => {
+  const on = { ...step, picks: { ...step.picks, day } };
+  return { ...on, draft: draftOf(on, around) };
+};
+
+/**
+ * The plan, or first of all the same one a day later, when it would stand long
+ * before what was told right before it. Then she says which. What was told
+ * after that goes with it, so it asks the same.
+ */
+function orNextDay(step: PlanToAdd, { around, soFar }: Facts): Step[] {
+  const { draft } = step;
+  const last = soFar?.told.at(-1);
+  if (!last?.draft.day || !draft.day || !draft.isDayOpen) return [step];
+  const before = { day: last.draft.day, at: standsAt(last.draft.when) };
+  const isLater = last.picks.day === before.day && before.day > draft.day;
+  const day = isLater ? before.day : draft.day;
+  const next = maybeNextDay({ ...draft, day }, before, around.days);
+  if (next) return [onDay(step, next, around), onDay(step, day, around)];
+  return isLater ? [onDay(step, day, around), step] : [step];
+}
+
 export const plan: Way<"plan"> = (meaning, said, facts) => {
   const step = planStep(meaning, facts);
   const { draft } = step;
   if (!draft.title) return why("");
   const [there] = step.outside ? [] : alreadyThere(draft, facts);
-  if (!there) return row(said, step);
+  if (!there) return row(said, ...orNextDay(step, facts));
 
   const isNamed = !NO_NAME.test(draft.title);
   const change: PlanChange = {
