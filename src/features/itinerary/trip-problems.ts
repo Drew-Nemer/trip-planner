@@ -58,7 +58,7 @@ const LONG_HAUL = new Set(["Flight", "Train", "Bus", "Ferry"]);
 const days = (count: number) => (count === 1 ? "The day" : `${count} days`);
 
 /** A plane, train, bus or ferry between towns, not a ride across one. */
-function isLongHaul(plan: Activity): boolean {
+export function isLongHaul(plan: Activity): boolean {
   if (plan.category !== "travel" || CITY_RIDE.test(plan.title)) return false;
   const kind = planKind(plan).label;
   if (!LONG_HAUL.has(kind)) return false;
@@ -334,12 +334,16 @@ export function twoStays(
   );
 }
 
-/** Planes, trains, buses and ferries that are planned and not booked. */
+/** Nobody books a night at a friend's, or at home. */
+const WITH_SOMEONE =
+  /\b(?:friends?|family|parents|mom|mum|dad|brother|sister|aunt|uncle|cousins?|grand(?:ma|pa|parents)|home)\b|['’]s? (?:house|place|apartment|couch|condo)\b/i;
+
+/** Planes, trains, buses, ferries and stays that are planned and not booked. */
 export function notBooked(plans: Activity[]): TripFinding[] {
   return plans
     .filter(
       (plan) =>
-        isLongHaul(plan) &&
+        (isStay(plan) ? !WITH_SOMEONE.test(plan.title) : isLongHaul(plan)) &&
         plan.status === "planned" &&
         !plan.confirmation?.trim() &&
         !plan.entry?.trim(),
