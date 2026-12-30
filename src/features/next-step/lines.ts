@@ -49,9 +49,9 @@ function namesOf(plans: Activity[]): string[] {
 }
 
 /**
- * Null while there is little to pack for, once anything is on the packing
- * list, and from the day they leave: then Packing is where it is needed, or
- * too late to ask.
+ * Null while there is little to pack for, once the packing list has more than
+ * the clothes of their looks, and from the day they leave: then Packing is
+ * where it is needed, or too late to ask.
  */
 export function packLine({
   spaceKey,
@@ -65,7 +65,7 @@ export function packLine({
   plans: Activity[];
   /** Null when nobody knows what day it is for them. */
   today: string | null;
-  /** How many things are on the packing list. */
+  /** How many things are on the packing list that no look wears. */
   listed: number;
 }): PackLine | null {
   if (!today || today >= trip.start_date || listed > 0) return null;

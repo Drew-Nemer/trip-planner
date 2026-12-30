@@ -71,7 +71,7 @@ export const MARKERS = [
   "outfit-undressed",
   /** A bag among all of them, which a tap opens. */
   "bag",
-  /** "See what to bring", while nothing is on the packing list. */
+  /** "See what to bring", while the packing list has only begun. */
   "what-to-bring",
   /** The + on Packing. */
   "packing-add",
@@ -851,7 +851,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "what-to-bring",
         area: "packing",
-        title: "While your list is empty",
+        title: "While your list is short",
         body: "Tap See what to bring on this page. It goes by your plans, the weather and how long you stay.",
       },
       {

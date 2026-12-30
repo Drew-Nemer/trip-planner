@@ -35,6 +35,7 @@ export function AllBags({
   me,
   onEdit,
   empty,
+  ideas,
   more,
   children,
 }: {
@@ -44,6 +45,8 @@ export function AllBags({
   onEdit: (id: string) => void;
   /** What stands here while nothing is on the list. */
   empty: ReactNode;
+  /** The way to what else to bring, while the list has only begun. */
+  ideas: ReactNode;
   /** What to add, under the line while nothing is typed. */
   more: ReactNode;
   children?: ReactNode;
@@ -66,7 +69,7 @@ export function AllBags({
     people.length > 1 && state.who === "all" ? ownerMarks(people) : null;
 
   return (
-    <div className={styles.bed} data-foot={typing.open ? "typing" : "count"}>
+    <div className={styles.bed} data-foot={typing.open ? "typing" : "shelf"}>
       <RoomPicture bags />
       {bags.length > 0 && (
         <div className={styles.standing}>
@@ -119,6 +122,7 @@ export function AllBags({
           <AddBag people={people} />
         </div>
       )}
+      {ideas && !typing.open && <div className="mb-6 flex">{ideas}</div>}
       {piles.map(({ key, label, items }) => (
         <section key={key} aria-label={label ?? undefined}>
           {label && <h3 className={styles.whose}>{label}</h3>}
