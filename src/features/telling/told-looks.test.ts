@@ -72,6 +72,12 @@ describe("putting a look together", () => {
     ]);
   });
 
+  it("dresses for a meal that is no plan that day", () => {
+    expect(rows("Wearing the red dress to brunch Sunday")).toEqual([
+      "Red dress | Ann’s new outfit for Sun, Mar 7",
+    ]);
+  });
+
   it("puts one of several in the place of what is worn", () => {
     const text = "For dinner Friday swap the red dress for one of the suits";
     const suits = ["Gray suit", "Green suit"].map((name) => thing(name));

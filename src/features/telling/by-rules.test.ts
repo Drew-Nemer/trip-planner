@@ -228,12 +228,25 @@ describe("what is worn", () => {
     "I just packed the raincoat and the tights",
     "Everything is packed except the hair dryer",
     "I'm done packing",
+    // Verb first and without a comma, as things are dictated.
+    "Take jeans and a fleece for the ferry",
+    "Have lunch in the denim skirt and a cardigan",
+    "Go sailing wear a raincoat and jeans take cute pictures",
+    "Lunch at Joe Beef denim skirt and sandals",
+    "For the ferry warm leggings and a raincoat",
+    "Do hair in a bun and pink lipstick for lunch",
+    "Pack toothpaste and get a charger",
+    "Put the raincoat and jeans in the suitcase",
   ])("is no name for an outfit: %s", (text) => {
     expect(isTelling(text, "look", around)).toBe(true);
   });
 
   it.each([
     "Fancy dinner",
+    "Go dancing",
+    "Get ready",
+    "Pack light",
+    "Something cute for the bar",
     "Red dress and heels",
     "Date night in black",
     "Going out",
@@ -253,6 +266,12 @@ describe("what is worn", () => {
     "Sunday lunch: denim skirt, tights, beret",
     "The denim skirt the tights and a beret for Sunday lunch",
     "For Sunday lunch take off the beret and add the silk scarf",
+    "Have lunch in the denim skirt and a cardigan",
+    "Go sailing wear a raincoat and jeans take cute pictures",
+    "Sunday wear jeans and a gray cardigan",
+    "For the ferry warm leggings and a raincoat",
+    "Lunch outfit denim skirt and sandals",
+    "Pack toothpaste and get a charger",
   ])("is no list of things to pack: %s", (text) => {
     expect(isTelling(text, "pack", around)).toBe(true);
   });

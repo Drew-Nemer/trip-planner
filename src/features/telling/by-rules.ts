@@ -1227,17 +1227,22 @@ const SPEAKS =
 /** More words than a thing is called by. */
 const LONG_NAME = 5;
 
+/** "Have breakfast in jeans", "pack a brush and get chargers": things done. */
+const TELLS_DOING =
+  /^(?:have|return|get (?:ready|dressed)|go (?:to )?\w+ing|do (?:my |her )?(?:hair|make-?up|nails))\b|\band (?:get|do|take|put|bring|wear)\b|\bwear(?:ing)? \S/i;
 const WHEN =
   "(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|morning|afternoon|evening|night|breakfast|brunch|lunch|dinner)(?:'s)?";
 const ONLY_WHEN = new RegExp(`^(?:the )?${WHEN}(?: ${WHEN})*(?:$|:)`, "i");
 /** "For the hike" or "Friday dinner", said before what is worn there. */
 const isWhatFor = (name: string) =>
   ONLY_WHEN.test(name) ||
-  (/^(?:for|to|on|at) \S/i.test(name) && !isPiece(name));
+  /^(?:for|to) \S|\boutfit\b/i.test(name) ||
+  (/^(?:on|at) \S/i.test(name) && !isPiece(name));
 
 /** "Black boots, a zorbtron" is what the line for things is there for. */
 function isPlainList(text: string, told: Meant[]): boolean {
   if (SPEAKS.test(text) || /[.!?]\s+\S/.test(text)) return false;
+  if (TELLS_DOING.test(text)) return false;
   const things = parseQuickAdd(text);
   const isAnyWorn = things.some(({ name }) => isPiece(name));
   if (isAnyWorn && things.some(({ name }) => isWhatFor(name))) return false;
@@ -1262,7 +1267,8 @@ function isToWear(text: string, around: Around): boolean {
 
 /** Somebody telling of clothes, and not what an outfit is called. */
 const OF_CLOTHES =
-  /\b(?:i|i'm|i've|i'll|we|we're|we've|we'll|more|another|instead|swap|replace)\b|^(?:add|pack|unpack|remove)\b|^(?:take|drop|put|change|make)(?: off| on| out)? (?:the|my|her|his|an?|some|one|two|both|\d)\b/i;
+  /\b(?:i|i'm|i've|i'll|we|we're|we've|we'll|more|another|instead|swap|replace)\b|^(?:add|pack|unpack|remove|bring|take|put|wear|have|get|return|change(?! of\b))(?![-\w])|^(?:drop|make)(?: off| on| out)? (?:the|my|her|his|an?|some|one|both)\b/i;
+const NAMES_WHEN = new RegExp(`\\b${WHEN}\\b`, "i");
 
 /**
  * An outfit is given a name there, unless it is said what is worn, what is
@@ -1274,7 +1280,13 @@ function isSaidOfClothes(text: string, told: Meant[]): boolean {
     /^(?:wear|restyle|change)$/.test(one.do) ||
     (one.do === "pack" && (one.isPacked !== undefined || Boolean(one.bag)));
   if (told.some(({ may }) => may.some(isDone))) return true;
-  return OF_CLOTHES.test(text) && text.split(/[\s,.]+/).some(isPiece);
+  const words = text.split(/[\s,.]+/);
+  const pieces = words.filter(isPiece).length;
+  // "Dinner at Joe Beef red dress and boots" says when, and what is worn.
+  const saysWhatFor = NAMES_WHEN.test(text) || /^(?:for|to) \S/i.test(text);
+  if (pieces > 1 && saysWhatFor) return true;
+  const isTold = OF_CLOTHES.test(text) || TELLS_DOING.test(text);
+  return isTold && (pieces > 0 || words.some(isKnownThing));
 }
 const namesOnly = ([first, ...more]: Meaning[]) =>
   first.do === "wear" ||
