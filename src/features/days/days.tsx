@@ -39,6 +39,7 @@ import { useIsTakenOver } from "@/features/offline/asked-day";
 import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import { OutfitFigure } from "@/features/outfits/outfit-figure";
+import { Nobody } from "@/features/outfits/room/nobody";
 import type { Leg } from "@/features/packing/leg";
 import type { Land } from "@/features/pictures/lands";
 import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
@@ -57,7 +58,13 @@ import {
 } from "@/lib/dates";
 import { routes } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { DayPage, outfitOn, showsTonight } from "./day-page";
+import {
+  DayPage,
+  isUndressed,
+  outfitOn,
+  showsTonight,
+  standsFor,
+} from "./day-page";
 import { DayPath, drawPath } from "./day-path";
 import styles from "./days.module.css";
 import {
@@ -646,6 +653,12 @@ export function Days({
                   : fronts[index]?.wears;
                 const look = worn ? looks[worn] : undefined;
                 const { x, y } = land.stands[index];
+                const undressed = isUndressed(
+                  standsFor(moments[index], fronts[index], wide),
+                  look,
+                  { plans, now },
+                );
+                const label = `${who.name ?? "You"} on ${formatWeekday(each.day)}`;
                 return (
                   <div
                     key={each.day}
@@ -662,17 +675,21 @@ export function Days({
                     {/* What she wears to the plan that was put in front comes up
                         softly. */}
                     <div
-                      key={worn ?? "none"}
+                      key={undressed ? "outline" : (worn ?? "none")}
                       data-turns={picked[each.day] && !calm ? "" : undefined}
                     >
-                      <StillFigure
-                        pieces={
-                          look?.pieces.length ? look.pieces : BASE_CLOTHES
-                        }
-                        styling={look?.styling}
-                        figure={who.figure}
-                        label={`${who.name ?? "You"} on ${formatWeekday(each.day)}${look ? `, wearing ${look.name}` : ""}`}
-                      />
+                      {undressed ? (
+                        <Nobody label={`${label}, nothing chosen to wear`} />
+                      ) : (
+                        <StillFigure
+                          pieces={
+                            look?.pieces.length ? look.pieces : BASE_CLOTHES
+                          }
+                          styling={look?.styling}
+                          figure={who.figure}
+                          label={`${label}${look ? `, wearing ${look.name}` : ""}`}
+                        />
+                      )}
                     </div>
                   </div>
                 );
