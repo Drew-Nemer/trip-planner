@@ -35,7 +35,13 @@ import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
 import { takeBack } from "./actions";
 import styles from "./add-panel.module.css";
-import { type Adds, type Asked, HostContext, useStartAdding } from "./adding";
+import {
+  type Adds,
+  type Asked,
+  type Asks,
+  HostContext,
+  useStartAdding,
+} from "./adding";
 import { AddsRow } from "./adds-row";
 import { fromClipboard } from "./clipboard";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
@@ -115,6 +121,7 @@ export function AddPanel(to: AddingTo) {
   const { asked, close, show } = useContext(HostContext);
   const now = useNow(to.nowOnServer);
   const today = now?.today ?? days[0];
+  const isNewTrip = to.plans.length + to.placed.length === 0;
 
   const [adds, setAdds] = useState<Adds>("plan");
   const [text, setText] = useState("");
@@ -124,6 +131,8 @@ export function AddPanel(to: AddingTo) {
    */
   const [left, setLeft] = useState<Lines | null>(null);
   const [near, setNear] = useState(days[0]);
+  /** The question it was opened with, until something is sent. */
+  const [asking, setAsking] = useState<Asks | null>(null);
   const [note, setNote] = useState<Note | null>(null);
   const [several, setSeveral] = useState<Pasted | null>(null);
   const [hearing, setHearing] = useState<Hearing | null>(null);
@@ -192,6 +201,7 @@ export function AddPanel(to: AddingTo) {
       setText(words);
       setAdds(asked.adds);
       setNear(on ?? days[0]);
+      setAsking(asked.asks ?? null);
       setNote(null);
       // The trip may be another by now, and the words are still in the line.
       setHearing(null);
@@ -331,6 +341,7 @@ export function AddPanel(to: AddingTo) {
     if (plan.shown && days.includes(plan.shown.day)) setNear(plan.shown.day);
     setText("");
     setNote(null);
+    setAsking(null);
     startSaving(async () => {
       const made: { did: Saved | null } = { did: null };
       const worked = await sendLine(
@@ -517,6 +528,11 @@ export function AddPanel(to: AddingTo) {
           plan.where
         ) : (
           <>
+            {adds === "plan" && asking && (
+              <h2 className="px-1 pt-1 text-xl/6 font-extrabold">
+                {asking.title}
+              </h2>
+            )}
             <form
               className={styles.line}
               onSubmit={(event) => {
@@ -541,7 +557,9 @@ export function AddPanel(to: AddingTo) {
                       ? "Hold here and paste"
                       : isSlow
                         ? "Saving…"
-                        : way.example
+                        : adds === "plan" && asking
+                          ? "Type it or say it"
+                          : way.example
                   }
                   autoComplete="off"
                   enterKeyHint="done"
@@ -615,6 +633,13 @@ export function AddPanel(to: AddingTo) {
                 )
               )}
             </form>
+            {adds === "plan" && !text && (asking || isNewTrip) && (
+              <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
+                {asking
+                  ? `Like “${asking.example}”, in your own words.`
+                  : "In your own words: what, which day, what time."}
+              </p>
+            )}
             {isTalk ? (
               <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
                 {isListening
