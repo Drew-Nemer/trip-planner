@@ -1,14 +1,9 @@
-import {
-  ArrowLeft,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  X,
-} from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { BackArrow } from "./back-arrow";
 import { TITLE_BAR } from "./title-bar-style";
 import { type MenuProps, TitleMenu } from "./trip-menus";
 import { type Zoom, ZoomButtons, zoomWords } from "./trip-tools";
@@ -166,13 +161,10 @@ export function TitleStrip({
   const titled = (
     <>
       {turn?.back && (
-        <Link
-          href={turn.back.href}
-          aria-label={turn.back.label}
+        <BackArrow
+          {...turn.back}
           className={cn(BESIDE_TITLE, NARROW, "md:hidden")}
-        >
-          <ArrowLeft className="size-5" aria-hidden />
-        </Link>
+        />
       )}
       {turn?.before && (
         <Neighbour

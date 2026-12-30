@@ -1,7 +1,6 @@
 "use client";
 
 import { Pause, Play, Scan } from "lucide-react";
-import { useRouter } from "next/navigation";
 import {
   type CSSProperties,
   type FocusEvent,
@@ -204,7 +203,6 @@ export function MapStage({
   // Only for who turned it on. The map never goes there by itself: what it
   // asks the map service for would tell where they are.
   const phone = useHere(true);
-  const router = useRouter();
 
   const stage = useRef<HTMLDivElement>(null);
   const ground = useRef<HTMLElement>(null);
@@ -890,8 +888,7 @@ export function MapStage({
               }
               onClick={() => {
                 pause();
-                if (look) router.push(look.href);
-                else if (stood?.stop) openPlan(stood.stop.plan.id, "outfits");
+                if (stood?.stop) openPlan(stood.stop.plan.id);
               }}
             >
               <span className={styles.shadow} aria-hidden />

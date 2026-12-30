@@ -269,34 +269,53 @@
   width: calc(var(--she) * 0.27);
   height: calc(var(--she) * 0.97);
   transform: translate(-50%, -100%);
+}
+.touch .open {
+  position: absolute;
+  inset: 0;
   border-radius: 2rem;
   cursor: pointer;
 }
 
-/* Beside her head while nothing is chosen, like "+ Look" in the day list. */
-.toChoose {
+/* Beside her head: the one thing here that leads to what she wears. */
+.dress {
   position: absolute;
   left: 78%;
   top: 4%;
   display: flex;
   align-items: center;
-  gap: 0.125rem;
-  height: 2.125rem;
-  padding: 0 0.625rem 0 0.375rem;
-  border: 1.5px dashed #302c7c;
-  border-radius: 0.75rem;
-  background: rgb(255 255 255 / 0.82);
-  font-size: 0.8125rem;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-/* What she has on is for a later plan. */
-.toChoose[data-chosen] {
-  height: 1.75rem;
-  padding: 0 0.5rem;
-  border: 0;
+  gap: 0.3125rem;
+  min-height: 2.5rem;
+  padding: 0.125rem 0.75rem 0.125rem 0.5rem;
+  border-radius: 0.875rem;
+  background: rgb(255 255 255 / 0.9);
   box-shadow: 0 6px 14px -8px rgb(34 58 74 / 0.5);
+  color: #302c7c;
+  font-size: 0.875rem;
+  line-height: 1.0625rem;
+  font-weight: 800;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (max-width: 22rem) {
+  .dress {
+    left: 66%;
+    padding-inline: 0.375rem 0.5rem;
+  }
+}
+.dress::before {
+  position: absolute;
+  inset: -0.25rem;
+  content: "";
+}
+/* What she has on is for a later plan. */
+.dress small {
+  display: block;
+  color: #4a4a55;
+  font-size: 0.75rem;
+  line-height: 0.875rem;
+  font-weight: 700;
 }
 
 /* ---- While she is dressed here -------------------------------------------- */

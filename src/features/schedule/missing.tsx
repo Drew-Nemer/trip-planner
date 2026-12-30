@@ -4,7 +4,7 @@ import { BedDouble } from "lucide-react";
 import { type CSSProperties, type ReactNode, useRef } from "react";
 import { useStartAdding } from "@/features/add-plan/adding";
 import { GhostFigure } from "@/features/outfits/ghost-figure";
-import { ToLook } from "@/features/outfits/to-look";
+import { OpenPlan } from "@/features/plan-panel/panel-host";
 import { addDays, daysBetween, formatWeekday } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { CalendarFacts } from "./calendar";
@@ -33,34 +33,49 @@ export function findOpen(
   ]);
 }
 
-/** The outline where a look is missing: a tap opens the stage for it. */
+/** The outline where a look is missing: a tap opens the plan it is for. */
 export function MissingLook({
   plan,
   isUrgent,
+  isPicture = false,
   className,
   style,
 }: {
   plan: CalendarPlan;
   isUrgent: boolean;
+  /** Only drawn, where what is under it leads somewhere already. */
+  isPicture?: boolean;
   className?: string;
   style?: CSSProperties;
 }) {
+  const outline = (
+    <span
+      data-open={isUrgent ? `look ${plan.key}` : undefined}
+      data-urgent={isUrgent || undefined}
+      className={styles.outline}
+    >
+      <GhostFigure className="h-full" />
+    </span>
+  );
+  if (isPicture) {
+    return (
+      <span
+        className={cn(styles.ghost, className, "pointer-events-none")}
+        style={style}
+      >
+        {outline}
+      </span>
+    );
+  }
   return (
-    <ToLook
-      plan={plan}
-      worn={plan.worn}
-      label={`Pick a look for ${plan.short}`}
+    <OpenPlan
+      id={plan.id}
+      label={`No outfit yet for ${plan.short}`}
       className={cn(styles.ghost, className)}
       style={style}
     >
-      <span
-        data-open={isUrgent ? `look ${plan.key}` : undefined}
-        data-urgent={isUrgent || undefined}
-        className={styles.outline}
-      >
-        <GhostFigure className="h-full" />
-      </span>
-    </ToLook>
+      {outline}
+    </OpenPlan>
   );
 }
 

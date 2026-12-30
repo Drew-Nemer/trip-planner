@@ -88,7 +88,8 @@ export function Pen() {
   );
 }
 
-const WIDE =
+/** For what goes to another page and looks like the buttons beside it. */
+export const WIDE =
   "press flex h-[50px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[15px] bg-[#302c7c]/8 px-3 text-[15.5px] font-extrabold text-[#302c7c] hover:bg-[#302c7c]/14";
 
 /** One of the pale buttons at the foot of the card. */
