@@ -130,6 +130,8 @@ export function DayRow({
   return (
     <section
       data-row
+      // The notice with Undo stands above it, not on the plan's name.
+      data-foot="row"
       aria-label={`${name}’s plans`}
       className={cn(frost("bar"), styles.row)}
       style={
