@@ -17,7 +17,6 @@ const FILLERS = new Set(
  */
 const IN_TITLE = 3;
 const IN_ALSO = 2;
-const IN_SUMMARY = 1;
 /** On top, for the very word that was typed and not only its beginning. */
 const TO_THE_LETTER = 0.5;
 
@@ -51,19 +50,21 @@ function findIn(text: string, typed: string) {
   return at < 0 ? null : { at, bonus: 0 };
 }
 
-/** How plainly a guide is about a word: every place it stands in. 0 when it isn't. */
+/** How plainly a guide is about a word, by its title and its everyday words. */
 function weigh(guide: Guide, typed: string): number {
   const title = findIn(guide.title, typed);
   const also = findIn(guide.also, typed);
-  const summary = findIn(guide.summary, typed);
   return (
     (title ? IN_TITLE + title.bonus : 0) +
-    (also ? IN_ALSO + also.bonus + 1.5 / (also.at + 1) : 0) +
-    (summary ? IN_SUMMARY + summary.bonus : 0)
+    (also ? IN_ALSO + also.bonus + 1.5 / (also.at + 1) : 0)
   );
 }
 
-/** The same for what its steps say, which is a last resort. */
+/** The line under a title alone: “One at a time” isn't about the time. */
+const weighSummary = (guide: Guide, typed: string): number =>
+  findIn(guide.summary, typed) ? 1 : 0;
+
+/** What the steps say mentions most of all. */
 const weighSteps = (guide: Guide, typed: string): number =>
   guide.steps.some((step) => findIn(`${step.title} ${step.body}`, typed))
     ? 1
@@ -72,8 +73,9 @@ const weighSteps = (guide: Guide, typed: string): number =>
 /**
  * The guides that fit what somebody typed, the best one first. Only those
  * that fit the most of its words are listed, so one more word makes the list
- * shorter, and a word nobody knows does no harm. What the steps say counts
- * only when nothing else fits: they mention too much.
+ * shorter, and a word nobody knows does no harm. The line under a title counts
+ * only when no title and none of the everyday words fit, and what the steps say
+ * only after that: they mention too much.
  *
  * Undefined while there is nothing to look for, as in “How do I”.
  */
@@ -100,6 +102,9 @@ export function searchGuides(
       .map((fit) => fit.guide);
   };
 
-  const found = best(weigh);
-  return found.length > 0 ? found : best(weighSteps);
+  for (const weighWord of [weigh, weighSummary, weighSteps]) {
+    const found = best(weighWord);
+    if (found.length > 0) return found;
+  }
+  return [];
 }
