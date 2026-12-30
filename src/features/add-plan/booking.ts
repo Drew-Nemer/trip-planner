@@ -36,6 +36,7 @@ export function bookedDraft(
     day,
     when,
     length: when && "at" in when ? (picks.length ?? null) : null,
+    isLengthSaid: true,
     until: until && day && until > day ? until : null,
     out: null,
     open: [],

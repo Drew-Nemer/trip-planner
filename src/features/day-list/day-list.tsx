@@ -21,6 +21,7 @@ import { type SunTimes, sunTimes } from "@/features/sky/sun";
 import { listPeople } from "@/features/spaces/queries";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute, legOn } from "@/features/stops/route";
+import { inTime } from "@/features/travel/conditions";
 import { getGround } from "@/features/travel/queries";
 import { dayEnds } from "@/features/travel/ways";
 import { getTrip } from "@/features/trips/queries";
@@ -29,6 +30,7 @@ import {
   type DayWeather,
   getRouteForecast,
   getSkyPlace,
+  middleOf,
 } from "@/features/weather/forecast";
 import { townFor, withoutTown } from "@/features/weather/town-for";
 import { wornAt } from "@/features/who-goes/who-goes";
@@ -115,18 +117,22 @@ export async function DayList({
     ...new Set(itinerary.flatMap(({ day }) => placeOn(day) ?? [])),
   ];
   const [forecast, ...found] = await Promise.all([
-    getRouteForecast(
-      legs.length > 0
-        ? legs.map(({ stop, from, to }) => ({
-            place: townFor(stop.place, activities),
-            from,
-            to,
-          }))
-        : somewhere
-          ? [{ place: somewhere, from: trip.start_date, to: trip.end_date }]
-          : [],
+    inTime(
+      getRouteForecast(
+        legs.length > 0
+          ? legs.map(({ stop, from, to }) => ({
+              place: townFor(stop.place, activities),
+              from,
+              to,
+            }))
+          : somewhere
+            ? [{ place: somewhere, from: trip.start_date, to: trip.end_date }]
+            : [],
+      ),
     ),
-    ...places.map(getSkyPlace),
+    ...places.map(
+      async (place) => (await inTime(getSkyPlace(place))) ?? middleOf(place),
+    ),
   ]);
   const sunOn = (day: string): SunTimes => {
     const place = placeOn(day);

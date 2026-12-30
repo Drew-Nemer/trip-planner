@@ -249,6 +249,8 @@ async function saveLot(spaceKey: string, taps: CheckTap[], time: string) {
           .from("trips")
           .update({ repacking_since: packingHome ? time : null })
           .eq("id", trip.id)
+          // Unless somebody started packing to go home since.
+          .or(`repacking_since.is.null,repacking_since.lte."${time}"`)
           .then(unwrap),
       ),
     );

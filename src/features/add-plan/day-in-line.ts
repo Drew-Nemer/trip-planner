@@ -11,7 +11,7 @@ export type Around = {
   days: string[];
   /** The day in view. "Fri" is the first Friday from there on. */
   near: string;
-  /** Null when it is not known, or not one of the days. */
+  /** Null when it is not known. It need not be one of the days. */
   today: string | null;
 };
 
@@ -92,7 +92,7 @@ const DATES: [RegExp, (match: RegExpMatchArray) => [number | null, number]][] =
       ([, date, month]) => [monthOf(month), Number(date)],
     ],
     [
-      new RegExp(`${LEAD}\\b(\\d{1,2})/(\\d{1,2})\\b`),
+      new RegExp(`${LEAD}\\b(\\d{1,2})/(\\d{1,2})(?:/\\d{2}(?:\\d{2})?)?\\b`),
       ([, month, date]) => [Number(month), Number(date)],
     ],
     [
@@ -165,7 +165,10 @@ function byToday(text: string, { days, today }: Around): DayRead | null {
   const match = text.match(RELATIVE);
   if (!match || !today) return null;
   const day = match[3] ? addDays(today, 1) : today;
-  if (!days.includes(day)) return null;
+  if (!days.includes(day)) {
+    const outside = match[3] ? "Tomorrow" : match[2] ? "Tonight" : "Today";
+    return { rest: text, day: null, part: null, outside };
+  }
   return {
     rest: without(text, match),
     day,

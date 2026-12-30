@@ -12,19 +12,18 @@ const ARRIVES = /\b(?:arriv(?:es?|ing|al)|gets in(?:to)?|lands (?:in|at))\b/i;
 const AFTER_ARRIVING =
   /\b(?:(?:after|once|when|until|before)\b.*|(?:on|upon|from|for|at|to)\s+(?:(?:the|our|my|your|their)\s+)?)arriv/i;
 
+/** Whether a journey is named after where it gets in, whatever its times. */
+export const saysItArrives = (plan: Pick<Timed, "category" | "title">) =>
+  plan.category === "travel" &&
+  ARRIVES.test(plan.title) &&
+  !AFTER_ARRIVING.test(plan.title);
+
 /**
  * True for a journey that was given one time, and its name says that it is
  * when it gets in. With an end time as well, the first is when it leaves.
  */
-export function isArrival(plan: Timed): boolean {
-  return (
-    plan.category === "travel" &&
-    plan.start_time !== null &&
-    !plan.end_time &&
-    ARRIVES.test(plan.title) &&
-    !AFTER_ARRIVING.test(plan.title)
-  );
-}
+export const isArrival = (plan: Timed): boolean =>
+  plan.start_time !== null && !plan.end_time && saysItArrives(plan);
 
 /**
  * When a journey gets in, as long as nothing says when it leaves: by its name,

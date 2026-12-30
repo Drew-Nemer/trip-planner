@@ -1,7 +1,9 @@
 import type { ItineraryDay } from "@/features/itinerary/days";
 import { standsAt, stayName } from "@/features/itinerary/days";
-import { isTimeIn } from "@/features/itinerary/kinds";
+import { goesHome } from "@/features/itinerary/fits";
+import { isReturn, isTimeIn } from "@/features/itinerary/kinds";
 import { isPlanOver } from "@/features/itinerary/over";
+import { isLongHaul } from "@/features/itinerary/trip-problems";
 import type { Where } from "@/features/now/where";
 import { shownChoice } from "@/features/outfits/choices";
 import { slotFor } from "@/features/outfits/garments";
@@ -103,8 +105,8 @@ export function stopsOf(
         checkOut: true,
         outfit: null,
       };
-      // Before the first plan that is later. Without a time it comes first,
-      // since a stay is left in the morning.
+      // Before the first plan that is later, and before the journey they leave
+      // on. Without a time it comes first, since a stay is left in the morning.
       const place = stops.findIndex((stop) => {
         const at = stop.checkOut
           ? stop.time
@@ -113,13 +115,42 @@ export function stopsOf(
           : standsAt(stop.plan);
         if (!out.time || at === null) return true;
         const leaves = minutesOf(out.time);
-        // One for "the morning" has no real time to go first with.
-        return at > leaves || (at === leaves && !stop.time);
+        return (
+          at > leaves ||
+          // One for "the morning" has no real time to go first with.
+          (at === leaves && !stop.time) ||
+          (!stop.checkOut && leavesOn(stop.plan, activities, out.time))
+        );
       });
       stops.splice(place === -1 ? stops.length : place, 0, out);
     }
     return { day, stops };
   });
+}
+
+const isBack = (plan: Activity) => isReturn(plan) && plan.goes_to !== "home";
+
+/**
+ * Whether a journey that starts by the check-out hour is the one they leave
+ * on: at that hour, still under way then, going home, or a train with no way
+ * back. After a ride to breakfast they come back to check out.
+ */
+function leavesOn(plan: Activity, onDay: Activity[], checkOut: string) {
+  const { start_time: start, end_time: end } = plan;
+  if (plan.category !== "travel" || !start || isBack(plan)) return false;
+  if (plan.status === "idea" || plan.status === "skipped") return false;
+  if (start === checkOut || plan.goes_to === "home" || goesHome(plan)) {
+    return true;
+  }
+  if (end && (end > checkOut || end < start)) return true;
+  const comesBack = onDay.some(
+    (other) =>
+      isBack(other) &&
+      other.start_time &&
+      other.start_time > start &&
+      other.start_time <= checkOut,
+  );
+  return isLongHaul(plan) && !comesBack;
 }
 
 /** A stay's name, or its address when all it is called is "Check in". */

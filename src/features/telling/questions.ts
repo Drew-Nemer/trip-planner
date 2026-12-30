@@ -12,6 +12,10 @@ export type Ask =
   | { ask: "when"; what: string }
   | { ask: "where"; what: string }
   | { ask: "booked"; what: string }
+  /** Where they sleep, on that day or all through. */
+  | { ask: "stay"; day?: string }
+  /** What still waits for a booking. */
+  | { ask: "unbooked" }
   /** When to set off: for this, on this day, out of this place, or next. */
   | { ask: "leave"; what?: string; day?: string; from?: string }
   /** How far it is, or how long it takes: from there, or from the plan before. */
@@ -31,6 +35,9 @@ const DAY =
   "((?:on |for |this |next )*(?:today|tonight|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\b.*)";
 const GOING_ON =
   "(?:the plans?|our plans?|my plans?|on|doing|planned|happening|going on|up|there|anything|something|have|got)";
+
+const STAY =
+  "(?:hotel|motel|lodge|inn|cabin|airbnb|b&b|place (?=(?:is|are|do|did)\\b.*\\b(?:stay|sleep)))";
 
 const HOW_FAR =
   "how (?:far(?: away)?|long|many (?:miles|minutes|hours))(?: of a (?:drive|walk|ride|way))?";
@@ -158,7 +165,36 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
     (day) => ({ ask: "day", day: day ?? "" }),
   ],
 
+  // Where they sleep, and what is left to book.
+  [
+    asks(
+      `where(?:${IS}| do| did| will| am| can)? ${WE}(?: going to| gonna)? (?:stay|staying|sleep|sleeping)(?: at)?(?: ${DAY})?|(?:what|which)(?:${IS}| are)? (?:the |our |my )?${STAY}(?:${IS}| are| do| did| will| am)?(?: ${WE}| it)?(?: (?:staying|stay|sleeping|sleep|booked|in|at|called|for|on))*(?: ${DAY})?`,
+    ),
+    (day, other) => {
+      const on = day ?? other;
+      return { ask: "stay", ...(on && { day: on }) };
+    },
+  ],
+  [
+    asks(
+      `(?:when|what time)(?: do| can| should| must| are| will| did)? ${WE} (?:(?:have|need|get|able|supposed) to )*check(?:ing)?[ -]?(in|out)(?: .+)?`,
+    ),
+    (side) => ({ ask: "when", what: `check ${side}` }),
+  ],
+  [
+    asks(
+      `(?:what|which|how much|anything|is|is there|are there|do|have)\\b.*\\b(?:left|still|else|not|isn't|aren't|haven't|need|needs|to|unbooked)\\b.*\\b(?:book|booked|booking|reserve|reserved|reservations?)`,
+    ),
+    () => ({ ask: "unbooked" }),
+  ],
+
   // One plan.
+  [
+    asks(
+      `(?:when|what time)(?: do| should| must| will)? ${WE} (?:(?:have|need) to )?be (?:at|in|there for|ready for) (.+?)`,
+    ),
+    (what) => ({ ask: "when", what: what ?? "" }),
+  ],
   [
     asks(
       `(?:is|are) (.+?) (?:booked|reserved|confirmed)|(?:did|have) ${WE} (?:already )?(?:book(?:ed)?|reserved?|confirm(?:ed)?) (.+?)`,
@@ -167,7 +203,7 @@ const WAYS: [RegExp, (...found: (string | undefined)[]) => Ask | null][] = [
   ],
   [
     asks(
-      `(?!when ${WE}\\b)(?:when|what time|what day)(?:${IS}| do(?:es)?| did| can)?(?: ${WE})?${HAVE_TO} (.+?)(?: (?:start|starts|begin|begins|at|on|again|open))?`,
+      `(?!when ${WE}\\b)(?:when|what time|what day)(?:${IS}| do(?:es)?| did| can)?(?: ${WE})?${HAVE_TO} (.+?)(?: (?:start|starts|begin|begins|end|ends|finish|finishes|over|done|at|on|again|open))?`,
     ),
     (what) => ({ ask: "when", what: what ?? "" }),
   ],

@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import type { PlanPhoto } from "@/lib/database.types";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { db, unwrapOrNone, unwrapRow } from "@/lib/db";
 import { type ActionResult, ok } from "@/lib/forms";
 import { routes } from "@/lib/routes";
 import { fromBytea, toBytea } from "./bytea";
@@ -10,7 +10,7 @@ import type { PhotoKind } from "./kinds";
 
 /**
  * The address of each plan's photo, or of the picture of its ticket, for the
- * plans that have one.
+ * plans that have one. None when they can't be read: the plans still show.
  */
 export const listPhotos = cache(
   async (
@@ -18,7 +18,7 @@ export const listPhotos = cache(
     tripId: string,
     kind: PhotoKind = "photo",
   ): Promise<Map<string, string>> => {
-    const photos = unwrap(
+    const photos = unwrapOrNone(
       await db(spaceKey)
         .from("plan_photos")
         // Never the picture: a list only needs to know that there is one.
@@ -26,6 +26,7 @@ export const listPhotos = cache(
         .eq("trip_id", tripId)
         .eq("kind", kind)
         .is("left_at", null),
+      "Photos",
     );
     return new Map(
       photos.map(({ activity_id, changed_at }) => [

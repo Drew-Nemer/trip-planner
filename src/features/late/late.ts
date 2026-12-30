@@ -19,7 +19,7 @@ import {
   toMinutes,
 } from "@/features/itinerary/slots";
 import { type Ride, rideTimes } from "@/features/travel/rides";
-import type { PlanTiming } from "@/features/travel/timing";
+import { isTheJourney, type PlanTiming } from "@/features/travel/timing";
 import type { Activity, TravelMode } from "@/lib/database.types";
 
 /**
@@ -157,7 +157,7 @@ export function lateStops(
     const hasLeft = going.some(
       (other) =>
         other.category === "travel" &&
-        !isReturn(other) &&
+        (!isReturn(other) || isTheJourney(other)) &&
         other.day === plan.end_day &&
         other.start_time !== null &&
         other.start_time < (plan.end_time as string),

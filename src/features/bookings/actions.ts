@@ -1,8 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { ACTIVITY_STATUS_VALUES } from "@/features/itinerary/categories";
+import { locateTrip } from "@/features/travel/locate-trip";
 import { db, unwrap } from "@/lib/db";
 import { blankable, id, text } from "@/lib/forms";
 
@@ -23,11 +25,15 @@ export async function saveBooking(
   planId: string,
   { status, confirmation }: BookingState,
 ) {
-  unwrap(
+  const [saved] = unwrap(
     await db(spaceKey)
       .from("activities")
       .update(booking.parse({ status, confirmation: confirmation ?? "" }))
-      .eq("id", id.parse(planId)),
+      .eq("id", id.parse(planId))
+      .select("trip_id"),
   );
+  // The database forgets the reminders of a plan that changed. This writes
+  // them again.
+  if (saved) after(() => locateTrip(spaceKey, saved.trip_id));
   refresh();
 }

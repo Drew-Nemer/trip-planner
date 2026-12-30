@@ -82,12 +82,30 @@ export function plainTimes(text: string): string {
 const FILLERS =
   /^(?:(?:okay|ok|so|um+|uh+|hmm+|well|oh|hey|and|also|plus|but|please|yeah|yes|alright|all right|then|after that|finally|let's see|i think|i guess|basically|actually|now|(?:can|could|would) you)\b(?!['’])[\s,.:]*)+/i;
 
+/** "So first we hike": it says where the day starts. "First run" is a name. */
+const FIRST_OF_ALL =
+  /^(?:(?:okay|ok|so|um+|uh+|well|and|alright|all right)[\s,]+)+first(?: of all| off| up)?[\s,]+(?!(?:class|night|run|tracks?|chair|course|aid|light)\b)/i;
+
 export const withoutFillers = (text: string) =>
   text
     .trim()
+    .replace(FIRST_OF_ALL, "")
     .replace(FILLERS, "")
     .replace(/[\s,]+(?:please|thanks|thank you|okay|ok)[\s.!]*$/i, "")
     .trim();
+
+/** "After the spa we get smoothies", and not "after we eat" or "after 3". */
+const BESIDE_FIRST =
+  /^((?:(?:[Rr]ight|[Jj]ust|[Ss]traight|[Dd]irectly|[Ii]mmediately) )?(?:[Aa]fter|[Bb]efore) (?!(?:we|I|i|you|he|she|it|they|that|this|all|then|everyone|everybody)\b)[\p{L}'-]+(?: [\p{L}'-]+){0,4}?)(?:\s*,\s*(?:then )?| (?=(?:we|I|i|let's|we'll|I'll|i'll|get|grab|have|go|do|play|take|walk|head|meet|watch|see|visit|explore) ))(\S.*)$/u;
+/** "Get smoothies after the spa": what it is comes first, then when. */
+export const besideLast = (sentence: string) => {
+  const [, beside, rest] = withoutFillers(sentence).match(BESIDE_FIRST) ?? [];
+  if (!beside) return sentence;
+  const [first, ...more] = rest.split(
+    /(?=, |; | (?:and )?then | and (?:we|i)\b)/i,
+  );
+  return `${first} ${beside[0].toLowerCase()}${beside.slice(1)}${more.join("")}`;
+};
 
 /** What stands after a "by" that is one: "by the lake", "by bus", "by noon". */
 const BY_IT =
@@ -153,13 +171,16 @@ const hourLast = (line: string) =>
     /\d/.test(rest) ? all : `${day}${rest} at ${hour}`,
   );
 
+/** "Add dinner at 7". What it is added to is the plan. */
+const TO_ADD = /^[Aa]dd (?=\p{Ll})(?:(?:a|an|the|our|my) (?=\S))?/u;
+
 /**
  * "We're going to go skating Saturday" is "skating Saturday". Only what was
  * spoken is shortened: a line that names something, such as "Go Skate
  * Boston", stays as it was typed.
  */
 export function asLine(text: string, isSpoken = false): string {
-  return plainLine(hourLast(text.trim()), isSpoken);
+  return plainLine(hourLast(text.trim().replace(TO_ADD, "")), isSpoken);
 }
 
 function plainLine(text: string, isSpoken: boolean): string {

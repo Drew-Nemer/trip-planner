@@ -5,6 +5,8 @@
  */
 const underway = { taps: 0, saves: 0, readings: 0, copies: 0 };
 
+const listeners = new Set<() => void>();
+
 const isAny = () => Object.values(underway).some((count) => count > 0);
 
 /**
@@ -17,6 +19,7 @@ export function begin(what: keyof typeof underway) {
     const before = isAny();
     underway[what] += by;
     if (isAny() !== before) tellWorker({ type: "wait", waiting: !before });
+    for (const notify of listeners) notify();
   };
   count(1);
   let ended = false;
@@ -63,6 +66,18 @@ export const isOutline = () =>
     (mark) =>
       !mark.parentElement?.closest('[hidden], [style*="display: none"]'),
   );
+
+/**
+ * Whether something that was just typed or tapped is still being sent.
+ * Loading a page in full would cut it off, and nobody would hear of it.
+ */
+export const isSaving = () => underway.saves > 0;
+
+/** Hears of everything that begins or ends. Gives back what stops that. */
+export function followUnderway(notify: () => void) {
+  listeners.add(notify);
+  return () => void listeners.delete(notify);
+}
 
 /** Whether a page, a save or a new reading of the page is on its way. */
 export const isUnderway = () =>

@@ -40,7 +40,7 @@ const TAKE = "(?:tak(?:e|ing)|get(?:ting)?|snap(?:ping)?|do(?:ing)?)";
 
 /** What is said beside the plan and goes on to the end of the sentence. */
 const REASONS = [
-  "(?:because|'cause|since (?:it|[Ii]|we|that|the)\\b|in case|unless|if (?!not\\b))",
+  "(?:because|'cause|since (?:it|[Ii]|we|that|the)\\b|in case|unless|(?:but )?(?:only )?if (?!not\\b))",
   "(?:so|so that|and) (?:that )?(?:[Ii]|we|it|they|the|there)(?:'ll|'d| will| can| have to| need| get)\\b",
   "(?:it's|it is|they're|they are|that's|it'll|[Ii] heard|[Ii] think|[Ii] hope)\\b",
   "before (?:it|they|we|[Ii]|the)\\b",
@@ -164,7 +164,7 @@ export function setAside(text: string): Aside {
     const isWhen =
       said &&
       !HAS_CLOCK.test(before) &&
-      /^(?:if|because|'cause)/.test(reason[1]);
+      /^(?:(?:but )?(?:only )?if|because|'cause)/.test(reason[1]);
     asides.push(isWhen ? reason[1].slice(0, -said.length) : reason[1]);
     line = isWhen ? before + said : before;
   }
@@ -224,6 +224,9 @@ const READY =
   /^(.*?\b)(?:prepar(?:e|ing)|prep|get(?:ting)? ready|get(?:ting)? dressed)(?:\s+(for|to)\s+(.+))?$/i;
 const CHECK_IN =
   /^[Cc]heck(?:ing)?[\s-]*in(?:to)?(?:\s+(?:to|at))?\s+(?:the\s+)?(?=\p{Lu})(.+)$/u;
+/** "Check out, leave the keys in the box": what to do then is no name. */
+const CHECK_AND =
+  /^check(?:ing)?[\s-]*(in|out)(?:\s*[,;:]\s*(?:and\s+|but\s+)?|\s+(?:but\s+|and\s+(?=(?:leave|drop|return|hand|give|pay|ask|get|tell|call|text)\b)))(.+)$/i;
 const RESERVED = new RegExp(
   `^((?:\\p{L}+\\s+)?(?:${MEAL}|spa|massage|table|${DRINK}))\\s+(?:reservations?|bookings?|appointments?)\\b`,
   "iu",
@@ -280,6 +283,8 @@ const EXTRAS = [
 const ALWAYS = [
   /[\s,]+(around (?:sunset|sunrise|golden hour))\b/iu,
   /[\s,]+(until \d[^,]*)$/iu,
+  // When it is, beside something else: "Drinks before the show".
+  /[\s,]+((?:right |just |straight )?(?:after|before) (?!part(?:y|ies)\b)\p{L}.*)$/u,
   // Somewhere is no place yet.
   /[\s,]+((?:somewhere|someplace)(?! (?:nice|good|cute|fun|warm|fancy)\b).*)$/iu,
 ];
@@ -331,6 +336,12 @@ export function shorten(
   const [, stay] = said.match(CHECK_IN) ?? [];
   if (stay) return { ...short, title: lift(tidy(stay)), category: "lodging" };
 
+  const [, side, thing] = said.match(CHECK_AND) ?? [];
+  if (thing) {
+    const title = `Check ${side.toLowerCase()}`;
+    return { ...short, title, category: "lodging", asides: [lift(thing)] };
+  }
+
   const part = standardPart(said);
   if (part) {
     const { title, aside } = part;
@@ -368,7 +379,12 @@ export function shorten(
     short.title = lift(tidy(`${what} with ${who}${rest}`));
     short.category = guessActivityCategory(short.title);
   }
-  short.title = lift(short.title.replace(/^(?:just|probably|also)\s+/i, ""));
+  short.title = lift(
+    short.title
+      .replace(/^(?:just|probably|also)\s+/i, "")
+      // "The tour comes at 3" is the tour.
+      .replace(/(?<=\p{L}{2,})\s+(?:comes?|starts?|begins?)$/iu, ""),
+  );
   leave(/\s+(after(?:wards?)?|later|as well|too)$/i);
   if (category === "lodging" && RESTING.test(short.title)) {
     short.category = "downtime";
@@ -470,7 +486,7 @@ function trimmed(short: Short): Short {
 }
 
 const BARE_VERB =
-  /^(?:i|we|let's|and|then|so|to|the|a|an|go|going|take|taking|get|getting|do|doing|have|having|make|making|return|returning|head|heading|leave|check|check into|check in to|pick|pick up|drop off|stop|stop at|stop for|meet|meet up|visit|see|watch|try|eat at|go to|go back to|get to|get back to|head to|do some|i want to|we want to|we're going to|i'm going to)(?: (?:the|a|an|our|my|some))?$/i;
+  /^(?:i|we|let's|and|then|so|to|the|a|an|go|going|take|taking|get|getting|do|doing|have|having|make|making|return|returning|head|heading|leave|check|check into|check in to|pick|pick up|drop off|stop|stop at|stop for|meet|meet up|meet with|meet up with|visit|see|watch|try|eat at|go to|go back to|get to|get back to|head to|do some|i want to|we want to|we're going to|i'm going to)(?: (?:the|a|an|our|my|some))?$/i;
 
 /** "Go to the" is only the start of a sentence that was sent too early. */
 export const isHalfSaid = (text: string) => BARE_VERB.test(tidy(text));

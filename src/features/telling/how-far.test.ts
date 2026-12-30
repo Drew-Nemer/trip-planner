@@ -59,6 +59,7 @@ async function ask(question: string, times = TIMES, plans = PLANS) {
   const asked: string[][] = [];
   const { heard, rest } = await withAnswers(told, trip, {
     times: async () => times,
+    toBook: async () => [],
     between: async (from, to) => {
       asked.push([from.id, to.id]);
       return WAY;
