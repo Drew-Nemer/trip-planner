@@ -1,0 +1,391 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { type Asked, fakeApi } from "./fake-api";
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({
+  refresh: () => {},
+  cacheLife: () => {},
+  cacheTag: () => {},
+}));
+vi.mock("next/server", () => ({ after: () => {} }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`to ${to}`);
+  },
+  notFound: () => {
+    throw new Error("not found");
+  },
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => undefined }),
+  headers: async () => new Headers(),
+}));
+vi.mock("@/features/travel/locate-trip", () => ({
+  locateTrip: async () => {},
+}));
+
+const uuid = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const [TRIP, SPACE, DINNER, LUNCH, COAT, LOOK, BAG] = [1, 2, 3, 4, 5, 6, 7].map(
+  uuid,
+);
+const trip = {
+  id: TRIP,
+  space_id: SPACE,
+  start_date: "2027-01-01",
+  end_date: "2027-01-03",
+  repacking_since: null,
+};
+const plan = {
+  id: DINNER,
+  trip_id: TRIP,
+  space_id: SPACE,
+  title: "Dinner",
+  category: "food",
+  status: "planned",
+  day: "2027-01-02",
+  start_time: "19:30:00",
+  end_time: null,
+  end_day: null,
+  location: null,
+  url: null,
+  phone: null,
+  confirmation: null,
+  cost: null,
+  notes: "Window",
+  lat: null,
+  lon: null,
+  located_as: null,
+  travel_mode: null,
+  travel_minutes: null,
+  leave_at: null,
+  spare_minutes: null,
+  entry: null,
+  entry_ready: false,
+  goers: null,
+  on_shelf: false,
+  place_at: null,
+  arrives_at: null,
+  goes_to: null,
+  skipped_from: null,
+  cancel_day: null,
+  cancel_time: null,
+  created_at: "2026-12-28T00:00:00Z",
+};
+const broken = new Error("no room");
+const writes = (asked: Asked[]) =>
+  asked.filter(({ did }) => !did.startsWith("GET"));
+const rows =
+  (over: Record<string, unknown> = {}) =>
+  (asked: Asked) =>
+    asked.did in over
+      ? over[asked.did]
+      : asked.did === "GET trips"
+        ? [trip]
+        : asked.did.endsWith("activities")
+          ? [plan]
+          : [];
+
+beforeEach(() => void vi.resetModules());
+
+describe("a changed plan", () => {
+  it("writes that plan alone, and only what was changed", async () => {
+    const asked = fakeApi(rows());
+    const { changePlan } = await import("@/features/itinerary/change-actions");
+    expect(
+      await changePlan("key", DINNER, { start_time: "20:00" }),
+    ).toMatchObject({
+      ok: true,
+      before: [{ id: DINNER, was: { start_time: "19:30:00" } }],
+    });
+    const [write, ...more] = writes(asked);
+    expect(more).toEqual([]);
+    expect([write.did, write.where.toString(), write.body]).toEqual([
+      "PATCH activities",
+      `id=eq.${DINNER}`,
+      { start_time: "20:00" },
+    ]);
+  });
+});
+
+describe("Undo of a deleted plan", () => {
+  it("puts it back with its outfits, and says so when it can't", async () => {
+    const { space_id: _, ...gone } = plan;
+    const removed = { plan: gone, outfits: [LOOK] } as never;
+    const asked = fakeApi(rows({ "GET outfits": [{ id: LOOK }] }));
+    const { restorePlan } = await import("@/features/itinerary/actions");
+    await restorePlan("key", removed);
+    expect(writes(asked).map(({ did }) => did)).toEqual([
+      "POST activities",
+      "POST outfit_activities",
+    ]);
+    expect(writes(asked)[0].body).toMatchObject({
+      id: DINNER,
+      notes: "Window",
+      trip_id: TRIP,
+    });
+    fakeApi(rows({ "POST activities": broken }));
+    await expect(restorePlan("key", removed)).rejects.toThrow("no room");
+  });
+});
+
+describe("Undo of a deleted thing", () => {
+  it("puts it back in the looks it was part of", async () => {
+    const asked = fakeApi(rows());
+    const { bringBack } = await import("@/features/packing/actions");
+    await bringBack("key", {
+      item: { id: COAT },
+      looks: [{ outfit_id: LOOK, packing_item_id: COAT }],
+    } as never);
+    expect(writes(asked).map(({ did }) => did)).toEqual([
+      "POST packing_items",
+      "POST outfit_items",
+    ]);
+  });
+});
+
+describe("check out at 11", () => {
+  it("only looks at stays of this trip", async () => {
+    const asked = fakeApi(
+      rows({ "GET activities": [{ id: LUNCH, end_time: null }] }),
+    );
+    const { insertPlan } = await import("@/features/itinerary/insert-plan");
+    const typed = {
+      title: "Check out",
+      category: "lodging",
+      status: "planned",
+      travel_mode: null,
+      day: "2027-01-03",
+      start_time: "11:00",
+      end_time: null,
+      end_day: null,
+      place_at: null,
+    } as const;
+    expect(await insertPlan("key", trip, typed)).toEqual({
+      did: "check-out",
+      id: LUNCH,
+      was: null,
+    });
+    expect(asked[0].where.get("trip_id")).toBe(`eq.${TRIP}`);
+    expect(asked[1].where.toString()).toBe(`id=eq.${LUNCH}`);
+  });
+});
+
+describe("what a phone kept without signal", () => {
+  const now = Date.parse("2027-01-02T12:00:00Z");
+  const post = (body: unknown) =>
+    new Request("http://app.test", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  const params = { params: Promise.resolve({ spaceKey: "key" }) };
+
+  it("never overwrites a newer tick", async () => {
+    const asked = fakeApi(rows());
+    const { saveTicks } = await import("@/features/offline/save-ticks");
+    await saveTicks(
+      "key",
+      {
+        sentAt: now,
+        ticks: [{ itemId: COAT, leg: "out", packed: true, at: now - 60_000 }],
+      },
+      now,
+    );
+    expect(asked[0].where.get("or")).toBe(
+      '(packed_at.is.null,packed_at.lte."2027-01-02T11:59:00.000Z")',
+    );
+    expect(asked[0].where.get("id")).toBe(`in.(${COAT})`);
+  });
+  it("moves a thing only from where that phone had it", async () => {
+    const asked = fakeApi(
+      rows({
+        "GET bags": [{ id: BAG, name: "Tote" }],
+        "GET trip_bags": [{ trip_id: TRIP, bag_id: BAG }],
+      }),
+    );
+    const { saveBags } = await import("@/features/packing/save-bags");
+    await saveBags("key", {
+      sentAt: now,
+      kept: [
+        {
+          at: now,
+          value: {
+            tripId: TRIP,
+            itemId: COAT,
+            bagId: BAG,
+            pocket: null,
+            from: [null],
+          },
+        },
+      ],
+    });
+    expect(writes(asked)[0].where.get("or")).toBe("(bag_id.is.null)");
+  });
+  it.each([
+    [
+      "ticks",
+      () => import("@/app/s/[spaceKey]/ticks/route"),
+      {
+        sentAt: now,
+        ticks: [{ itemId: COAT, leg: "out", packed: true, at: now }],
+      },
+    ],
+    [
+      "taps",
+      () => import("@/app/s/[spaceKey]/leaving/route"),
+      {
+        sentAt: now,
+        kept: [
+          {
+            at: now,
+            value: {
+              tripId: TRIP,
+              day: "2027-01-03",
+              kind: "home",
+              itemId: COAT,
+              as: "in",
+            },
+          },
+        ],
+      },
+    ],
+    [
+      "bags",
+      () => import("@/app/s/[spaceKey]/bags/route"),
+      {
+        sentAt: now,
+        kept: [
+          {
+            at: now,
+            value: {
+              tripId: TRIP,
+              itemId: COAT,
+              bagId: null,
+              pocket: null,
+              from: [BAG],
+            },
+          },
+        ],
+      },
+    ],
+  ])("is never answered as saved when the database refused: %s", async (_, load, message) => {
+    fakeApi(rows({ "PATCH packing_items": broken }));
+    const { POST } = await load();
+    await expect(POST(post(message), params)).rejects.toThrow("no room");
+    expect((await POST(post({ sentAt: 1 }), params)).status).toBe(400);
+  });
+});
+
+describe("telling", () => {
+  it("keeps nothing when one thing can't be done, and undoes the last first", async () => {
+    const asked = fakeApi(rows({ "POST todos": [{ id: LUNCH }] }));
+    const { doAll, undoAll } = await import("@/features/telling/carry-out");
+    const on = { spaceKey: "key", tripId: TRIP };
+    const todo = { do: "todo", title: "Ice", due: null } as const;
+    const change = (day: string) =>
+      ({ do: "change", id: DINNER, change: { day } }) as const;
+    await expect(doAll(on, [todo, change("2027-02-20")])).rejects.toThrow(
+      "part of this trip",
+    );
+    expect(writes(asked).map(({ did }) => did)).toEqual([
+      "POST todos",
+      "DELETE todos",
+    ]);
+    asked.length = 0;
+    const { done } = await doAll(on, [change("2027-01-03"), todo]);
+    await undoAll(on, done);
+    expect(writes(asked).map(({ did, body }) => [did, body])).toMatchObject([
+      ["PATCH activities", { day: "2027-01-03" }],
+      ["POST todos", {}],
+      ["DELETE todos", null],
+      ["PATCH activities", { day: "2027-01-02" }],
+    ]);
+  });
+});
+
+describe("a deleted trip", () => {
+  it("is copied before it goes", async () => {
+    const asked = fakeApi(rows());
+    const { deleteTrip } = await import("@/features/trips/actions");
+    await expect(deleteTrip("key", TRIP)).rejects.toThrow("to /s/key");
+    expect(writes(asked).map(({ did }) => did)).toEqual([
+      "POST rpc/take_snapshot",
+      "DELETE trips",
+    ]);
+  });
+  it("does not look back when the database refused it", async () => {
+    const copy = {
+      format: "tripkit-household",
+      version: 1,
+      space: {},
+      tables: { trips: [trip] },
+    };
+    fakeApi(
+      rows({
+        "POST rpc/export_space": { ...copy, tables: {} },
+        "GET space_snapshots": [
+          {
+            id: LOOK,
+            taken_at: "2026-12-30T00:00:00Z",
+            trips: [{ ...trip, name: "Vermont" }],
+            data: copy,
+          },
+        ],
+        "POST rpc/add_from_copy": broken,
+      }),
+    );
+    const { bringTripBack } = await import("@/features/copies/actions");
+    await expect(bringTripBack("key", TRIP)).rejects.toThrow("no room");
+  });
+});
+
+describe("two people editing at once", () => {
+  it.each([
+    [
+      "trip",
+      async (form: FormData) =>
+        (await import("@/features/trips/actions")).updateTrip(
+          "key",
+          TRIP,
+          form,
+        ),
+      "PATCH trips",
+      { name: "Stowe", start_date: "2027-01-01", end_date: "2027-01-03" },
+      "name",
+    ],
+    [
+      "thing to pack",
+      async (form: FormData) =>
+        (await import("@/features/packing/actions")).updatePackingItem(
+          "key",
+          COAT,
+          form,
+        ),
+      "PATCH packing_items",
+      {
+        name: "Coat",
+        quantity: "1",
+        category: "clothing",
+        person_id: "",
+        bag_id: "",
+      },
+      "name",
+    ],
+  ])("write only what each changed: %s", async (_, save, did, fields, changed) => {
+    const asked = fakeApi(
+      rows({
+        "GET packing_items": [
+          { trip_id: TRIP, space_id: SPACE, category: "clothing", details: {} },
+        ],
+        "PATCH trips": [trip],
+      }),
+    );
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    form.set("_changed", changed);
+    expect(await save(form)).toMatchObject({ ok: true });
+    const { details: _d, ...sent } = asked.find((one) => one.did === did)
+      ?.body as Record<string, unknown>;
+    expect(Object.keys(sent)).toEqual([changed]);
+  });
+});

@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// The walk picks days next month by this clock, and the pages by the one below.
+process.env.TZ = "America/New_York";
+
 // Not 3000, so the walk can never land in a dev server that is open on the
 // hosted database.
 const PORT = 3100;
