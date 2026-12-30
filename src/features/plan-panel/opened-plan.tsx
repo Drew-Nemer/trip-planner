@@ -44,6 +44,7 @@ import { type KnownPlace, knownPlaces } from "@/features/places/known";
 import { placePlan, putBack } from "@/features/shelf/actions";
 import { canLeaveItsTime, LooseTimes } from "@/features/shelf/loose-times";
 import { whereOf } from "@/features/shelf/place";
+import { withLostTime } from "@/features/shelf/words";
 import { figureOf } from "@/features/spaces/avatar";
 import { WhoGoes } from "@/features/who-goes/faces";
 import { wornAt } from "@/features/who-goes/who-goes";
@@ -424,7 +425,10 @@ function Front({
   const toIdeas = () => {
     onClose();
     run(
-      `${activity.title} is with your ideas now`,
+      withLostTime(`${activity.title} is with your ideas now`, activity, {
+        // An idea keeps no time.
+        start_time: null,
+      }),
       () => placePlan(trip.spaceKey, activity.id, { to: "shelf" }),
       () => putBack(trip.spaceKey, activity.trip_id, [whereOf(activity)]),
     );

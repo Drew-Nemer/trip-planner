@@ -31,7 +31,10 @@ export type Spot =
   | { to: "time"; day: string; at: number }
   /** In free time, which has no end when nothing comes after it. */
   | { to: "gap"; day: string; from: number; until: number | null }
-  /** Right before or after another plan, with no time of its own. */
+  /**
+   * Right before or after another plan. A time it already has goes along if it
+   * says the same. Otherwise it has none there.
+   */
   | { to: "beside"; plan: string; side: "before" | "after" };
 
 /** Everything about a plan that putting it somewhere can change. */
@@ -185,6 +188,27 @@ export function placeByAMeal(
 }
 
 /**
+ * Whether a plan stands right before or after another one, at their times.
+ * Plans that start together, as when two people split up, stand side by side:
+ * none of them is before the others.
+ */
+function isBeside(
+  plan: Activity,
+  next: Activity,
+  side: "before" | "after",
+  order: Activity[],
+): boolean {
+  const together = (a: Activity, b: Activity) =>
+    a.start_time !== null && a.start_time === b.start_time;
+  const all = [
+    ...order.filter((each) => each === next || !together(each, plan)),
+    plan,
+  ].sort(byTime);
+  const beside = all[all.indexOf(plan) + (side === "after" ? -1 : 1)];
+  return beside !== undefined && (beside === next || together(beside, next));
+}
+
+/**
  * What changes when a plan is put somewhere: the plan itself first, and now
  * and then the order of a few others beside it.
  */
@@ -224,11 +248,15 @@ export function put(
     case "beside": {
       const next = others.find(({ id }) => id === spot.plan);
       if (!next) return [was];
-      const loose = { ...settled, ...NO_TIME, day: next.day, place_at: null };
       const order = others
         // Maybes wait at the end of the day, out of the order.
         .filter(({ day, status }) => day === next.day && status !== "idea")
         .sort(byTime);
+      const timed = { ...settled, day: next.day, place_at: null };
+      if (timed.start_time && isBeside(timed, next, spot.side, order)) {
+        return [whereOf(timed)];
+      }
+      const loose = { ...timed, ...NO_TIME };
       const index =
         order.findIndex(({ id }) => id === next.id) +
         (spot.side === "after" ? 1 : 0);
