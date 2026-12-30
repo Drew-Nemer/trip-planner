@@ -226,9 +226,14 @@ describe("lookFor", () => {
     const both = { plans: [sights, pub] };
     expect(lookFor(look("Pub dinner", both))).toBe(pub);
     expect(lookFor(look("Blue", both))).toBe(sights);
-    expect(lookFor(look("Pub dinner", { ...both, own_name: null }))).toBe(
-      sights,
-    );
+  });
+
+  it("is the first plan when it is only called after that one", () => {
+    const unnamed = look("Breakfast", {
+      own_name: null,
+      plans: [ski, breakfast],
+    });
+    expect(lookFor(unnamed)).toBe(breakfast);
   });
 
   it("is a journey when that is all there is", () => {

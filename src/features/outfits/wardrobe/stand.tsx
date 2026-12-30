@@ -232,7 +232,7 @@ export function LookStand({
         }
         href={`${routes.outfit(spaceKey, outfit.trip_id, outfit.id)}${day ? `&day=${day}` : ""}`}
         aria-current={isDressing ? "page" : undefined}
-        data-tour="outfit-figure"
+        data-tour={bare ? "outfit-figure outfit-undressed" : "outfit-figure"}
         aria-label={lookLabel(stand, outfit)}
         className={styles.look}
       >
