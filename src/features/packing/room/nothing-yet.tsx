@@ -29,7 +29,7 @@ export function NothingYet({
           Nothing to pack yet
         </h2>
         <p className="mx-auto mt-2 max-w-80 text-base/[1.375rem] font-semibold text-balance md:mt-3 md:max-w-md">
-          Your plans already say a lot of it. The rest can wait.
+          Start below, with a list from your plans and the weather.
         </p>
       </div>
       {bags.length === 0 && (

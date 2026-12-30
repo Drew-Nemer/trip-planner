@@ -25,7 +25,10 @@ const TIMES = new Map([
 async function ask(question: string, more: Partial<Facts> = {}) {
   const trip = facts(more);
   const told = workOut(readTold(question, trip.around), trip);
-  const { heard, rest } = await withAnswers(told, trip, async () => TIMES);
+  const { heard, rest } = await withAnswers(told, trip, {
+    times: async () => TIMES,
+    between: async () => null,
+  });
   expect(heard).toEqual([]);
   expect(rest).toHaveLength(1);
   return rest[0];
