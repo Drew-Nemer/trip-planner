@@ -5,6 +5,7 @@ import {
   BOOKING_KINDS,
   type BookingKind,
   gapsFrom,
+  gapsInFrame,
   isBooking,
   listBookings,
   type Only,
@@ -18,6 +19,7 @@ import { directionsLink, mapQuery } from "@/features/itinerary/maps";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { TripTools } from "@/features/navigation/trip-tools";
+import { stepsOf } from "@/features/next-step/steps";
 import { listPhotos } from "@/features/photos/store";
 import { landOn, landsOf, sceneOfWhole } from "@/features/pictures/lands";
 import { SceneryPicture } from "@/features/pictures/scenery-picture";
@@ -71,14 +73,20 @@ export default async function BookingsPage({
   const { counts } = listBookings(plans, gaps, null);
   const byName = goersByName(people);
   const legs = layOutRoute(stops, eachDay(trip.start_date, trip.end_date));
+  const steps = stepsOf({
+    trip,
+    places: legs.map(({ stop, from, to }) => ({ name: stop.place, from, to })),
+    plans,
+    today: now?.slice(0, 10),
+  });
   const lands = landsOf({ trip, stops, plans });
   const missing = new Set(gaps.map(({ planId }) => planId));
   const shown = plans.filter((plan) => isBooking(plan) || missing.has(plan.id));
   const tickets = shown.map((plan): Ticket => {
     const goers = plan.goers ?? byName(plan) ?? [];
-    // Alone on a trip there is nobody to tell apart.
-    const who =
-      people.length > 1 ? people.filter(({ id }) => goers.includes(id)) : [];
+    // Where everyone goes there is nobody to tell apart.
+    const going = people.filter(({ id }) => goers.includes(id));
+    const who = going.length < people.length ? going : [];
     const [first] = who;
     const leg = legOn(legs, plan.day);
     const to = mapQuery(plan, leg?.stop.place);
@@ -150,6 +158,7 @@ export default async function BookingsPage({
             tripId={tripId}
             tickets={tickets}
             gaps={gaps}
+            frame={gapsInFrame(steps, gaps, plans)}
             only={only}
             everything={everything}
             nowOnServer={now}

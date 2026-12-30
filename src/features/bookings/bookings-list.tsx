@@ -10,10 +10,11 @@ import { type ReactNode, useState } from "react";
 import { Empty } from "@/components/empty";
 import { type Now, useNow } from "@/components/use-now";
 import { useStartAdding } from "@/features/add-plan/adding";
+import { useSkipped } from "@/features/next-step/skipped";
 import type { Stamp } from "@/lib/clock";
 import { formatMonthDay, formatWeekday } from "@/lib/dates";
 import { BookingHost } from "./booking-host";
-import { BookingTicket, NextTicket, type Ticket } from "./booking-ticket";
+import { BookingTicket, type Ticket } from "./booking-ticket";
 import {
   type BookingKind,
   type Entry,
@@ -22,7 +23,7 @@ import {
   listBookings,
   type Only,
 } from "./bookings";
-import { NoStayRow, NotBookedRow } from "./gap-row";
+import { NoPlanRow, NotBookedRow } from "./gap-row";
 import { NothingBooked } from "./nothing-booked";
 
 type Facts = {
@@ -31,14 +32,22 @@ type Facts = {
   now: Now | null;
   /** Every plan shown here with what its ticket shows, by its id. */
   tickets: Map<string, Ticket>;
+  /** Whether the ways there and home can be put away as needing no ticket. */
+  canSkip: boolean;
 };
 
 type Shown = {
   gaps: Gap[];
+  /** The ways and the beds the trip has no plan for yet. */
+  frame: Gap[];
   only: Only | null;
   /** The address of the list with nothing left out. */
   everything: string;
 };
+
+/** The one thing to do on a page with no tickets yet. */
+const MAIN =
+  "press flex min-h-14.5 w-full max-w-85.5 cursor-pointer items-center justify-center gap-2.5 rounded-[19px] bg-foreground px-7.5 text-lg font-extrabold text-background shadow-[0_10px_18px_-8px_rgb(44_40_60/0.5)] md:w-auto";
 
 /** The bookings of a trip, each of which opens over the list. */
 export function BookingsList({
@@ -47,7 +56,7 @@ export function BookingsList({
   tickets,
   nowOnServer,
   ...shown
-}: Omit<Facts, "now" | "tickets"> &
+}: Omit<Facts, "now" | "tickets" | "canSkip"> &
   Shown & {
     /** What is booked, and what a gap in `gaps` is about. */
     tickets: Ticket[];
@@ -56,36 +65,39 @@ export function BookingsList({
   const now = useNow(nowOnServer);
   const byPlan = new Map(tickets.map((ticket) => [ticket.plan.id, ticket]));
   return (
-    <BookingHost
-      tickets={tickets}
-      spaceKey={spaceKey}
-      tripId={tripId}
-      now={now}
-    >
-      <Listed facts={{ spaceKey, tripId, now, tickets: byPlan }} {...shown} />
+    <BookingHost tickets={tickets} spaceKey={spaceKey} now={now}>
+      <Listed known={{ spaceKey, tripId, now, tickets: byPlan }} {...shown} />
     </BookingHost>
   );
 }
 
 /**
  * Everything booked, in the order it is needed, with what still isn't in its
- * place between. The next one is the largest, and what is over folds away.
+ * place between, dashed. What is over folds away.
  */
-function Listed({ facts, gaps, only, everything }: Shown & { facts: Facts }) {
-  const { now } = facts;
+function Listed({
+  known,
+  gaps,
+  frame,
+  only,
+  everything,
+}: Shown & { known: Omit<Facts, "canSkip"> }) {
+  const { now, tripId } = known;
   const [opened, setOpened] = useState(false);
-  const booked = [...facts.tickets.values()]
+  const skipped = useSkipped(tripId);
+  const booked = [...known.tickets.values()]
     .map(({ plan }) => plan)
     .filter(isBooking);
-  const { days, earlier, counts } = listBookings(booked, gaps, now, only);
+  const facts: Facts = { ...known, canSkip: booked.length > 0 };
+  // One kind at a time shows what its button counted.
+  const missing = only
+    ? gaps
+    : [...gaps, ...frame.filter(({ key }) => !skipped.includes(key))];
+  const { days, earlier, counts } = listBookings(booked, missing, now, only);
 
   if (booked.length === 0 && !only) {
     return (
-      <NothingBooked
-        paste={
-          <PasteBooking className="press flex min-h-14.5 w-full max-w-85.5 cursor-pointer items-center justify-center gap-2.5 rounded-[19px] bg-foreground px-7.5 text-lg font-extrabold text-background shadow-[0_10px_18px_-8px_rgb(44_40_60/0.5)] md:w-auto" />
-        }
-      >
+      <NothingBooked ways={<PasteBooking className={MAIN} />}>
         {days.length > 0 ? <Days days={days} facts={facts} /> : null}
       </NothingBooked>
     );
@@ -114,7 +126,7 @@ function Listed({ facts, gaps, only, everything }: Shown & { facts: Facts }) {
   const shows = opened || days.length === 0;
   const past = earlier.map((plan): (typeof days)[number] => ({
     day: plan.day,
-    entries: [{ type: "booking", plan, next: false }],
+    entries: [{ type: "booking", plan }],
   }));
   return (
     <div className="space-y-3">
@@ -140,7 +152,6 @@ function Listed({ facts, gaps, only, everything }: Shown & { facts: Facts }) {
         }
       />
       {shows && past.length > 0 && <Days days={joined(past)} facts={facts} />}
-      <PasteBooking className="ml-14.25 flex min-h-11.5 cursor-pointer items-center gap-2 text-[15px] font-bold md:ml-23" />
     </div>
   );
 }
@@ -188,13 +199,7 @@ function Days({
             {entries.map((entry) => (
               <li
                 key={entry.type === "gap" ? entry.gap.key : entry.plan.id}
-                className={
-                  entry.type === "booking" && entry.next
-                    ? "h-full md:row-span-2"
-                    : entry.type === "booking"
-                      ? "h-full"
-                      : ""
-                }
+                className={entry.type === "booking" ? "h-full" : ""}
               >
                 <EntryRow entry={entry} facts={facts} />
               </li>
@@ -210,15 +215,11 @@ function Days({
 }
 
 function EntryRow({ entry, facts }: { entry: Entry; facts: Facts }) {
-  const { spaceKey, tripId, now, tickets } = facts;
+  const { spaceKey, tripId, now, tickets, canSkip } = facts;
   if (entry.type === "booking") {
     const ticket = tickets.get(entry.plan.id);
     if (!ticket) return null;
-    return entry.next ? (
-      <NextTicket ticket={ticket} now={now} />
-    ) : (
-      <BookingTicket ticket={ticket} now={now} />
-    );
+    return <BookingTicket ticket={ticket} now={now} />;
   }
   const { gap } = entry;
   if (gap.planId) {
@@ -231,7 +232,13 @@ function EntryRow({ entry, facts }: { entry: Entry; facts: Facts }) {
       />
     );
   }
-  return <NoStayRow gap={gap} />;
+  return (
+    <NoPlanRow
+      gap={gap}
+      tripId={tripId}
+      canSkip={canSkip && gap.kind === "travel"}
+    />
+  );
 }
 
 /** The day, said once beside everything that is on it. */
@@ -266,7 +273,6 @@ function PasteBooking({ className }: { className: string }) {
   return (
     <button
       type="button"
-      data-tour="booking-paste"
       aria-haspopup="dialog"
       onClick={() => startAdding({ adds: "plan", paste: true })}
       className={className}

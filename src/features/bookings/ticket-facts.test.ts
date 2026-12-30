@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 import { plan } from "./plan.fixture";
 import {
   bookingName,
-  journeyEnds,
   momentLine,
   numberGroups,
   placeLine,
   seatLine,
-  stubLines,
   ticketDetails,
   ticketLine,
   whereTo,
@@ -70,36 +68,6 @@ describe("ticketLine", () => {
   });
 });
 
-describe("journeyEnds", () => {
-  it("names where it runs from and to only when that is written down", () => {
-    expect(
-      journeyEnds({ ...train, notes: "Delta 5123 · JFK to BTV" })?.map(
-        ({ label }) => label,
-      ),
-    ).toEqual(["JFK", "BTV"]);
-    expect(
-      journeyEnds({
-        ...train,
-        title: "Train from Dover to Calais",
-        end_time: "06:00",
-      }),
-    ).toEqual([
-      { at: "4:55 PM", label: "Dover" },
-      { at: "6 AM", label: "Calais, Sat" },
-    ]);
-    expect(
-      journeyEnds({ ...train, notes: "Sit on the left to see the river" })?.map(
-        ({ label }) => label,
-      ),
-    ).toEqual(["Leaves", "Arrives"]);
-  });
-
-  it("is only for journeys with both times", () => {
-    expect(journeyEnds({ ...train, end_time: null })).toBeNull();
-    expect(journeyEnds(inn)).toBeNull();
-  });
-});
-
 describe("momentLine", () => {
   it("says the day the way a person would", () => {
     const jazz = plan({ start_time: "22:15" });
@@ -107,6 +75,16 @@ describe("momentLine", () => {
     expect(momentLine(train, now("2027-01-01", 9))).toBe("Today, 4:55 PM");
     expect(momentLine(train, now("2026-12-31", 9))).toBe("Tomorrow, 4:55 PM");
     expect(momentLine(train, null)).toBe("Fri, Jan 1, 4:55 PM");
+  });
+
+  it("says for how many, and the part of the day without an hour", () => {
+    const table = plan({ start_time: "19:30", notes: "Table for 2" });
+    expect(momentLine(table, null)).toBe("Fri, Jan 1, 7:30 PM, for 2");
+    const evening = plan({ place_at: 19 * 60 });
+    expect(momentLine(evening, null)).toBe("Fri, Jan 1, evening");
+    for (const notes of ["Booked for 2 nights", "Reservation for 7 PM"]) {
+      expect(momentLine(plan({ notes }), null)).toBe("Fri, Jan 1");
+    }
   });
 
   it("is about check-in, and about check-out once there", () => {
@@ -131,6 +109,19 @@ describe("placeLine", () => {
     );
     expect(placeLine({ ...inn, location: "1200 Front St" }, null)).toBe(
       "1200 Front St, until Sun, 11 AM",
+    );
+  });
+
+  it("leaves out what only the post needs", () => {
+    const at = (location: string) => placeLine(plan({ location }), null);
+    expect(at("25 Main Street, Lake Placid, NY 12946")).toBe(
+      "25 Main Street, Lake Placid",
+    );
+    expect(at("25 Main St, Lake Placid, NY 12946, USA")).toBe(
+      "25 Main St, Lake Placid",
+    );
+    expect(at("King Street Station, Burlington, VT")).toBe(
+      "King Street Station, Burlington, VT",
     );
   });
 
@@ -243,13 +234,5 @@ describe("the rest of a ticket", () => {
     expect(bookingName({ title: "Dinner at Alma", category: "food" })).toBe(
       "Dinner at Alma",
     );
-  });
-
-  it("puts a short number on the stub, and leaves a long one for the desk", () => {
-    expect(stubLines("RSV311")).toEqual(["RSV", "311"]);
-    expect(stubLines("4417203899")).toEqual(["441", "720", "3899"]);
-    expect(stubLines("GMI-20411-88")).toBeNull();
-    expect(stubLines("7KQ2M9XWP47KQ")).toBeNull();
-    expect(stubLines(" ")).toBeNull();
   });
 });

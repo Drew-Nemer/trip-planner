@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { checkTrip } from "@/features/itinerary/trip-check";
+import { stepsOf } from "@/features/next-step/steps";
 import type { Activity } from "@/lib/database.types";
 import {
   bookingKind,
   type Entry,
   gapsFrom,
+  gapsInFrame,
   isBooking,
   listBookings,
   neededAt,
@@ -64,9 +66,7 @@ const ALL = [dinner, show, inn, lunch, train];
 
 const names = (entries: Entry[]) =>
   entries.map((entry) =>
-    entry.type === "gap"
-      ? `? ${entry.gap.text}`
-      : `${entry.next ? "> " : ""}${entry.plan.title}`,
+    entry.type === "gap" ? `? ${entry.gap.text}` : entry.plan.title,
   );
 const read = (...args: Parameters<typeof listBookings>) =>
   listBookings(...args).days.map(({ day, entries }) => [day, names(entries)]);
@@ -106,9 +106,9 @@ describe("neededAt", () => {
 });
 
 describe("listBookings", () => {
-  it("lists them by day before the trip, the first one next", () => {
+  it("lists them by day before the trip, the first one first", () => {
     expect(read(ALL, [], at("2026-12-28", 18))).toEqual([
-      ["2027-01-01", ["> Train up", "Check in at the Fern Inn"]],
+      ["2027-01-01", ["Train up", "Check in at the Fern Inn"]],
       ["2027-01-02", ["Dinner at Alma", "Late jazz"]],
     ]);
   });
@@ -117,24 +117,24 @@ describe("listBookings", () => {
     const skiing = plan({ title: "Skiing", day: "2027-01-02", place_at: 540 });
     const spa = plan({ title: "Spa", day: "2027-01-02" });
     const list = [spa, dinner, skiing];
-    const names = (hour: number) =>
-      read(list, [], at("2027-01-02", hour))[0][1];
-    expect(names(8)).toEqual(["> Skiing", "Dinner at Alma", "Spa"]);
-    // The morning is over, and nobody said whether they went.
-    expect(names(15)).toEqual(["Skiing", "> Dinner at Alma", "Spa"]);
+    expect(read(list, [], at("2027-01-02", 8))[0][1]).toEqual([
+      "Skiing",
+      "Dinner at Alma",
+      "Spa",
+    ]);
   });
 
   it("puts what comes next first, and where she stays after it", () => {
     const list = listBookings(ALL, [], at("2027-01-02", 10));
     expect(list.days.map(({ entries }) => names(entries))).toEqual([
-      ["> Dinner at Alma", "Late jazz", "Check in at the Fern Inn"],
+      ["Dinner at Alma", "Late jazz", "Check in at the Fern Inn"],
     ]);
     expect(list.earlier.map(({ title }) => title)).toEqual(["Train up"]);
   });
 
   it("falls back on the stay when nothing else is ahead", () => {
     expect(read([inn], [], at("2027-01-02", 10))).toEqual([
-      ["2027-01-02", ["> Check in at the Fern Inn"]],
+      ["2027-01-02", ["Check in at the Fern Inn"]],
     ]);
   });
 
@@ -148,7 +148,7 @@ describe("listBookings", () => {
     const gaps = findGaps(TRIP, [train, dinner, show]);
     const list = listBookings([train, dinner, show], gaps, null, "food");
     expect(list.days.map(({ entries }) => names(entries))).toEqual([
-      ["> Dinner at Alma"],
+      ["Dinner at Alma"],
     ]);
     expect(list.counts).toEqual({
       all: 3,
@@ -176,7 +176,7 @@ describe("gapsFrom", () => {
     ]);
     expect(gaps[1].checks).toHaveLength(1);
     expect(read([table], gaps, null, "missing")).toEqual([
-      ["2027-01-01", ["? Dinner at the mill, no table", "? No place to stay"]],
+      ["2027-01-01", ["? Dinner at the mill, no table", "? A place to stay"]],
     ]);
   });
 
@@ -188,7 +188,7 @@ describe("gapsFrom", () => {
       "Friday night",
       "3 nights, Sun to Wed",
     ]);
-    expect(gaps.map(({ day, until }) => [day, until])).toEqual([
+    expect(gaps.map(({ day, start }) => [day, start?.stayUntil])).toEqual([
       ["2027-01-01", "2027-01-02"],
       ["2027-01-03", "2027-01-06"],
     ]);
@@ -237,6 +237,51 @@ describe("gapsFrom", () => {
 
   it("leaves out what somebody said needs no booking", () => {
     expect(gapsFrom([], [lunch], TRIP, null)).toEqual([]);
+  });
+});
+
+describe("gapsInFrame", () => {
+  const missing = (plans: Activity[], gaps = findGaps(TRIP, plans)) => [
+    ...gaps,
+    ...gapsInFrame(stepsOf({ trip: TRIP, places: [], plans }), gaps, plans),
+  ];
+
+  it("has a space for the ways and the bed before anything is booked", () => {
+    expect(read([], missing([]), null)).toEqual([
+      ["2027-01-01", ["? The way there", "? A place to stay"]],
+      ["2027-01-03", ["? The way home"]],
+    ]);
+  });
+
+  it("fills up, and asks for a bed only once", () => {
+    expect(read([train], missing([train]), null)).toEqual([
+      ["2027-01-01", ["Train up", "? A place to stay"]],
+      ["2027-01-03", ["? The way home"]],
+    ]);
+    expect(read([train, inn], missing([train, inn]), null)).toEqual([
+      ["2027-01-01", ["Train up", "Check in at the Fern Inn"]],
+      ["2027-01-03", ["? The way home"]],
+    ]);
+  });
+
+  it("takes a shuttle with a ticket for the way to the next place", () => {
+    const places = [
+      { name: "Stowe", from: "2027-01-01", to: "2027-01-02" },
+      { name: "Burlington", from: "2027-01-02", to: "2027-01-03" },
+    ];
+    const ways = (plans: Activity[]) =>
+      gapsInFrame(stepsOf({ trip: TRIP, places, plans }), [], plans)
+        .filter(({ kind }) => kind === "travel")
+        .map(({ text }) => text);
+    const shuttle = plan({
+      title: "Shuttle to Burlington",
+      category: "travel",
+      day: "2027-01-02",
+    });
+    expect(ways([{ ...shuttle, status: "planned" }])).toContain(
+      "The way to the next place",
+    );
+    expect(ways([shuttle])).toEqual(["The way there", "The way home"]);
   });
 });
 
