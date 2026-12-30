@@ -5,12 +5,11 @@
  */
 import { findThings } from "@/features/packing/typing";
 import type { PackingItem } from "@/lib/database.types";
-import { lookFor } from "./croquis/croquis";
 import { type Restyled, styledAs } from "./croquis/restyle";
-import { type Slot, slotByName, slotFor } from "./garments";
+import { slotByName, slotFor } from "./garments";
 
 const FILLERS =
-  /^(?:(?:u+m+|u+h+|hey|oh|so|well|no|wait|sorry|actually|maybe|please|okay|ok|now|and|then|also|just|(?:can|could|would) (?:you|we)|let['’]?s|i(?: want|['’]d like) (?:you )?to)[,\s]+)+/i;
+  /^(?:(?:u+m+|u+h+|hey|oh|so|well|no|wait|sorry|actually|maybe|please|okay|ok|now|and|then|also|just|(?:can|could|would) (?:you|we)|let['’]?s)[,\s]+)+/i;
 const AFTER =
   /(?:\s+instead of .+|[,\s]+(?:please|instead|now|then|thanks|thank you|actually))+$|[\s.!?]+$/i;
 
@@ -20,24 +19,13 @@ const THE =
 const IT = /^(?:it|them|this|that|these|those)(?: one)?$/i;
 const PIECE = `(?:${THE} .+?|it|them|this|that|these|those)`;
 
+/** Only these words touch what is there. Everything else is a new piece. */
 const MAKE = /^(?:make|turn|change|paint)\s+(.+)$/i;
-/** A piece and how it should look, and nothing else: "to be for dinner". */
-const WISHES = [
-  `^(?:can|could|should|may)\\s+(${PIECE})\\s+be\\s+(.+)$`,
-  `^i(?: want| need|['’]d like)\\s+(${PIECE})\\s+(?:to be|to look)\\s+(.+)$`,
-  `^(${PIECE})\\s+(?:is|are|should be|(?:has|have|needs?|ought) to be)\\s+(.+)$`,
-].map((way) => new RegExp(way, "i"));
-/** "I want the boots in black". "In there" or "in the bag" is one to add. */
-const IN = new RegExp(
-  `^i(?: want| need|['’]d like)\\s+(${PIECE})\\s+in\\s+(.+)$`,
-  "i",
-);
-const TAKES_OFF =
-  /^(?:take|get)\s+off\s+(.+)$|^(?:take|get)\s+(.+?)\s+off$|^(?:remove|delete|lose)\s+(.+)$/i;
+const TAKES_OFF = /^take\s+off\s+(.+)$|^take\s+(.+?)\s+off$|^remove\s+(.+)$/i;
 
 /** Another piece it is said of, or another thing to do. */
 const NEXT = new RegExp(
-  `(?:\\s*,)?\\s+(?:and|then|but)\\s+(?=(?:then |also )?(?:${THE}|make|turn|change|take|remove|delete|add|put)\\s)|\\s*[,;]\\s*(?=(?:${THE}|make|turn|change|take|remove|delete|add|put)\\s)`,
+  `(?:\\s*,)?\\s+(?:and|then|but)\\s+(?=(?:then |also )?(?:${THE}|make|turn|change|take|remove|add|put)\\s)|\\s*[,;]\\s*(?=(?:${THE}|make|turn|change|take|remove|add|put)\\s)`,
   "i",
 );
 /** Before the words for how it looks: "to black", "look red", "a bit longer". */
@@ -57,18 +45,6 @@ export type Said = { restyled: Meant[]; off: PackingItem[] } | { why: string };
 /** Where it goes or when it is worn, which says nothing of how it looks. */
 const NO_LOOK =
   /\b(?:there|here|for|at|bags?|(?:suit)?case|carry-?on|closet|list|too|tonight|tomorrow|\w+day)\b/i;
-const SMALL = /^(?:and|very|bit|little|dark|light|bright|pale|deep)$/i;
-
-/** Whether each of these words says how such a piece can look. */
-function isAllLook(as: string, slot: Slot, noun: string): boolean {
-  const drawn = (name: string) =>
-    JSON.stringify({ ...lookFor(name, slot), name: "" });
-  return as
-    .split(/[\s-]+/)
-    .every(
-      (word) => SMALL.test(word) || drawn(`${word} ${noun}`) !== drawn(noun),
-    );
-}
 
 type Closet = {
   worn: PackingItem[];
@@ -102,19 +78,13 @@ const notThere = (what: string) => ({
 function restyle(
   said: string,
   closet: Closet,
-  /** How many of the words are its name, where that is known. */
-  named?: number,
 ): (Meant & { as: string }) | { why: string } {
   if (EVERYTHING.test(said)) {
     return { why: `${NOT_YET} One piece at a time, please.` };
   }
   const words = said.split(/\s+/);
   let found: PackingItem | undefined;
-  const most = words.length - 1;
-  const splits = named
-    ? [named]
-    : Array.from({ length: most }, (_, n) => most - n);
-  for (const many of splits) {
+  for (let many = words.length - 1; many > 0; many--) {
     const as = words.slice(many).join(" ").replace(LEAD, "");
     // "The red sweater" is no other red thing: what it is has to be said.
     const what = words.slice(0, many);
@@ -128,10 +98,9 @@ function restyle(
       const goes = other && slotByName(other);
       if (goes && goes !== slot)
         return { why: `${NOT_YET} One piece at a time, please.` };
-      const noun = piece.name.trim().split(/\s+/).at(-1) ?? "";
-      const isLook = named ? isAllLook(as, slot, noun) : !NO_LOOK.test(as);
       const next =
-        isLook && styledAs({ ...piece, slot }, as.replace(/\s+ones?$/i, ""));
+        !NO_LOOK.test(as) &&
+        styledAs({ ...piece, slot }, as.replace(/\s+ones?$/i, ""));
       if (next) return { id: piece.id, was: piece.name, as, ...next };
       found ??= piece;
     }
@@ -158,13 +127,11 @@ export function restyleSaid(text: string, closet: Closet): Said | null {
       .replace(AFTER, "")
       .replace(AFTER, "");
     const [, ...taken] = said.match(TAKES_OFF) ?? [];
-    const inLook = said.match(IN);
-    const wish = WISHES.map((way) => said.match(way)).find(Boolean) ?? inLook;
-    const looks = said.match(MAKE) ?? wish;
+    const looks = said.match(MAKE);
     const isNext = doing && isThere.test(said);
     const what = (
       taken.find(Boolean) ??
-      looks?.slice(1).join(" ") ??
+      looks?.[1] ??
       (isNext ? said : "")
     ).replace(THE_COLOR, "");
     if (!what) {
@@ -205,11 +172,6 @@ export function restyleSaid(text: string, closet: Closet): Said | null {
         named.push(what);
         continue;
       }
-    }
-    if (wish) {
-      const name = wish[1].replace(THE_COLOR, "").split(/\s+/);
-      const next = restyle(what, nowOn(), name.length);
-      if ("why" in next) return inLook && restyled.size === 0 ? null : next;
     }
     const meant = [what];
     for (const said of meant) {

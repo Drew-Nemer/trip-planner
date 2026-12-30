@@ -60,8 +60,6 @@ describe("typedPieces", () => {
   it.each([
     ["I want the black velvet dress", ["Black velvet dress"]],
     ["can I bring the green boots", ["Green boots"]],
-    ["I want my red sweater in there too", ["Red sweater"]],
-    ["I need the black boots in the bag", ["Black boots"]],
     ["let's add black jeans", ["Black jeans"]],
     ["add black jeans and a red scarf", ["Black jeans", "Red scarf"]],
     ["swap the jeans for black pants", ["Black pants"]],

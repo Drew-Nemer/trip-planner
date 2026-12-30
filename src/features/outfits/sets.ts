@@ -110,16 +110,12 @@ const WEARING =
 /** "Can I bring the green boots", "swap the jeans for black pants". */
 const BRINGING =
   /^\s*(?:(?:(?:can|could|should|may) (?:i|we)|let['’]?s|i(?: want|['’]d like) to) (?:bring|wear|pack|add|try|put on)|i(?: want| need|['’]d like)|(?:please )?(?:add|put on))\s+/i;
-/** "My red sweater in there too": it goes on, and that is all that says. */
-const IN_THERE =
-  /\s+(?:in (?:there|here|it|(?:the|my) (?:bag|suitcase|closet))|on the list)(?:,? (?:too|as well|also))?\s*$/i;
 const INSTEAD =
   /^\s*(?:swap|replace|switch|exchange|trade)\s+.+?\s+(?:for|with|to)\s+/i;
 const withoutWearing = (said: string) =>
   said
     .replace(WEARING, (talk) => (slotByName(talk) ? talk : ""))
     .replace(BRINGING, "")
-    .replace(IN_THERE, "")
     .replace(INSTEAD, "");
 
 /**
