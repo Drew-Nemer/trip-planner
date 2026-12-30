@@ -389,3 +389,109 @@ describe("two people editing at once", () => {
     expect(Object.keys(sent)).toEqual([changed]);
   });
 });
+
+describe("what is sent twice because its answer got lost", () => {
+  const AS = uuid(20);
+  const taken = Object.assign(new Error("duplicate key"), { code: "23505" });
+  const cocoa = {
+    title: "Hot chocolate",
+    category: "food",
+    status: "planned",
+    travel_mode: null,
+    goes_to: null,
+    location: null,
+    point: null,
+    day: "2027-01-02",
+    start_time: "17:00",
+    end_time: null,
+    end_day: null,
+    place_at: null,
+    beside: null,
+    notes: null,
+  } as const;
+  /** The id is there already, on a plan at this time. */
+  const thereAt = (start_time: string) =>
+    fakeApi((asked) => {
+      if (asked.did === "GET activities") {
+        return [{ ...cocoa, id: AS, start_time }];
+      }
+      if (asked.did !== "POST activities") return rows()(asked);
+      return (asked.body as { id?: string }).id === AS
+        ? taken
+        : [{ id: LUNCH }];
+    });
+
+  it("stays one plan", async () => {
+    const { addPlan } = await import("@/features/add-plan/actions");
+    const asked = thereAt("17:00:00");
+    expect(await addPlan("key", TRIP, cocoa, AS)).toEqual({
+      did: "added",
+      ids: [AS],
+    });
+    expect(writes(asked)).toHaveLength(1);
+  });
+
+  it("is a new plan when the first was moved meanwhile", async () => {
+    const { addPlan } = await import("@/features/add-plan/actions");
+    const asked = thereAt("20:00:00");
+    expect(await addPlan("key", TRIP, cocoa, AS)).toEqual({
+      did: "added",
+      ids: [LUNCH],
+    });
+    expect(writes(asked)).toHaveLength(2);
+  });
+
+  it("stays one booking, and Undo still takes it back", async () => {
+    const { addReadPlans } = await import("@/features/confirmations/actions");
+    const { goes_to: _g, travel_mode: _t, point: _p, ...booking } = cocoa;
+    const read = {
+      ...booking,
+      confirmation: null,
+      phone: null,
+      url: null,
+      entry: null,
+      entry_ready: false,
+      cancel_day: null,
+      cancel_time: null,
+      as: AS,
+    };
+    const asked = thereAt("17:00:00");
+    expect(await addReadPlans("key", TRIP, [read])).toEqual({
+      added: [AS],
+      filled: [],
+      before: [],
+    });
+    expect(writes(asked)).toEqual([]);
+  });
+
+  it("stays one to-do", async () => {
+    const { addTodo } = await import("@/features/todos/actions");
+    const asked = fakeApi(rows({ "POST todos": taken }));
+    expect(await addTodo("key", TRIP, "Buy socks", null, AS)).toBe(AS);
+    expect(writes(asked)).toHaveLength(1);
+  });
+
+  it("stays one look, worn for its plan once", async () => {
+    const { addOutfit } = await import("@/features/outfits/actions");
+    const asked = fakeApi(rows({ "POST outfits": taken }));
+    expect(await addOutfit("key", TRIP, DINNER, null, "", AS)).toBe(AS);
+    expect(writes(asked)).toHaveLength(1);
+  });
+
+  it("lets everything else through when a plan was taken off already", async () => {
+    const { carryOut } = await import("@/features/telling/actions");
+    const asked = fakeApi(rows({ "GET activities": [], "POST todos": taken }));
+    const deeds = [
+      { do: "drop", id: DINNER },
+      { do: "todo", title: "Buy socks", due: null, as: AS },
+    ] as const;
+    expect(await carryOut("key", TRIP, [...deeds])).toMatchObject({
+      ok: true,
+      done: [
+        { do: "drop", was: null },
+        { do: "todo", was: AS },
+      ],
+    });
+    expect(writes(asked)).toHaveLength(1);
+  });
+});

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { type ReactNode, useMemo, useState } from "react";
-import { addReadPlans } from "@/features/confirmations/actions";
+import { sendOnce } from "@/components/send-once";
 import type { ReadPlan } from "@/features/confirmations/read";
 import { type KnownPlace, knownPlaces } from "@/features/places/known";
 import { useSuggestedPlaces } from "@/features/places/use-suggested";
@@ -15,7 +15,7 @@ import { thereAlready } from "@/features/telling/there-already";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
 import { addPlan, takeBack } from "./actions";
-import { savedBookings } from "./added-bookings";
+import { saveBookings } from "./added-bookings";
 import type { Asked, ShownDraft } from "./adding";
 import { askFirst, type Before, type Question, standsAt } from "./ask-first";
 import { bookedDraft, bookingFrom, picksFrom } from "./booking";
@@ -218,14 +218,15 @@ export function usePlanWay({
 
   const save = async () => {
     if (found) {
-      const did = await addReadPlans(spaceKey, tripId, [
-        { ...found, onto: isIt ? found.maybe?.id : undefined },
-      ]);
-      return savedBookings(spaceKey, tripId, did, addedWords(draft));
+      const booked = { ...found, onto: isIt ? found.maybe?.id : undefined };
+      return saveBookings(spaceKey, tripId, [booked], addedWords(draft));
     }
     if (about) return saveOnStay(spaceKey, about, draft);
     const plan = newPlanFrom(draft);
-    const added = await addPlan(spaceKey, tripId, plan);
+    // Named as it is among several, which it may be told with the next time.
+    const added = await sendOnce(tripId, [{ do: "plan", plan }], ([as]) =>
+      addPlan(spaceKey, tripId, plan, as),
+    );
     return {
       words: addedWords(draft),
       undo: () => takeBack(spaceKey, tripId, added),

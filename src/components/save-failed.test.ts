@@ -7,7 +7,9 @@ vi.mock("./connection", () => ({
   checkConnection: async () => signal.isThere,
 }));
 
-const { whyNotSaved, withSignal } = await import("./save-failed");
+const { MAYBE_SAVED, saved, whyNotSaved, withSignal } = await import(
+  "./save-failed"
+);
 
 /** What someone reads when this save fails. */
 const said = (save: () => Promise<unknown>) =>
@@ -31,6 +33,20 @@ test("without signal nothing is sent, and it says so", async () => {
 test("a save whose answer got lost may be saved", async () => {
   const lost = () => Promise.reject(new TypeError("Load failed"));
   expect(await said(lost)).toMatch(/may not be saved.*Look before/);
+});
+
+test("only then the page is read again, so there is something to look at", async () => {
+  const page = new EventTarget();
+  const read = vi.fn();
+  page.addEventListener(MAYBE_SAVED, read);
+  vi.stubGlobal("window", page);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(await saved(() => Promise.reject(new Error("500")))).toBe(false);
+  expect(read).not.toHaveBeenCalled();
+  expect(await saved(() => Promise.reject(new TypeError("Load failed")))).toBe(
+    false,
+  );
+  expect(read).toHaveBeenCalledOnce();
 });
 
 test("after an update it asks to refresh, since trying again never helps", async () => {

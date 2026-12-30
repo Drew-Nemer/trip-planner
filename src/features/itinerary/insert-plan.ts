@@ -2,8 +2,8 @@ import "server-only";
 import { stayNotes } from "@/features/add-plan/of-stay";
 import { placeByAMeal } from "@/features/shelf/place";
 import type { Point } from "@/features/travel/distance";
-import type { Activity, Trip } from "@/lib/database.types";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import type { Activity, Database, Trip } from "@/lib/database.types";
+import { db, TAKEN, unwrap, unwrapRow } from "@/lib/db";
 import { byTime } from "./days";
 import type { ByAMeal } from "./loose-time";
 
@@ -43,6 +43,44 @@ export type Inserted =
       notes?: string | null;
     };
 
+const clock = (time: string | null | undefined) => time?.slice(0, 5) ?? null;
+
+type AsSaved = Pick<Activity, "title" | "day"> & {
+  start_time?: string | null;
+};
+
+/** Whether a plan is still what was sent, so not one that was changed since. */
+export const isAsSent = (there: AsSaved, sent: AsSaved) =>
+  there.title === sent.title &&
+  there.day === sent.day &&
+  clock(there.start_time) === clock(sent.start_time);
+
+type NewRow = Database["public"]["Tables"]["activities"]["Insert"];
+
+/**
+ * Puts a new plan in, and returns its id. Under an id made on the phone (see
+ * `sendOnce`) it is saved once, however often it is sent.
+ */
+export async function insertOnce(
+  spaceKey: string,
+  plan: NewRow,
+  as: string | null,
+): Promise<string> {
+  const client = db(spaceKey);
+  const insert = (row: NewRow) =>
+    client.from("activities").insert(row).select("id").single();
+  const first = await insert({ ...plan, ...(as && { id: as }) });
+  if (!as || first.error?.code !== TAKEN) return unwrapRow(first).id;
+  const there = unwrap(
+    await client
+      .from("activities")
+      .select("title, day, start_time")
+      .eq("id", as)
+      .maybeSingle(),
+  );
+  return there && isAsSent(there, plan) ? as : unwrapRow(await insert(plan)).id;
+}
+
 const CHECKING_OUT = /\bcheck(ing)?[\s-]*out\b/i;
 
 /** Saves one typed plan, however and wherever it was typed. */
@@ -50,6 +88,8 @@ export async function insertPlan(
   spaceKey: string,
   trip: Pick<Trip, "id" | "space_id" | "end_date">,
   { beside, point, ...plan }: TypedPlan,
+  /** The id it was sent under. */
+  as: string | null = null,
 ): Promise<Inserted> {
   const client = db(spaceKey);
   const checkingOut = CHECKING_OUT.test(plan.title);
@@ -89,19 +129,17 @@ export async function insertPlan(
     !checkingOut &&
     plan.end_day !== null &&
     plan.end_day > plan.day;
-  const { id } = unwrapRow(
-    await client
-      .from("activities")
-      .insert({
-        ...plan,
-        ...(point && plan.location && { ...point, located_as: plan.location }),
-        place_at,
-        end_day: stays ? plan.end_day : null,
-        trip_id: trip.id,
-        space_id: trip.space_id,
-      })
-      .select("id")
-      .single(),
+  const id = await insertOnce(
+    spaceKey,
+    {
+      ...plan,
+      ...(point && plan.location && { ...point, located_as: plan.location }),
+      place_at,
+      end_day: stays ? plan.end_day : null,
+      trip_id: trip.id,
+      space_id: trip.space_id,
+    },
+    as,
   );
   return { did: "added", ids: [id] };
 }

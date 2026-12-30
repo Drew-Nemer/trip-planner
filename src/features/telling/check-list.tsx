@@ -143,6 +143,8 @@ export function CheckList({
   const [opened, setOpened] = useState<number | null>(null);
   const [placing, setPlacing] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** A try to save it got no answer, so it may be there after all. */
+  const [isUnsure, setUnsure] = useState(false);
   const [isSaving, startSaving] = useTransition();
 
   const kept = rows.filter(({ isLeftOut }) => !isLeftOut);
@@ -170,7 +172,7 @@ export function CheckList({
       const worked = await saved(async () => {
         made.did = await saveTold({ spaceKey, tripId }, steps, leg);
       });
-      if (!worked || !made.did) return;
+      if (!worked || !made.did) return setUnsure(!worked);
       if ("error" in made.did) return setProblem(made.did.error);
       const words = savedWords(steps, people);
       const last = steps.flatMap((one) =>
@@ -207,7 +209,7 @@ export function CheckList({
             Is this right?
           </h2>
           <p className="as-typed text-sm font-semibold text-muted-foreground">
-            Nothing is saved yet
+            {isUnsure ? "This may not be saved yet" : "Nothing is saved yet"}
           </p>
         </div>
         <button

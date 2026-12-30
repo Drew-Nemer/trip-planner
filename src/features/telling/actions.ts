@@ -22,7 +22,7 @@ import { withAnswers } from "./answers";
 import { readByModel } from "./by-model";
 import { isAsking, readTold } from "./by-rules";
 import { type DoneDeed, doAll, Refused, undoAll } from "./carry-out";
-import type { Deed } from "./deeds";
+import type { SentDeed } from "./deeds";
 import type { Facts } from "./facts";
 import type { Ways } from "./how-far";
 import type { Told } from "./steps";
@@ -123,7 +123,7 @@ export type CarriedOut =
 export async function carryOut(
   spaceKey: string,
   tripId: string,
-  deeds: Deed[],
+  deeds: SentDeed[],
 ): Promise<CarriedOut> {
   const on = { spaceKey, tripId: id.parse(tripId) };
   try {

@@ -35,6 +35,9 @@ export type ToWear = {
   made: string[];
 };
 
+/** A deed as it is sent, with the id that anything new gets: see `sendOnce`. */
+export type SentDeed = Deed & { as?: string };
+
 /** One thing to save. `carry-out.ts` has what saves each, and its undo. */
 export type Deed =
   | { do: "plan"; plan: NewPlan }

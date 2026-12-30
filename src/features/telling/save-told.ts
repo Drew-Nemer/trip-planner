@@ -1,3 +1,4 @@
+import { sendOnce } from "@/components/send-once";
 import { type StayToFill, stayToFill } from "@/features/add-plan/stay-to-fill";
 import { sayReached } from "@/features/leaving/kept-taps";
 import { tick } from "@/features/offline/tick-store";
@@ -26,7 +27,13 @@ export async function saveTold(
   const { deeds, taps } = deedsFor(steps, leg);
   const did: CarriedOut =
     deeds.length > 0
-      ? await carryOut(spaceKey, tripId, deeds)
+      ? await sendOnce(tripId, deeds, (ids) =>
+          carryOut(
+            spaceKey,
+            tripId,
+            deeds.map((deed, at) => ({ ...deed, as: ids[at] })),
+          ),
+        )
       : { ok: true, done: [], toTick: [] };
   if (!did.ok) return { error: did.error };
 

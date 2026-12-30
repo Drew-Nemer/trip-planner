@@ -30,7 +30,8 @@ import { forLeg, type Leg, legOf, placeOf } from "@/features/packing/leg";
 import { listPackingItems } from "@/features/packing/queries";
 import { addTodo, deleteTodo } from "@/features/todos/actions";
 import { getTrip } from "@/features/trips/queries";
-import type { Deed, ToWear } from "./deeds";
+import { db, unwrap } from "@/lib/db";
+import type { Deed, SentDeed, ToWear } from "./deeds";
 
 type On = { spaceKey: string; tripId: string };
 
@@ -47,7 +48,8 @@ type Dressed = Pick<ToWear, "on" | "off"> & {
 type Was = {
   plan: Inserted;
   change: PlanBefore;
-  drop: RemovedPlan;
+  /** Null when it was off the plan already. */
+  drop: RemovedPlan | null;
   pack: Packed;
   get: string[];
   place: { leg: Leg; places: ReturnType<typeof placeOf>[] };
@@ -58,7 +60,7 @@ type Was = {
 };
 
 type Do = Deed["do"];
-type DeedOf<One extends Do> = Extract<Deed, { do: One }>;
+type DeedOf<One extends Do> = Extract<Deed, { do: One }> & { as?: string };
 
 /** A deed that was done, with what takes it back. */
 export type DoneDeed = { [One in Do]: { do: One; was: Was[One] } }[Do];
@@ -103,7 +105,8 @@ const CARRY: {
   };
 } = {
   plan: {
-    save: ({ spaceKey, tripId }, { plan }) => addPlan(spaceKey, tripId, plan),
+    save: ({ spaceKey, tripId }, { plan, as }) =>
+      addPlan(spaceKey, tripId, plan, as),
     undo: ({ spaceKey, tripId }, was) => takeBack(spaceKey, tripId, was),
   },
   change: {
@@ -117,8 +120,15 @@ const CARRY: {
     },
   },
   drop: {
-    save: ({ spaceKey }, { id }) => removePlan(spaceKey, id),
-    undo: ({ spaceKey }, was) => restorePlan(spaceKey, was),
+    save: async ({ spaceKey }, { id }) => {
+      const there = unwrap(
+        await db(spaceKey).from("activities").select("id").eq("id", id),
+      );
+      return there.length > 0 ? removePlan(spaceKey, id) : null;
+    },
+    undo: async ({ spaceKey }, was) => {
+      if (was) await restorePlan(spaceKey, was);
+    },
   },
   pack: {
     save: ({ spaceKey, tripId }, { who, to }) =>
@@ -157,12 +167,12 @@ const CARRY: {
     undo: ({ spaceKey }, was) => packing.setComing(spaceKey, isLeft(was), true),
   },
   wear: {
-    save: async (trip, { look, to, who, on, off, made }, done) => {
+    save: async (trip, { look, to, who, on, off, made, as }, done) => {
       const { spaceKey, tripId } = trip;
       const was: Dressed = {
         id:
           look?.id ??
-          (await addOutfit(spaceKey, tripId, outfitFor(to, done), who, "")),
+          (await addOutfit(spaceKey, tripId, outfitFor(to, done), who, "", as)),
         choice: look?.choice ?? null,
         isNew: look === null,
         on,
@@ -202,8 +212,8 @@ const CARRY: {
     undo: ({ spaceKey }, { id, ...was }) => setPieceLook(spaceKey, id, was),
   },
   todo: {
-    save: ({ spaceKey, tripId }, { title, due }) =>
-      addTodo(spaceKey, tripId, title, due),
+    save: ({ spaceKey, tripId }, { title, due, as }) =>
+      addTodo(spaceKey, tripId, title, due, as),
     undo: async ({ spaceKey }, was) => {
       if (was) await deleteTodo(spaceKey, was);
     },
@@ -239,7 +249,7 @@ export async function undoAll(on: On, done: DoneDeed[]) {
  */
 export async function doAll(
   on: On,
-  deeds: Deed[],
+  deeds: SentDeed[],
 ): Promise<{ done: DoneDeed[]; toTick: string[] }> {
   const done: DoneDeed[] = [];
   const ticked: string[] = [];
