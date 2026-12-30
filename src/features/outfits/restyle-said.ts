@@ -9,7 +9,7 @@ import { type Restyled, styledAs } from "./croquis/restyle";
 import { slotByName, slotFor } from "./garments";
 
 const FILLERS =
-  /^(?:(?:u+m+|u+h+|hey|oh|so|well|no|wait|sorry|actually|maybe|please|okay|ok|now|and|then|also|just|(?:can|could|would) (?:you|we)|let['’]?s|i(?: want|['’]d like) (?:you )?to)[,\s]+)+/i;
+  /^(?:(?:u+m+|u+h+|hey|oh|so|well|no|wait|sorry|actually|maybe|please|okay|ok|now|and|then|also|just|(?:can|could|would) (?:you|we)|let['’]?s)[,\s]+)+/i;
 const AFTER =
   /(?:\s+instead of .+|[,\s]+(?:please|instead|now|then|thanks|thank you|actually))+$|[\s.!?]+$/i;
 
@@ -19,25 +19,13 @@ const THE =
 const IT = /^(?:it|them|this|that|these|those)(?: one)?$/i;
 const PIECE = `(?:${THE} .+?|it|them|this|that|these|those)`;
 
-const LOOKS = [
-  /^(?:make|turn|change|paint)\s+(.+)$/i,
-  new RegExp(`^(?:can|could|should|may)\\s+(${PIECE})\\s+be\\s+(.+)$`, "i"),
-  // "I want the velvet dress" is one to add.
-  new RegExp(
-    `^i(?: want| need|['’]d like)\\s+(${PIECE})\\s+(?:to be|to look|in)\\s+(.+)$`,
-    "i",
-  ),
-  new RegExp(
-    `^(${PIECE})\\s+(?:is|are|should be|(?:has|have|needs?|ought) to be)\\s+(.+)$`,
-    "i",
-  ),
-];
-const TAKES_OFF =
-  /^(?:take|get)\s+off\s+(.+)$|^(?:take|get)\s+(.+?)\s+off$|^(?:remove|delete|lose)\s+(.+)$/i;
+/** Only these words touch what is there. Everything else is a new piece. */
+const MAKE = /^(?:make|turn|change|paint)\s+(.+)$/i;
+const TAKES_OFF = /^take\s+off\s+(.+)$|^take\s+(.+?)\s+off$|^remove\s+(.+)$/i;
 
 /** Another piece it is said of, or another thing to do. */
 const NEXT = new RegExp(
-  `(?:\\s*,)?\\s+(?:and|then|but)\\s+(?=(?:then |also )?(?:${THE}|make|turn|change|take|remove|delete|add|put)\\s)|\\s*[,;]\\s*(?=(?:${THE}|make|turn|change|take|remove|delete|add|put)\\s)`,
+  `(?:\\s*,)?\\s+(?:and|then|but)\\s+(?=(?:then |also )?(?:${THE}|make|turn|change|take|remove|add|put)\\s)|\\s*[,;]\\s*(?=(?:${THE}|make|turn|change|take|remove|add|put)\\s)`,
   "i",
 );
 /** Before the words for how it looks: "to black", "look red", "a bit longer". */
@@ -53,6 +41,10 @@ const NOT_YET = "Nothing changed yet.";
 
 type Meant = { id: string; was: string } & Restyled;
 export type Said = { restyled: Meant[]; off: PackingItem[] } | { why: string };
+
+/** Where it goes or when it is worn, which says nothing of how it looks. */
+const NO_LOOK =
+  /\b(?:there|here|for|at|bags?|(?:suit)?case|carry-?on|closet|list|too|tonight|tomorrow|\w+day)\b/i;
 
 type Closet = {
   worn: PackingItem[];
@@ -94,7 +86,11 @@ function restyle(
   let found: PackingItem | undefined;
   for (let many = words.length - 1; many > 0; many--) {
     const as = words.slice(many).join(" ").replace(LEAD, "");
-    for (const piece of called(words.slice(0, many).join(" "), closet)) {
+    // "The red sweater" is no other red thing: what it is has to be said.
+    const what = words.slice(0, many);
+    if (!IT.test(what.join(" ")) && !what.some((word) => slotByName(word)))
+      continue;
+    for (const piece of called(what.join(" "), closet)) {
       const slot = slotFor(piece);
       // "Black and white boots" with it: whose is the black?
       const [, other] =
@@ -102,7 +98,9 @@ function restyle(
       const goes = other && slotByName(other);
       if (goes && goes !== slot)
         return { why: `${NOT_YET} One piece at a time, please.` };
-      const next = styledAs({ ...piece, slot }, as.replace(/\s+ones?$/i, ""));
+      const next =
+        !NO_LOOK.test(as) &&
+        styledAs({ ...piece, slot }, as.replace(/\s+ones?$/i, ""));
       if (next) return { id: piece.id, was: piece.name, as, ...next };
       found ??= piece;
     }
@@ -129,11 +127,11 @@ export function restyleSaid(text: string, closet: Closet): Said | null {
       .replace(AFTER, "")
       .replace(AFTER, "");
     const [, ...taken] = said.match(TAKES_OFF) ?? [];
-    const looks = LOOKS.map((way) => said.match(way)).find(Boolean);
+    const looks = said.match(MAKE);
     const isNext = doing && isThere.test(said);
     const what = (
       taken.find(Boolean) ??
-      looks?.slice(1).join(" ") ??
+      looks?.[1] ??
       (isNext ? said : "")
     ).replace(THE_COLOR, "");
     if (!what) {
