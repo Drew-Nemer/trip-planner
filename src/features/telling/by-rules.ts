@@ -67,6 +67,9 @@ const isIn = (things: string, bag?: string): Meaning => ({
   isPacked: true,
 });
 
+/** "Pack my bags" is something to do, and no bags to bring. */
+const BAGS =
+  "(?:for|(?:(?:all|my|our|the|of|up) )*(?:bags?|suitcases?|luggage|things|stuff|everything))\\b(?!,| and| in)";
 /** Tried in this order, so "don't forget" is packing and not forgetting. */
 const ASKINGS: Asking[] = [
   ...WORN,
@@ -74,13 +77,13 @@ const ASKINGS: Asking[] = [
   // To pack.
   [
     on(
-      `(?:need|have|want|got|going|remember|don't (?:let me )?forget|do not forget|make sure|remind me)(?: me)? (?:to )?(?:pack|bring) (.+?)(?: in(?:to)? ${OUR} (.+))?`,
+      `(?:need|have|want|got|going|remember|don't (?:let me )?forget|do not forget|make sure|remind me)(?: me)? (?:to )?(?:pack (?!up\\b|${BAGS})|bring )(.+?)(?: in(?:to)? ${OUR} (.+))?`,
     ),
     (things, bag) => [packs(things, bag)],
   ],
   [
     on(
-      `(?:pack|packing|bring|bringing) (?!up\\b)(.+?)(?: in(?:to)? ${OUR} (.+))?`,
+      `(?:(?:pack|packing) (?!up\\b|${BAGS})|(?:bring|bringing) )(.+?)(?: in(?:to)? ${OUR} (.+))?`,
     ),
     (things, bag) => [packs(things, bag)],
   ],
@@ -404,7 +407,10 @@ function belongs(
   const was = signsIn(before.said, around);
   // "Wake up at 7 and have breakfast" is one morning, and one hour.
   const [lastStep = ""] = before.said.split(/\s*,\s*|\s+and\s+/).slice(-1);
-  if (isStep(lastStep.replace(/\s+at \d.*$/, "")) && MORNING.test(part)) {
+  const step = lastStep
+    .replace(/^(?:(?:so|on)\s+)*\w+day\s+(?:morning\s+)?/i, "")
+    .replace(/\s+at \d.*$/, "");
+  if (isStep(step) && MORNING.test(part)) {
     return !(now.hour && was.hour) && !now.startsWithDay;
   }
   // Pictures belong to the ride they are taken on, and not to the way back.

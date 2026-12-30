@@ -140,3 +140,32 @@ export function Pick({
     </button>
   );
 }
+
+/** What a line is for when it isn't being changed: call it, go there. */
+export function Go({
+  href,
+  label,
+  children,
+}: {
+  href: string;
+  label: string;
+  children: ReactNode;
+}) {
+  const isWeb = /^https?:/i.test(href);
+  return (
+    <a
+      href={href}
+      aria-label={label}
+      {...(isWeb && { target: "_blank", rel: "noreferrer" })}
+      className="press ml-2 flex h-11 shrink-0 items-center rounded-[14px] bg-[#302c7c]/8 px-3.5 text-[15px] font-bold text-[#302c7c] hover:bg-[#302c7c]/14 max-[359px]:px-2 max-[359px]:text-sm"
+    >
+      {children}
+    </a>
+  );
+}
+
+/** "12 Elm Street" and "Springfield, MA 01103": what is looked for comes first. */
+export function inTwoLines(address: string): [string, string] {
+  const [first, ...rest] = address.split(/,\s*/);
+  return [first, rest.join(", ")];
+}

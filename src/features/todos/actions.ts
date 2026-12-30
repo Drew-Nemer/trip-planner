@@ -1,12 +1,12 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { z } from "zod";
 import { bothNotes } from "@/features/outfits/both-notes";
 import { getTrip } from "@/features/trips/queries";
 import type { Todo } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { day, id, text } from "@/lib/forms";
+import { refresh } from "@/lib/refresh";
 
 /** Adds one thing to do, and returns its id so it can be taken back. */
 export async function addTodo(

@@ -336,7 +336,8 @@ export const change: Way<"change"> = ({ what, to }, said, facts, before) => {
   // "Lunch is now at 1", and there was no lunch yet.
   const asNew = { title: what, day: around.near, start_time: null };
   const time = IT.test(what) ? null : newTime(to, asNew, around);
-  if (!time || plans.length === 0) return noPlan(what);
+  const isMeal = IS_MEAL.test(what);
+  if (!time || (plans.length === 0 && !isMeal)) return noPlan(what);
   const line = `${what.replace(/^(?:the|our|my)\s+/i, "")} ${to}`;
   return plan({ do: "plan", line }, said, facts, before);
 };

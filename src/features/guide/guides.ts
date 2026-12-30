@@ -73,6 +73,8 @@ export const MARKERS = [
   "outfit-undressed",
   /** A bag among all of them, which a tap opens. */
   "bag",
+  /** "See what to bring", while nothing is on the packing list. */
+  "what-to-bring",
   /** The + on Packing. */
   "packing-add",
   /** The View button at the top of Packing. */
@@ -127,7 +129,7 @@ export const TOUR: Guide = {
       target: "plan-paste",
       area: "trip",
       title: "Say it, and it’s planned",
-      body: "Type “Fri dinner 7pm” here. Not sure yet? End it with a question mark.",
+      body: "Type it or say it in your own words, like “Dinner Friday at 7”. Not sure yet? End it with a question mark.",
     },
     {
       target: "outfits-add",
@@ -164,8 +166,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-paste",
         area: "trip",
-        title: "Tap here and type it",
-        body: "“Fri dinner 7pm” gives the day, the time and the kind of plan. The buttons under it show what was read. Tap one to change it.",
+        title: "Tap here and type or say it",
+        body: "What, which day, what time: “Dinner Friday at 7”. Leave one out, and it asks you. The buttons under it show what was read. Tap one to change it.",
       },
       {
         target: "plan-add",
@@ -177,6 +179,30 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Know more already?",
         body: "Tap the plan in its day. Where it is, a booking number, a website, notes. All optional.",
+      },
+    ],
+  },
+  {
+    id: "one-or-several",
+    title: "One plan or several?",
+    summary: "What counts as one plan",
+    group: "trip",
+    steps: [
+      {
+        target: "plan-paste",
+        area: "trip",
+        title: "Small steps can stay together",
+        body: "“Wake up, get ready, get breakfast” is fine as one plan. It gets a short name, and the steps are kept in its note.",
+      },
+      {
+        area: "trip",
+        title: "A new time makes a new plan",
+        body: "So does another day, or a ride somewhere. Say them all in one go, and you get a list to look over before anything is saved.",
+      },
+      {
+        area: "trip",
+        title: "It’s one after all?",
+        body: "Tap Keep as one plan under the list, where it’s offered. Or leave a line out. Both ways are fine, it’s your trip.",
       },
     ],
   },
@@ -293,19 +319,24 @@ export const HOW_TOS: Guide[] = [
   {
     id: "stay",
     title: "Add where you’re staying",
-    summary: "With check-in and check-out times",
+    summary: "Check-in, check-out and the booking",
     group: "trip",
     steps: [
       {
-        target: "plan-add",
-        area: "plan",
-        title: "Tap the plus on arrival day",
-        body: "Type the name of the place. If the picture beside it isn’t a house, tap it and choose Stay.",
+        target: "plan-paste",
+        area: "trip",
+        title: "Say where, and until when",
+        body: "“Pine Lodge Friday to Sunday” gives check-in and check-out at once, no hour needed. No bed or house beside it? Tap the picture and choose Stay.",
       },
       {
-        area: "plan",
-        title: "Set check-in and check-out",
-        body: "Each day then starts from where you’re staying, and the last one says when to check out. Don’t know the hour yet? Tap + Time there later.",
+        area: "trip",
+        title: "Tap it for all there is to know",
+        body: "Check-in and check-out, the address, phone, website and your notes, like the wifi or a door code. Tap what isn’t there yet to add it.",
+      },
+      {
+        area: "trip",
+        title: "Is it booked?",
+        body: "Say so there, with the number if you have one. Or paste the confirmation with the plus, and it fills in this stay.",
       },
     ],
   },
@@ -820,6 +851,25 @@ export const HOW_TOS: Guide[] = [
         area: "outfits",
         title: "Tap the plus on a shelf",
         body: "The look goes there, with no plan needed. To move it earlier or later, open it and tap its name at the top.",
+      },
+    ],
+  },
+  {
+    id: "what-to-bring",
+    title: "See what to bring",
+    summary: "A list for your plans and the weather",
+    group: "packing",
+    steps: [
+      {
+        target: "what-to-bring",
+        area: "packing",
+        title: "While your list is empty",
+        body: "Tap See what to bring on this page. It goes by your plans, the weather and how long you stay.",
+      },
+      {
+        area: "packing",
+        title: "Cross off, then add the rest",
+        body: "The X takes a thing out. The button at the bottom adds what most people bring in one go, and Undo takes it all back. Or tap things one by one.",
       },
     ],
   },

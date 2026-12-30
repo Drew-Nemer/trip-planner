@@ -1,6 +1,5 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { after } from "next/server";
 import type { Point } from "@/features/travel/distance";
 import { locateTrip } from "@/features/travel/locate-trip";
@@ -8,6 +7,7 @@ import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { deletedMeanwhile, id, point, time } from "@/lib/forms";
+import { refresh } from "@/lib/refresh";
 import {
   endedBy,
   type PlanBefore,
