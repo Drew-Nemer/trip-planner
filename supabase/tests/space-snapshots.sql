@@ -80,6 +80,9 @@ update public.trip_bags set inside = '00000000-0000-0000-0000-000000000121' wher
 update public.packing_items set bag_id = '00000000-0000-0000-0000-000000000121' where name = 'Socks' and space_id = :a;
 insert into public.quiet_checks (trip_id, space_id, key) values
   ('00000000-0000-0000-0000-0000000000c1', :a, 'clash:2027-01-01:00000000-0000-0000-0000-0000000000d1');
+insert into public.deleted_plans (id, space_id, trip_id, plan, outfits) values
+  ('00000000-0000-0000-0000-0000000000d2', :a, '00000000-0000-0000-0000-0000000000c1',
+   '{"id": "00000000-0000-0000-0000-0000000000d2", "title": "Slow brunch", "day": "2027-01-02"}', '{00000000-0000-0000-0000-0000000000f1}');
 
 -- Household B, which must never show up in A's copy or be changed by a restore.
 insert into public.people (space_id, name) values (:b, 'Priya');
@@ -144,6 +147,8 @@ create function pg_temp.shape() returns jsonb language sql as $$
     'in_bags', (select jsonb_agg(jsonb_build_array(i.name, b.name) order by i.name) from public.packing_items i join public.bags b on b.id = i.bag_id),
     -- The plan a quiet check names still is the plan it was about.
     'quiet_checks', (select jsonb_agg(jsonb_build_array(t.name, x.title)) from public.quiet_checks q join public.trips t on t.id = q.trip_id join public.activities x on q.key like '%' || x.id || '%'),
+    -- What a deleted plan needs to come back still names itself and its look.
+    'deleted_plans', (select jsonb_agg(jsonb_build_array(t.name, d.plan ->> 'title', d.plan ->> 'id' = d.id::text, o.name)) from public.deleted_plans d join public.trips t on t.id = d.trip_id join public.outfits o on o.id = any (d.outfits)),
     'travel_legs', (select jsonb_agg(jsonb_build_array(origin, destination, minutes) order by origin) from public.travel_legs),
     'pets', (select jsonb_agg(jsonb_build_array(name, kind) order by name) from public.pets),
     'pet_items', (select jsonb_agg(jsonb_build_array(p.name, i.name, i.list) order by i.name) from public.pet_items i join public.pets p on p.id = i.pet_id),
@@ -156,8 +161,8 @@ $$;
 select pg_temp.be('anon', :keyA);
 select pg_temp.check('a copy holds exactly these tables (a new table? see the top of this file)', (
   select array_agg(t order by t) = array[
-    'activities', 'bags', 'outfit_activities', 'outfit_items', 'outfits',
-    'packing_items', 'people', 'pet_items', 'pets', 'quiet_checks', 'stops',
+    'activities', 'bags', 'deleted_plans', 'outfit_activities', 'outfit_items',
+    'outfits', 'packing_items', 'people', 'pet_items', 'pets', 'quiet_checks', 'stops',
     'todos', 'travel_legs', 'trip_bags', 'trip_pet_checks', 'trip_pets',
     'trips'
   ] from private.backup_tables() t));
@@ -220,7 +225,7 @@ create function pg_temp.the_trip(copy jsonb) returns jsonb language sql as $$
   select jsonb_object_agg(k, copy -> 'tables' -> k) from unnest(array[
     'trips', 'stops', 'activities', 'packing_items', 'todos', 'outfits',
     'outfit_items', 'outfit_activities', 'trip_pets', 'trip_pet_checks',
-    'trip_bags', 'quiet_checks']) k
+    'trip_bags', 'quiet_checks', 'deleted_plans']) k
 $$;
 select pg_temp.check('rows still in use cannot be added a second time', pg_temp.refused($$select public.add_from_copy(pg_temp.the_trip(copy)) from pg_temp.kept where name = 'a'$$));
 select pg_temp.check('a trip that is still there cannot come back a second time', pg_temp.refused($$select public.add_from_copy(jsonb_build_object('trips', copy -> 'tables' -> 'trips')) from pg_temp.kept where name = 'a'$$));
