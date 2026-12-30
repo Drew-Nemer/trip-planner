@@ -17,7 +17,6 @@ const FILLERS = new Set(
  */
 const IN_TITLE = 3;
 const IN_ALSO = 2;
-const IN_SUMMARY = 1;
 /** On top, for the very word that was typed and not only its beginning. */
 const TO_THE_LETTER = 0.5;
 
@@ -51,16 +50,13 @@ function findIn(text: string, typed: string) {
   return at < 0 ? null : { at, bonus: 0 };
 }
 
-/** How plainly a guide is about a word: every place it stands in. 0 when it isn't. */
+/** How plainly a guide is about a word, by its title and its everyday words. */
 function weigh(guide: Guide, typed: string): number {
   const title = findIn(guide.title, typed);
   const also = findIn(guide.also, typed);
-  if (!title && !also) return 0;
-  const summary = findIn(guide.summary, typed);
   return (
     (title ? IN_TITLE + title.bonus : 0) +
-    (also ? IN_ALSO + also.bonus + 1.5 / (also.at + 1) : 0) +
-    (summary ? IN_SUMMARY + summary.bonus : 0)
+    (also ? IN_ALSO + also.bonus + 1.5 / (also.at + 1) : 0)
   );
 }
 

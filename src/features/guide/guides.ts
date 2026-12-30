@@ -233,7 +233,7 @@ export const HOW_TOS: Guide[] = [
     id: "paste",
     title: "Paste a confirmation",
     summary: "A booking email becomes plans",
-    also: "import flight airline train hotel ticket reservation screenshot photo picture pdf gmail forward copy",
+    also: "import flight email booking airline train hotel ticket reservation screenshot photo picture pdf gmail forward copy",
     group: "trip",
     steps: [
       {
@@ -565,7 +565,7 @@ export const HOW_TOS: Guide[] = [
     id: "walk-path",
     title: "Walk through the trip",
     summary: "What’s next, and what you’ll wear there",
-    also: "road trail whole overview now building figure",
+    also: "path road trail whole overview now building figure",
     group: "trip",
     steps: [
       {
@@ -651,7 +651,7 @@ export const HOW_TOS: Guide[] = [
     id: "bookings",
     title: "Show a ticket at the desk",
     summary: "Every booking number in one place",
-    also: "number confirmation code reservation barcode qr boarding pass flight train hotel",
+    also: "booking number confirmation code reservation barcode qr boarding pass flight train hotel",
     group: "trip",
     steps: [
       {
@@ -869,7 +869,7 @@ export const HOW_TOS: Guide[] = [
     id: "pack-look",
     title: "Pack an outfit while you dress",
     summary: "Into the small suitcase beside the figure",
-    also: "look clothes",
+    also: "look clothes suitcase bag",
     group: "outfits",
     steps: [
       {
