@@ -41,7 +41,8 @@ export function CalendarLink({ path }: { path: string }) {
       </p>
       <p className="mt-2 text-sm text-muted-foreground">
         How soon a change shows is up to the Calendar app. Nothing you do there
-        changes the trip.
+        changes the trip. The calendar holds your private link, so don’t share
+        that calendar with anyone who isn’t coming along.
       </p>
       <a
         href={host ? `webcal://${host}${path}` : path}

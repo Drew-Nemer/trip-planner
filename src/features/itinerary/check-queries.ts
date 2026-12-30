@@ -6,7 +6,7 @@ import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getDrives, getPlanTimings } from "@/features/travel/queries";
 import { getTrip } from "@/features/trips/queries";
 import type { Activity } from "@/lib/database.types";
-import { db, unwrap } from "@/lib/db";
+import { db, unwrapOrNone } from "@/lib/db";
 import { visitorNow } from "@/lib/visitor-clock";
 import { apart, goersIn } from "./goers";
 import { isPlanOver } from "./over";
@@ -14,13 +14,17 @@ import { listActivities } from "./queries";
 import { toMinutes } from "./slots";
 import { checkTrip } from "./trip-check";
 
-/** The problems somebody has said are fine, by their key. */
+/**
+ * The problems somebody has said are fine, by their key. When they can't be
+ * read, those show again until the next load, which beats no page at all.
+ */
 async function listQuietChecks(
   spaceKey: string,
   tripId: string,
 ): Promise<ReadonlySet<string>> {
-  const rows = unwrap(
+  const rows = unwrapOrNone(
     await db(spaceKey).from("quiet_checks").select("key").eq("trip_id", tripId),
+    "Quiet checks",
   );
   return new Set(rows.map(({ key }) => key));
 }

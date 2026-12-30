@@ -83,6 +83,20 @@ export function dropBox<T extends { box: Box }>(
   return best;
 }
 
+/**
+ * How far a piece has to go to count as carried. A finger is never quite
+ * still, so one that goes less far has only held it.
+ */
+const CARRIES = 12;
+
+/** Whether a piece picked up at `from` has gone anywhere by now. */
+export function hasGone(
+  from: { x: number; y: number },
+  at: { x: number; y: number },
+): boolean {
+  return Math.hypot(at.x - from.x, at.y - from.y) >= CARRIES;
+}
+
 /** How far a slide toward a place has to go to count as putting it there. */
 export const SLIDE = 36;
 /** How straight it has to point there: within about 40 degrees. */

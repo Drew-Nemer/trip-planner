@@ -30,7 +30,7 @@ export async function readTripFacts(
     await Promise.all([
       listStops(spaceKey, tripId),
       listActivities(spaceKey, tripId),
-      getPlanTimings(spaceKey, tripId),
+      getPlanTimings(spaceKey, tripId, true),
       listPeople(spaceKey),
       getOutfitLinks(spaceKey, tripId),
       listPackingItems(spaceKey, tripId),

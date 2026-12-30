@@ -506,7 +506,7 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-zoom",
         area: "path",
-        title: "Come closer with the plus",
+        title: "Tap a day’s sign, or the plus",
         body: "Each day is a scene of its own. Swipe sideways for the next one, or tap its name at the top.",
       },
       {
@@ -531,7 +531,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-zoom",
         area: "path",
         title: "Step back with the minus",
-        body: "The whole trip is one road then. Tap a building and you walk there, and its plan opens.",
+        body: "The whole trip is one road then. The day named at its far end takes you on. Tap a building and you walk there, and its plan opens.",
       },
       {
         target: "path-strip",

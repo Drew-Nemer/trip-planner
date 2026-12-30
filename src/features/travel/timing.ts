@@ -198,15 +198,17 @@ function reachedFrom<Usable extends Activity>(
  * True for a plan that is the journey itself, made at the traveller's own
  * pace: "Drive to the coast" at ten sets off at ten. Its place, if it has
  * one, is where it ends, so there is no journey to it. A train is different:
- * its place is the station, which has to be reached first. "Arrive in Dorset"
- * at three sets off long before three.
+ * its place is the station, which has to be reached first. "Drive home" from
+ * nine to one is one too: it says itself when they set off and arrive. "Arrive
+ * in Dorset" at three is not: it sets off long before three.
  */
 export function isTheJourney(activity: Activity): boolean {
   const mode = modeOf(activity);
   return (
     activity.category === "travel" &&
     activity.start_time !== null &&
-    !isReturn(activity) &&
+    (!isReturn(activity) ||
+      (activity.goes_to === "home" && activity.end_time !== null)) &&
     !isArrival(activity) &&
     mode !== null &&
     TRAVEL_MODES[mode].ownPace

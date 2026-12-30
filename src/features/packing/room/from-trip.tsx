@@ -7,10 +7,8 @@ import type { Person } from "@/lib/database.types";
 import { addThings } from "../actions";
 import { OfferChip } from "../ready-lists";
 import { usePacking } from "../selection";
+import { SOUVENIRS } from "../souvenirs";
 import { useRoom } from "./view-state";
-
-/** What people mostly bring back, for one tap. */
-const STARTERS = ["Souvenir", "Gift", "New clothes", "Food or drink"];
 
 /**
  * Adds what was got on the trip. It goes only on the list for going home, so
@@ -64,7 +62,7 @@ export function FromTrip({
             It goes only on the list for going home.
           </p>
           <ul aria-live="polite" className="flex flex-wrap gap-2">
-            {[...have, ...STARTERS.filter((name) => !have.includes(name))].map(
+            {[...have, ...SOUVENIRS.filter((name) => !have.includes(name))].map(
               (name) => (
                 <li key={name}>
                   <OfferChip

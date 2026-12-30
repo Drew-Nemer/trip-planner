@@ -86,6 +86,8 @@ export type Draft = {
   when: When | null;
   /** In minutes, or null for a moment and for a plan with no end. */
   length: number | null;
+  /** That was typed or picked, and is not only what is usual. */
+  isLengthSaid: boolean;
   /** The day a stay ends. */
   until: string | null;
   /** When they check out then, in minutes, if that was said. */
@@ -197,7 +199,10 @@ export function readDraft(
   const day =
     picks.day !== undefined
       ? picks.day
-      : (read?.day ?? from?.day ?? around.near);
+      : (nightAfter(read?.day, hour, text, around.days) ??
+        read?.day ??
+        from?.day ??
+        around.near);
   // A gap belongs to its own day: on another one it says nothing.
   const gap = from?.day === day ? from : null;
 
@@ -257,12 +262,13 @@ export function readDraft(
     if (usual === null || room === null || room < QUARTER) return usual;
     return Math.min(usual, room);
   };
-  const length =
-    !isTimed || category === "lodging"
-      ? null
-      : picks.length !== undefined
-        ? picks.length
-        : (typedLength() ?? usualUntil(when.at));
+  const isOver = isTimed && category !== "lodging";
+  const saidLength = picks.length !== undefined ? picks.length : typedLength();
+  const length = !isOver
+    ? null
+    : picks.length !== undefined
+      ? picks.length
+      : (saidLength ?? usualUntil(when.at));
 
   const stays = category === "lodging" && !CHECKING_OUT.test(title);
   const last = around.days.at(-1) ?? null;
@@ -312,6 +318,7 @@ export function readDraft(
     day,
     when,
     length,
+    isLengthSaid: isOver && saidLength !== null,
     until,
     out: until === null ? null : (picks.out ?? null),
     open: [
@@ -327,6 +334,20 @@ export function readDraft(
     arrives,
   };
 }
+
+/** "Friday night fireworks at midnight": by the clock that is Saturday. */
+export function nightAfter(
+  day: string | null | undefined,
+  hour: number | null,
+  text: string,
+  days: string[],
+): string | null {
+  if (!day || hour === null || hour >= DAWN || !NIGHT.test(text)) return null;
+  const next = addDays(day, 1);
+  return days.includes(next) ? next : null;
+}
+const DAWN = 5 * 60;
+const NIGHT = /\b(?:night|tonight|midnight)\b/i;
 
 /** "Afternoon tea" is a name, and says when all the same. */
 const PART_FIRST = /^(morning|afternoon|evening)\s/i;

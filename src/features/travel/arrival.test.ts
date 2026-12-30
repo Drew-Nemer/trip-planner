@@ -202,6 +202,12 @@ it("knows the coach's own time is not when to walk out of the door", () => {
   expect(dayAt(known, `${FRI}T09:31`).needs).toEqual([]);
   const { needs } = dayAt(known, `${FRI}T15:00`);
   expect(needs).toEqual(["Checked in?: Pine Lodge"]);
+  expect(dayAt(known, `${FRI}T08:00`).heading).toBe("Coach to Dorset, 9:30 AM");
+  // Named after its arrival, the hour has to say that it is the other one.
+  const named = { ...known, title: NAMED.title };
+  expect(dayAt(named, `${FRI}T08:00`).heading).toBe(
+    "Coach arrives in Dorset, Leaves 9:30 AM",
+  );
 });
 
 it("leaves the last look alone once nobody answered on the last day", () => {
