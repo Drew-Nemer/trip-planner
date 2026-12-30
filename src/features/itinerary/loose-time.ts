@@ -69,7 +69,7 @@ export function endAlone({
   if (start_time || !end_time || place_at === null) return null;
   const [hours, minutes] = end_time.split(":").map(Number);
   const end = hours * 60 + minutes;
-  return end > place_at ? end : 24 * 60;
+  return end >= place_at ? end : 24 * 60;
 }
 
 /**
