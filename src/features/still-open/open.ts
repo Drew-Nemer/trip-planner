@@ -44,12 +44,16 @@ export function stillOpen(
   return {
     about,
     words: "Not booked yet",
-    detail:
-      category === "travel" && !(start_time && end_time)
-        ? "When it leaves or gets in is open too"
-        : null,
+    detail: category === "travel" ? timesOpen(start_time, end_time) : null,
     key,
   };
+}
+
+/** Which of a journey's two times nobody has put in yet. */
+function timesOpen(leaves: string | null, getsIn: string | null) {
+  if (leaves && getsIn) return null;
+  if (leaves) return "When it gets in is open too";
+  return getsIn ? "When it leaves is open too" : "Its times are open too";
 }
 
 /** `stillOpen` for every plan that has something open, by the plan's id. */

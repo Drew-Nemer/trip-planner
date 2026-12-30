@@ -22,7 +22,6 @@ import { SLOW_MS, useLasting } from "@/components/use-lasting";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { addReadPlans } from "@/features/confirmations/actions";
-import { putBackPlans } from "@/features/itinerary/change-actions";
 import { pictureIn } from "@/features/photos/copied";
 import { mapLinkIn } from "@/features/places/map-link";
 import { type Hearing, hear } from "@/features/telling/actions";
@@ -34,8 +33,8 @@ import {
 } from "@/features/telling/by-rules";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
-import { takeBack } from "./actions";
 import styles from "./add-panel.module.css";
+import { savedBookings } from "./added-bookings";
 import {
   type Adds,
   type Asked,
@@ -512,31 +511,9 @@ export function AddPanel(to: AddingTo) {
             note={several.note}
             days={days}
             onAdd={async (plans) => {
-              const { added, filled } = await addReadPlans(
-                spaceKey,
-                tripId,
-                plans,
-              );
-              const number = added.length + filled.length;
+              const did = await addReadPlans(spaceKey, tripId, plans);
               setDone({
-                words:
-                  number === 0
-                    ? "Those were on your plan already"
-                    : `${number} ${number === 1 ? "plan is" : "plans are"} on your trip`,
-                undo:
-                  number > 0
-                    ? async () => {
-                        await putBackPlans(
-                          spaceKey,
-                          filled.flatMap(({ was }) => was),
-                        );
-                        if (added.length === 0) return;
-                        await takeBack(spaceKey, tripId, {
-                          did: "added",
-                          ids: added,
-                        });
-                      }
-                    : undefined,
+                ...savedBookings(spaceKey, tripId, did),
                 adds: "plan",
                 typed: "",
                 bringBack: () => {},

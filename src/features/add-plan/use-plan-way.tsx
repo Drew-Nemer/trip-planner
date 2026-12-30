@@ -4,7 +4,6 @@ import Image from "next/image";
 import { type ReactNode, useMemo, useState } from "react";
 import { addReadPlans } from "@/features/confirmations/actions";
 import type { ReadPlan } from "@/features/confirmations/read";
-import { putBackPlans } from "@/features/itinerary/change-actions";
 import { looseTimeStart, readByAMeal } from "@/features/itinerary/loose-time";
 import { type KnownPlace, knownPlaces } from "@/features/places/known";
 import { useSuggestedPlaces } from "@/features/places/use-suggested";
@@ -13,6 +12,7 @@ import { asLine } from "@/features/telling/spoken";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
 import { addPlan, takeBack } from "./actions";
+import { savedBookings } from "./added-bookings";
 import type { ShownDraft, Start } from "./adding";
 import { bookedDraft, bookingFrom, picksFrom } from "./booking";
 import type { Around } from "./day-in-line";
@@ -151,24 +151,10 @@ export function usePlanWay({
 
   const save = async () => {
     if (booking) {
-      const { added, filled } = await addReadPlans(spaceKey, tripId, [
+      const did = await addReadPlans(spaceKey, tripId, [
         bookingFrom(booking, draft),
       ]);
-      // The hotel she had planned already now has its booking.
-      if (filled.length > 0) {
-        const [{ title, was }] = filled;
-        return {
-          words: `Filled in ${title}`,
-          undo: () => putBackPlans(spaceKey, was),
-        };
-      }
-      return added.length > 0
-        ? {
-            words: addedWords(draft),
-            undo: () =>
-              takeBack(spaceKey, tripId, { did: "added", ids: added }),
-          }
-        : { words: `${draft.title} was on your plan already` };
+      return savedBookings(spaceKey, tripId, did, addedWords(draft));
     }
     const added = await addPlan(spaceKey, tripId, newPlanFrom(draft));
     return {
