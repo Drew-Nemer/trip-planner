@@ -57,6 +57,18 @@ it("sends the same thing again under the id it had, also after a reload", async 
   expect(await send([COCOA])).toEqual(first);
 });
 
+it("knows the id when the phone forgot what it had stored", async () => {
+  const first = await lose([COCOA]);
+  // An iPhone that stops the app's network before it wrote this down.
+  stored.clear();
+  // In another household the same words are something else.
+  vi.stubGlobal("location", { pathname: "/s/theirs/t/trip" });
+  expect(await send([COCOA])).not.toEqual(first);
+  vi.stubGlobal("location", { pathname: "/s/ours/t/trip" });
+  expect(await send([COCOA])).toEqual(first);
+  expect(await send([COCOA])).not.toEqual(first);
+});
+
 it("takes the same thing as a new one once the first was answered", async () => {
   const first = await send([COCOA]);
   expect(await send([COCOA])).not.toEqual(first);

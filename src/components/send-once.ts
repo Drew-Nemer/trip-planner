@@ -1,5 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
-import { dropTyped, keepTyped, readTyped } from "./kept-typing";
+import { dropTyped, keepTyped, nameOf, readTyped } from "./kept-typing";
 import { gaveUpSince } from "./save-failed";
 
 /** Something new that was sent, and the id it is saved under. */
@@ -11,16 +11,31 @@ const MOST = 300;
 
 const nameFor = (tripId: string) => `unanswered-${tripId}`;
 
-function unanswered(tripId: string): Sent[] {
+/**
+ * The same, for as long as this page is open. An iPhone writes its storage a
+ * moment later, and forgets it when it stops the app's network just then. A
+ * private window may store nothing at all.
+ */
+const inMemory = new Map<string, Sent[]>();
+
+function stored(tripId: string): Sent[] {
   try {
-    const kept: Sent[] = JSON.parse(readTyped(nameFor(tripId))?.text ?? "[]");
-    return kept.filter(({ at }) => Date.now() - at < LASTS_MS);
+    return JSON.parse(readTyped(nameFor(tripId))?.text ?? "[]");
   } catch {
     return [];
   }
 }
 
+function unanswered(tripId: string): Sent[] {
+  const here = inMemory.get(nameOf(nameFor(tripId))) ?? [];
+  const isHere = new Set(here.map(({ id }) => id));
+  return [...stored(tripId).filter(({ id }) => !isHere.has(id)), ...here]
+    .filter(({ at }) => Date.now() - at < LASTS_MS)
+    .sort((one, other) => one.at - other.at);
+}
+
 function keep(tripId: string, sent: Sent[]) {
+  inMemory.set(nameOf(nameFor(tripId)), sent.slice(-MOST));
   if (sent.length === 0) return dropTyped(nameFor(tripId));
   keepTyped(nameFor(tripId), JSON.stringify(sent.slice(-MOST)));
 }
