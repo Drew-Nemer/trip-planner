@@ -82,9 +82,7 @@ export function SavedText({
   // it may also be their own change, of which the page hears only later.
   const [isTheirs] = useState(before !== null && before.was !== (value ?? ""));
   const [typed, setTyped] = useState(
-    (isTheirs ? null : before?.text) ??
-      // More about it goes on a line of its own, not onto the end of the last.
-      (lines && leads && value ? `${value}\n` : (value ?? "")),
+    (isTheirs ? null : before?.text) ?? value ?? "",
   );
   const [failed, setFailed] = useState(false);
   const latest = useRef(typed);
