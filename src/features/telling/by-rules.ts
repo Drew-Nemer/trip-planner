@@ -446,11 +446,12 @@ const ASKINGS: Asking[] = [
     (what, to) => [{ do: "change", what, to }],
   ],
   [
-    /^(?:move|push|shift|bump|slide|make(?! (?:(?:my|our|the) )?way\b)) (.+?)(?: (?:back|out))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: later)?)$/i,
+    /^(?:move|push|shift|bump|slide|make(?! (?:(?:my|our|the) )?way\b)) (?!.* (?:up|forward) (?:by )?(?:an?|half|\d+|two|three)\b)(.+?)(?: (?:back|out))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: later)?)$/i,
     (what, by) => [
       { do: "change", what, to: / later$/i.test(by) ? by : `${by} later` },
     ],
   ],
+  // "Move the spa up an hour" is an hour earlier.
   [
     /^(?:move|push|shift|bump|slide|make) (.+?)(?: (?:up|forward))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: earlier| sooner)?)$/i,
     (what, by) => [

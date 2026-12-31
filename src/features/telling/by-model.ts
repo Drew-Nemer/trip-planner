@@ -508,19 +508,23 @@ const FIXED_NAME =
 const HAS_AN_HOUR =
   /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|midday|sunrise|sunset|half|quarter|hours?|minutes?|later|earlier|after|before|until|till|same time)\b/i;
 
+const lineFor = ({ day, start_time, title }: Facts["plans"][number]) =>
+  [day, start_time?.slice(0, 5), title].filter(Boolean).join(" ");
+
 /** All that is sent along: the days, and which plans there are. */
-const aboutTrip = ({ around, now, plans }: Facts) =>
+const aboutTrip = ({ around, now, plans, about }: Facts) =>
   [
     `Today is ${now.today}. The trip: ${around.days
       .map((one) => `${one} ${formatWeekday(one)}`)
       .join(", ")}.`,
     `They are looking at ${around.near}, which is the day they mean if they name none.`,
+    ...(about
+      ? [
+          `They picked one plan from the list and say what is different about it: "${lineFor(about)}". A bare day, time, place or name is a change of that plan, and so is all that names no other.`,
+        ]
+      : []),
     "Plans in the list:",
-    ...plans
-      .filter(({ status }) => status !== "skipped")
-      .map(({ day, start_time, title }) =>
-        [day, start_time?.slice(0, 5), title].filter(Boolean).join(" "),
-      ),
+    ...plans.filter(({ status }) => status !== "skipped").map(lineFor),
   ].join("\n");
 
 /**
