@@ -352,6 +352,12 @@ const calledIn = <Some extends { name: string }>(off: string, on: Some[]) =>
       findThings(on, name.replace(/^(?:the|my|her|an?)\s+/i, "")),
     );
 
+/** Whether a piece is in a look as it is now. */
+export const isInALook =
+  ({ looks }: Pick<Facts, "looks">) =>
+  (piece: string) =>
+    looks.some((view) => calledIn(piece, shownIn(view).on).length > 0);
+
 /** Which look is meant when she names no plan: the last one spoken of. */
 function lastSpokenOf(
   off: string | undefined,

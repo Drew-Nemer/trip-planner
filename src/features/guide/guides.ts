@@ -931,7 +931,7 @@ export const HOW_TOS: Guide[] = [
     id: "what-to-bring",
     title: "See what to bring",
     summary: "A list for your plans and the weather",
-    also: "pack packing suggest suggestions list ideas weather checklist start essentials",
+    also: "pack packing suggest suggestions list ideas weather checklist start essentials forgot forgotten missing",
     group: "packing",
     steps: [
       {
@@ -944,6 +944,11 @@ export const HOW_TOS: Guide[] = [
         area: "packing",
         title: "Cross off, then add the rest",
         body: "The X takes a thing out. The button at the bottom adds all the rest at once, and Undo takes it back. Or tap things one by one.",
+      },
+      {
+        area: "packing",
+        title: "Forgot anything?",
+        body: "It asks once more when five or fewer things are left to pack. Tap a picture to add it.",
       },
     ],
   },

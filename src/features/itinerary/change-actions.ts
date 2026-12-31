@@ -1,6 +1,8 @@
 "use server";
 
 import { after } from "next/server";
+import { z } from "zod";
+import { bothNotes } from "@/features/outfits/both-notes";
 import type { Point } from "@/features/travel/distance";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
@@ -24,6 +26,8 @@ export type Changed =
       before: PlanBefore;
       /** Names of the stays that now end when this one starts. */
       ended: string[];
+      /** The note as it is now, when it also holds what someone else wrote. */
+      note?: string;
     }
   | { ok: false; error: string };
 
@@ -46,6 +50,13 @@ const MOVES = [
   "goers",
 ] as const;
 
+/** As long as a note about a plan can be. */
+const LONGEST_NOTE = 2000;
+/** A condition travels in the address of a request, which has to stay short. */
+const LONGEST_CONDITION = 4000;
+/** How often a note is read again when somebody else was a moment quicker. */
+const TRIES = 3;
+
 /**
  * Changes a plan, field by field, and says what it was before. `settle`
  * decides what the change means for the rest of the plan.
@@ -56,31 +67,78 @@ export async function changePlan(
   change: PlanChange,
   /** Where the map has the new address, when it was picked from the map. */
   at?: Point,
+  /**
+   * The note as it was when the typing began. With it, what somebody else
+   * wrote there meanwhile stays too.
+   */
+  noteWas?: string,
 ): Promise<Changed> {
   const read = planChange.safeParse(change);
   if (!read.success) {
     return { ok: false, error: read.error.issues[0].message };
   }
+  const was = z.string().max(4000).optional().parse(noteWas);
+  for (let tries = 0; tries < TRIES; tries++) {
+    const did = await changeOnce(spaceKey, planId, read.data, at, was);
+    if (did) return did;
+  }
+  throw new Error("The plan kept changing while it was being saved");
+}
+
+/** Null when the plan or its note changed between the reading and the save. */
+async function changeOnce(
+  spaceKey: string,
+  planId: string,
+  change: PlanChange,
+  at?: Point,
+  noteWas?: string,
+): Promise<Changed | null> {
   const client = db(spaceKey);
   const [plan]: Activity[] = unwrap(
     await client.from("activities").select("*").eq("id", id.parse(planId)),
   );
   // No refresh here: it would take the panel away with the words still in it.
   if (!plan) return deletedMeanwhile("plan");
+  const mine = change.notes?.trim() ?? "";
+  const isShared = change.notes !== undefined && noteWas !== undefined;
+  const notes = isShared
+    ? bothNotes(noteWas.trim(), mine, plan.notes?.trim() ?? "")
+    : mine;
+  if (notes.length > LONGEST_NOTE) {
+    return {
+      ok: false,
+      error:
+        "Someone else wrote in this note too, and both together are too long. What you typed is still here to copy.",
+    };
+  }
   const trip = await getTrip(spaceKey, plan.trip_id);
-  const settled = settle(plan, read.data, trip);
+  const settled = settle(
+    plan,
+    isShared ? { ...change, notes: notes || null } : change,
+    trip,
+  );
   if (!settled.ok) return settled;
   const { set } = settled;
+  const note = notes === mine ? {} : { note: notes };
   if (Object.keys(set).length === 0) {
-    return { ok: true, before: [], ended: [] };
+    return { ok: true, before: [], ended: [], ...note };
   }
   const found = at && set.location ? point.parse(at) : null;
-  unwrap(
-    await client
-      .from("activities")
-      .update({ ...set, ...(found && { ...found, located_as: set.location }) })
-      .eq("id", plan.id),
-  );
+  let update = client
+    .from("activities")
+    .update({ ...set, ...(found && { ...found, located_as: set.location }) })
+    .eq("id", plan.id);
+  // Only if it is still the note just read.
+  if (isShared && plan.notes === null) update = update.is("notes", null);
+  else if (
+    isShared &&
+    plan.notes !== null &&
+    encodeURIComponent(plan.notes).length < LONGEST_CONDITION
+  ) {
+    update = update.eq("notes", plan.notes);
+  }
+  const kept = unwrap(await update.select("id"));
+  if (kept.length === 0) return null;
 
   const now = { ...plan, ...set };
   const ended =
@@ -98,6 +156,7 @@ export async function changePlan(
       ...ended.map((stay) => ({ id: stay.id, was: { end_day: stay.end_day } })),
     ],
     ended: ended.map((stay) => stay.title),
+    ...note,
   };
 }
 

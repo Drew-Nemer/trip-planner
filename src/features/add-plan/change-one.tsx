@@ -142,7 +142,13 @@ export function ChangeOne({
       show(settled.set);
       const made: { did: Changed | null } = { did: null };
       await saved(async () => {
-        made.did = await changePlan(spaceKey, plan.id, wanted);
+        made.did = await changePlan(
+          spaceKey,
+          plan.id,
+          wanted,
+          undefined,
+          plan.notes ?? "",
+        );
       });
       if (!made.did) return;
       if (!made.did.ok) return setNote(made.did.error);

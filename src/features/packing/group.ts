@@ -41,11 +41,11 @@ export function progress(items: PackingItem[]) {
 export const byWhatItIs = (a: PackingItem, b: PackingItem): number =>
   byKind(a, b) || a.name.localeCompare(b.name);
 
-/** More than these at once are a whole list, which is put in order. */
+/** More new things than these are a whole list, which is put in order. */
 const A_FEW = 8;
 
 /** With this many left or fewer, all of it is seen at once, without headings. */
-const SEEN_AT_ONCE = 5;
+export const SEEN_AT_ONCE = 5;
 
 /** On the bed what is worn comes first, then what goes in around it. */
 export const ON_THE_BED: readonly HeadingKey[] = [
@@ -76,22 +76,31 @@ export type Group = Heading & { items: PackingItem[] };
  * In a group the things of whoever uses this phone come first, then the shared
  * ones. What was added just now lies on top, clear of the panel it was typed
  * in.
+ *
+ * Packing a thing never changes the order of the others, or the next tap would
+ * land on something else.
  */
 export function layOnBed(
   left: PackingItem[],
   {
+    all,
     me,
     isNew,
     open = null,
+    isFew = left.length <= SEEN_AT_ONCE,
   }: {
+    /** Everything on the list. How many are new doesn't change by packing. */
+    all: PackingItem[];
     me: string | null;
     isNew: (item: PackingItem) => boolean;
     /** The group looked at alone. It stays when the last of it is packed. */
     open?: HeadingKey | null;
+    /** So little is left that it needs no headings. */
+    isFew?: boolean;
   },
 ): { groups: Group[]; piles: Pile[] } {
-  const typed = left.filter(isNew).reverse();
-  const fresh = typed.length > A_FEW ? [] : typed;
+  const isWhole = all.filter(isNew).length > A_FEW;
+  const fresh = isWhole ? [] : left.filter(isNew).reverse();
   const rest = (items: PackingItem[]) =>
     items.filter((item) => !fresh.includes(item));
 
@@ -103,8 +112,8 @@ export function layOnBed(
     groups.push({ key: open, label: HEADINGS[open], items: [] });
   }
   groups.sort((a, b) => ON_THE_BED.indexOf(a.key) - ON_THE_BED.indexOf(b.key));
-  if (left.length <= SEEN_AT_ONCE || groups.length < 2) {
-    const items = [...fresh, ...rest(sorted)];
+  if (isFew || groups.length < 2) {
+    const items = [...fresh, ...rest(groups.flatMap(({ items }) => items))];
     return {
       groups: [],
       piles: items.length > 0 ? [{ key: "all", label: null, items }] : [],

@@ -46,6 +46,8 @@ const never = () => () => {};
 
 /** Several things as they would be typed, for whoever is chosen or shared. */
 type Line = { text: string; shared: boolean };
+/** `who` is whose it will be, for once not whoever is chosen. */
+type How = { shared?: boolean; alone?: boolean; who?: string };
 
 export type Typing = {
   /** While it is, there is room for what this trip asks for. */
@@ -78,8 +80,11 @@ export type Typing = {
   who: string;
   setWho: (who: string) => void;
   choices: Person[];
-  /** Adds what is typed, or this in place of its last piece. */
-  add: (instead?: string, how?: { shared?: boolean }) => void;
+  /**
+   * Adds what is typed, or this in place of its last piece. `alone` adds only
+   * this, and leaves what is typed where it is.
+   */
+  add: (instead?: string, how?: How) => void;
   /** Empties the line for a found thing, and adds what stands before it. */
   addBefore: () => void;
   /** Saves more things for someone, each where such things go. */
@@ -159,22 +164,23 @@ export function useTyping(
     : [];
 
   /** Where one thing goes: where someone said, else where such things go. */
-  const placeFor = (name: string) => {
+  const placeFor = (name: string, whose = who) => {
     if (sent?.at === place) {
       return bags.find((one) => one.id === sent.to) ?? null;
     }
     // What was got on the trip lies wherever there was room.
     if (leg === "home") return bag;
     return (
-      staysIn(name, bag, bags, items, who || null) ??
-      guessBag(name, bag, bags, who || null)
+      staysIn(name, bag, bags, items, whose || null) ??
+      guessBag(name, bag, bags, whose || null)
     );
   };
   const [thing] = parseQuickAdd(words);
 
   const save = (whose: string | null, parts: ReturnType<typeof sorted>) =>
     addThings(spaceKey, tripId, whose, toSave(parts), leg);
-  const sorted = (text: string) => byPlace(parseQuickAdd(text), placeFor);
+  const sorted = (text: string, whose = who) =>
+    byPlace(parseQuickAdd(text), (name) => placeFor(name, whose));
 
   /** What adding these for someone does to the list. "" is shared. */
   const read = (things: QuickItem[], to: BagOnTrip | null, whose: string) =>
@@ -188,20 +194,27 @@ export function useTyping(
       tripId,
     });
 
-  function add(instead?: string, how?: { shared?: boolean }) {
-    addLine(instead === undefined ? value : before + instead, how);
+  function add(instead?: string, how?: How) {
+    const line =
+      instead === undefined ? value : how?.alone ? instead : before + instead;
+    addLine(line, how);
   }
   function addBefore() {
     setValue("");
     addLine(earlier);
   }
-  function addLine(line: string, { shared = false } = {}) {
+  function addLine(
+    line: string,
+    { shared = false, alone = false, who: whom = who }: How = {},
+  ) {
     const text = line.trim();
-    const parts = sorted(text);
+    const parts = sorted(text, whom);
     if (parts.length === 0) return;
-    flyIntoBag(TYPED);
-    setValue("");
-    const whose = shared ? "" : who;
+    if (!alone) {
+      flyIntoBag(TYPED);
+      setValue("");
+    }
+    const whose = shared ? "" : whom;
     const readings = parts.map(({ bag: to, things }) => ({
       to,
       ...read(things, to, whose),
@@ -218,9 +231,14 @@ export function useTyping(
     startTransition(async () => {
       show(changes);
       let ids: string[] = [];
-      const worked = await send(text, async () => {
-        ids = await save(whose || null, parts);
-      });
+      const worked = await send(
+        text,
+        async () => {
+          ids = await save(whose || null, parts);
+        },
+        // It never was in the line, and is offered again where it was tapped.
+        alone ? () => ({ says: text }) : undefined,
+      );
       if (!worked) return;
       const undo = async () => {
         if (ids.length > 0) await removeItems(spaceKey, ids);

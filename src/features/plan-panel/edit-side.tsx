@@ -146,7 +146,7 @@ export function NamePart({
 }
 
 export function NotePart({ activity }: Pick<Part, "activity">) {
-  const { change } = useEdits();
+  const { keepNote } = useEdits();
   return (
     <SavedText
       label="Note"
@@ -159,7 +159,7 @@ export function NotePart({ activity }: Pick<Part, "activity">) {
           ? "Room, wifi, door code, parking"
           : "Window table, ask for the chef’s pasta"
       }
-      onSave={(notes) => change({ notes })}
+      onSave={keepNote}
     />
   );
 }

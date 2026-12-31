@@ -11,7 +11,7 @@ import { BagList } from "./bag-list";
 import { SeeWhatToBring } from "./nothing-yet";
 import { OpenBag } from "./open-bag";
 import { ThingPanel } from "./thing-panel";
-import { useBegun } from "./use-begun";
+import { useBegun, useCanPack } from "./use-begun";
 import { useRoom } from "./view-state";
 
 const NO_LOOKS: OutfitLinks = { outfits: [], items: [], activities: [] };
@@ -49,6 +49,7 @@ export function PackingRoom({
   const { items, bags, leg, selecting, editing, edit } = usePacking();
   const { state } = useRoom();
   const hasBegun = useBegun(starts);
+  const canPack = useCanPack(starts);
   const bag = bags.find((one) => one.id === state.bag) ?? null;
   const item = items.find((one) => one.id === editing);
   const typing = useAdding();
@@ -117,6 +118,7 @@ export function PackingRoom({
           onEdit={edit}
           empty={empty}
           ideas={ideas}
+          canAsk={leg !== "home" && canPack}
           more={more}
         >
           {children}

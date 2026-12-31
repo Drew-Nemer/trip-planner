@@ -43,6 +43,11 @@ export function whereTyped(part: string) {
 /** False when it could not be taken back. */
 export type TakeBack = () => Promise<boolean>;
 
+type SaveNote = (
+  note: string | null,
+  was: string,
+) => Promise<boolean | { now: string }>;
+
 /** Saves what is typed so far. False when that did not work. */
 type Commit = () => Promise<boolean>;
 
@@ -59,6 +64,11 @@ export type PlanEdits = {
    * just that one back, or null when it could not be made.
    */
   changeWithUndo: (change: PlanChange) => Promise<TakeBack | null>;
+  /**
+   * Saves the note. `was` is what it said when the typing began: what someone
+   * else wrote there since then stays, and `now` is the note with both.
+   */
+  keepNote: SaveNote;
   /** Registers a field being typed in. Returns how to take it off again. */
   addDraft: (commit: Commit) => () => void;
 };
@@ -73,7 +83,12 @@ type Round = {
   before: PlanBefore[];
   /** Names of the stays that now end sooner. */
   ended: string[];
+  /** Someone else wrote in the note as well, and both are kept. */
+  bothNotes: boolean;
 };
+
+/** How a change went: what the plans were before, and the note with both. */
+type Made = { before: PlanBefore; note?: string };
 
 /** With where in the plan they are made: see `typedIn`. */
 type EditsHere = PlanEdits & { here: string };
@@ -124,9 +139,12 @@ export function usePlanEdits(
   const refusal = useRef<string | null>(null);
 
   const { spaceKey, start_date, end_date, people } = trip;
-  /** What the plans were before, or null when it could not be saved. */
+  /** Null when it could not be saved. */
   const make = useCallback(
-    (wanted: PlanChange, at?: Point): Promise<PlanBefore | null> => {
+    (
+      wanted: PlanChange,
+      { at, noteWas }: { at?: Point; noteWas?: string } = {},
+    ): Promise<Made | null> => {
       const settled = settle(now.current, wanted, { start_date, end_date });
       if (!settled.ok) {
         setProblem(settled.error);
@@ -134,9 +152,16 @@ export function usePlanEdits(
       }
       setProblem(null);
       refusal.current = null;
-      if (Object.keys(settled.set).length === 0) return Promise.resolve([]);
+      if (Object.keys(settled.set).length === 0) {
+        return Promise.resolve({ before: [] });
+      }
       // A save that ends after the round does still belongs to it.
-      round.current ??= { was: now.current, before: [], ended: [] };
+      round.current ??= {
+        was: now.current,
+        before: [],
+        ended: [],
+        bothNotes: false,
+      };
       const mine = round.current;
       const was = now.current;
       // The next change may come before this one has been drawn.
@@ -150,16 +175,28 @@ export function usePlanEdits(
         now.current = { ...now.current, ...back };
         startTransition(() => show(back));
       };
-      const saving = new Promise<PlanBefore | null>((resolve) => {
+      const saving = new Promise<Made | null>((resolve) => {
         startTransition(async () => {
           show(settled.set);
-          let kept: PlanBefore | null = null;
+          let kept: Made | null = null;
           await saved(async () => {
-            const result = await changePlan(spaceKey, activity.id, wanted, at);
+            const result = await changePlan(
+              spaceKey,
+              activity.id,
+              wanted,
+              at,
+              noteWas,
+            );
             if (result.ok) {
               mine.before.push(result.before);
               mine.ended.push(...result.ended);
-              kept = result.before;
+              kept = result;
+              const notes = result.note;
+              if (notes !== undefined) {
+                mine.bothNotes = true;
+                now.current = { ...now.current, notes };
+                startTransition(() => show({ notes }));
+              }
             } else {
               refusal.current = result.error;
               setProblem(result.error);
@@ -177,14 +214,25 @@ export function usePlanEdits(
   );
 
   const change = useCallback(
-    async (wanted: PlanChange, at?: Point) => (await make(wanted, at)) !== null,
+    async (wanted: PlanChange, at?: Point) =>
+      (await make(wanted, { at })) !== null,
+    [make],
+  );
+
+  const keepNote = useCallback<SaveNote>(
+    async (notes, noteWas) => {
+      const made = await make({ notes }, { noteWas });
+      if (!made) return false;
+      return made.note === undefined || { now: made.note };
+    },
     [make],
   );
 
   const changeWithUndo = useCallback(
     async (wanted: PlanChange): Promise<TakeBack | null> => {
-      const before = await make(wanted);
-      if (!before) return null;
+      const made = await make(wanted);
+      if (!made) return null;
+      const { before } = made;
       const mine = round.current;
       return () =>
         new Promise((resolve) => {
@@ -258,6 +306,7 @@ export function usePlanEdits(
         changedWords(over.was, is, {
           clash: clash?.title ?? null,
           ended: over.ended,
+          bothNotes: over.bothNotes,
         }),
       async () => {
         await Promise.all(waiting);
@@ -289,8 +338,8 @@ export function usePlanEdits(
   );
 
   const edits = useMemo<PlanEdits>(
-    () => ({ problem, change, changeWithUndo, addDraft }),
-    [problem, change, changeWithUndo, addDraft],
+    () => ({ problem, change, changeWithUndo, keepNote, addDraft }),
+    [problem, change, changeWithUndo, keepNote, addDraft],
   );
   const forget = useCallback(() => setProblem(null), []);
 

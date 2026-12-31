@@ -396,6 +396,8 @@ export function changedWords(
     clash: string | null;
     /** Names of the stays that now end when this one starts. */
     ended: string[];
+    /** Someone else wrote in its note at the same time. */
+    bothNotes?: boolean;
   },
 ): string {
   const at = now.start_time?.slice(0, 5) ?? null;
@@ -416,6 +418,7 @@ export function changedWords(
     more.clash && `Overlaps ${more.clash}`,
     more.ended.length > 0 &&
       `${more.ended.join(" and ")} now ends ${formatWeekday(now.day)}`,
+    more.bothNotes && "Both of your notes are kept",
   ].filter(Boolean);
   return said.join(". ");
 }

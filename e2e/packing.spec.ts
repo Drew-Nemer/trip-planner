@@ -41,6 +41,48 @@ test("a look at what was just packed leaves it packed", async ({ page }) => {
   expect(eve.faults).toEqual([]);
 });
 
+test("what was forgotten is asked at the end, and one tap adds it", async ({
+  page,
+}) => {
+  const eve = await packs(page, "ski jacket");
+  const jacket = page.getByRole("button", { name: /^Ski jacket/ });
+  await expect(jacket).toBeVisible();
+  await page.keyboard.press("Escape");
+  const last = page.getByRole("region", { name: "Forgot anything?" });
+  const two = page.getByRole("heading", { name: "2 left to pack" });
+  // Nothing is packed yet, so it is too early to ask.
+  await expect(last).toBeHidden();
+  await eve.tap(jacket);
+  await expect(last).toBeVisible({ timeout: 10_000 });
+
+  // For half a second a tap on what just came up is not taken: it can be meant
+  // for what was there before.
+  await page.waitForTimeout(700);
+
+  // The next idea must not slide under the finger that adds two in a row.
+  const places = last.getByRole("listitem");
+  const names = await places.allInnerTexts();
+  await places.nth(0).getByRole("button").click();
+  await places.nth(1).getByRole("button").click();
+  await expect(places.nth(0)).toContainText("Added");
+  await expect(places.nth(1)).toContainText("Added");
+  expect((await places.allInnerTexts()).slice(2)).toEqual(names.slice(2));
+  await expect(two).toBeVisible();
+
+  // Some seconds after the last tap they lie with what is left to pack.
+  for (const name of names.slice(0, 2)) {
+    await expect(
+      page.getByRole("button", { name: `${name.trim()}, still to pack` }),
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(
+      last.getByRole("button", { name: `Add ${name.trim()}`, exact: true }),
+    ).toBeHidden();
+  }
+  await page.reload();
+  await expect(two).toBeVisible();
+  expect(eve.faults).toEqual([]);
+});
+
 /** More than one screen of things. */
 const MANY =
   "jeans, sweater, black dress, white shirt, pajamas, bras, socks, boots, heels, slippers, beanie, gloves, scarf, belt, hairbrush, shampoo, mascara, lipstick, perfume, sunscreen, toothbrush, floss, razor, passport, phone charger, headphones, camera, umbrella";

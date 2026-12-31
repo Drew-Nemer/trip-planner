@@ -146,8 +146,14 @@ const CARRY: {
     undo: ({ spaceKey, tripId }, was) => takeBack(spaceKey, tripId, was),
   },
   change: {
-    save: async ({ spaceKey }, { id, change }) => {
-      const changed = await changePlan(spaceKey, id, change);
+    save: async ({ spaceKey }, { id, change, noteWas }) => {
+      const changed = await changePlan(
+        spaceKey,
+        id,
+        change,
+        undefined,
+        noteWas,
+      );
       if (!changed.ok) throw new Refused(changed.error);
       return changed.before;
     },

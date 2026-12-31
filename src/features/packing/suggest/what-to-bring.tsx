@@ -63,7 +63,6 @@ function Opened({ facts: reading, people, typing, onClose }: Props) {
   return (
     <SheetPanel
       title={facts ? headingFor(facts) : "What to bring"}
-      isLong
       onClose={onClose}
     >
       <div className="-mt-2 mb-4 grid gap-3">
