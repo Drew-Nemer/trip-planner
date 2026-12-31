@@ -1,3 +1,5 @@
+import type { PackingCategory } from "@/lib/database.types";
+
 /**
  * What people tell the app, and what should come of it. Everything here is
  * made up: the trip, the names, the hours. The way of saying it is how trips
@@ -30,6 +32,8 @@ export type WantedPlan = {
   kind?: "meal" | "activity" | "travel" | "stay";
   /** The last day of a stay. */
   until?: Day;
+  /** When they leave it, on that day. */
+  out?: string;
   isBooked?: true;
   /** Words that must not get lost: in the name, the notes or the place. */
   keeps?: string[];
@@ -37,9 +41,21 @@ export type WantedPlan = {
 
 export type Wanted =
   | WantedPlan
-  | { do: "change"; of: RegExp; day?: Day; at?: string; name?: RegExp }
+  | {
+      do: "change";
+      of: RegExp;
+      day?: Day;
+      at?: string;
+      name?: RegExp;
+      /** Fine too: whether this one changes, or another is added. */
+      mayAsk?: true;
+    }
   | { do: "drop" | "book"; of: RegExp }
   | { do: "pack" | "tick" | "leave"; things: RegExp[] }
+  /** Another number of something that is on the packing list. */
+  | { do: "count"; of: RegExp; many: number }
+  /** What is on the list goes into a bag. */
+  | { do: "place"; into: RegExp; things: RegExp[] }
   | { do: "todo"; name: RegExp }
   | { do: "wear"; on: RegExp[]; to: RegExp }
   /** One of several is meant, and it asks which. */
@@ -47,12 +63,34 @@ export type Wanted =
   /** Answered from the trip, with nothing to save. */
   | { do: "answer"; says: RegExp };
 
+/** Something that was named, and where it may end up. */
+export type Thing = {
+  name: RegExp;
+  /** To pack, bought there and going home, or something still to do. */
+  as: readonly ("pack" | "got" | "plan" | "todo")[];
+  /** Words of theirs that stay with it. */
+  keeps: readonly string[];
+  /** Where it may be filed besides "Everything else". */
+  fits: readonly PackingCategory[];
+  many?: number;
+  /** The bag that was named. */
+  bag?: RegExp;
+  day?: Day;
+  /** Fine too: it is asked what is meant, with this as an answer. */
+  mayAsk?: true;
+};
+
 export type Case = {
   id: string;
   said: string;
   /** The trip with plans in it, for what changes them. */
   hasPlans?: true;
+  /** Said on the trip, on Saturday at 2 PM. */
+  isThere?: true;
+  /** Said on the packing screen of a trip with bags and things to pack. */
+  isPacking?: true;
   wants: Wanted[];
+  things?: Thing[];
   /** Fine as a plan of its own, and fine without. */
   mayAdd?: RegExp;
   /** Words that must not get lost, whichever plan they end up in. */

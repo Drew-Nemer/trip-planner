@@ -3,6 +3,7 @@
  * computer, or from an answer of the real app that was kept as a file.
  */
 import type { Told } from "@/features/telling/steps";
+import type { PackingCategory } from "@/lib/database.types";
 
 export type Got =
   | {
@@ -16,15 +17,28 @@ export type Got =
       arrives: string | null;
       kind: string;
       until: string | null;
+      /** When they leave a stay. The first answers were kept without it. */
+      out: string | null;
       isBooked: boolean;
       /** All its words: name, notes and place. */
       words: string;
     }
   | { do: "change"; was: string; name: string; day: string; at: string | null }
   | { do: "drop" | "book"; was: string }
-  | { do: "pack"; names: string[] }
+  | {
+      do: "pack";
+      names: string[];
+      quantity: number;
+      /** Bought there, so it is only on the list for going home. */
+      isGot: boolean;
+      bag?: string;
+      /** Where the AI files what the app itself has no word for. */
+      group?: PackingCategory;
+    }
   | { do: "tick" | "leave"; names: string[] }
-  | { do: "todo"; name: string }
+  | { do: "place"; names: string[]; into: string }
+  | { do: "count"; names: string[]; many: number }
+  | { do: "todo"; name: string; due: string | null }
   | { do: "wear"; on: string[]; to: string }
   | { do: "reach"; was: string }
   | { do: "ask"; between: string[] }
@@ -82,13 +96,33 @@ export function planGot(draft: Loose, line = ""): Got {
     arrives,
     kind: KINDS[category] ?? "activity",
     until: (draft.until as string) ?? null,
+    out: typeof draft.out === "number" ? clock(draft.out) : null,
     isBooked: draft.status === "booked",
     words: said || line,
   };
 }
 
+/** One thing for the packing list. */
+export const packGot = (
+  name: string,
+  quantity: number,
+  isGot: unknown,
+  { bag, group }: { bag?: string; group?: PackingCategory } = {},
+): Got => ({
+  do: "pack",
+  names: [name],
+  quantity,
+  isGot: isGot === true,
+  ...(bag && { bag }),
+  ...(group && { group }),
+});
+
 const named = (items: unknown) =>
   (items as { name: string }[]).map(({ name }) => name);
+
+/** The kept answers have only its name. */
+const bagOf = ({ bag }: Loose) =>
+  typeof bag === "string" ? bag : (bag as { name: string } | null)?.name;
 
 function stepGot(step: Loose): Got {
   switch (step.do) {
@@ -115,13 +149,34 @@ function stepGot(step: Loose): Got {
     case "drop":
       return { do: "drop", was: String((step.plan as Loose).title) };
     case "pack":
-      return { do: "pack", names: [String(step.name)] };
+      return packGot(
+        String(step.name),
+        Number(step.quantity ?? 1),
+        step.isGot,
+        { bag: bagOf(step), group: step.group as PackingCategory | undefined },
+      );
+    case "amount":
+      return {
+        do: "count",
+        names: [(step.item as { name: string }).name],
+        many: Number(step.quantity),
+      };
+    case "place":
+      return {
+        do: "place",
+        names: named(step.items),
+        into: bagOf(step) ?? "",
+      };
     case "tick":
       return { do: "tick", names: named(step.items) };
     case "leave":
       return { do: "leave", names: named(step.items) };
     case "todo":
-      return { do: "todo", name: String(step.title) };
+      return {
+        do: "todo",
+        name: String(step.title),
+        due: (step.due as string) ?? null,
+      };
     case "wear": {
       const to = step.for as Loose | null;
       const plan = (to?.plan ?? (to?.told as Loose)?.draft) as Loose | null;

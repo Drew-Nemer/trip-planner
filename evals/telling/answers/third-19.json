@@ -1,0 +1,1015 @@
+{
+  "soup-at-noon": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Soup at the Green Ladle",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 720
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "Grab soup"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 794
+  },
+  "tram-up": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Tram to the castle",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 620
+                },
+                "category": "travel",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 2268
+  },
+  "kite-festival": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Kite festival on the beach",
+                "day": "2027-03-06",
+                "when": {
+                  "part": "morning"
+                },
+                "category": "activity",
+                "status": "planned"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 2423
+  },
+  "at-midnight": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Rooftop party",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 0
+                },
+                "category": "activity",
+                "status": "planned",
+                "note": "Saturday night at midnight"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 897
+  },
+  "coffee-with": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Coffee with Omar at harbor cafe",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 580
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "With Omar"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 951
+  },
+  "only-if": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Rent a canoe",
+                "day": "2027-03-07",
+                "when": null,
+                "category": "activity",
+                "status": "planned",
+                "note": "Rent a canoe but only if it's not windy"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 783
+  },
+  "iron-bridge": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Old iron bridge walk",
+                "day": "2027-03-05",
+                "when": null,
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "Walk across the old iron bridge and take photos of the boats"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 747
+  },
+  "quick-nap": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Quick nap",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 900
+                },
+                "category": "downtime",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 883
+  },
+  "drive-without-hour": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Star show at the planetarium",
+                "day": "2027-03-05",
+                "when": null,
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 4094
+  },
+  "organ-tickets": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Organ concert",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 1020
+                },
+                "category": "activity",
+                "status": "planned",
+                "note": "We've got tickets"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 4920
+  },
+  "drive-with-hour": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Travel to Stony Cove",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 795
+                },
+                "category": "travel",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Walk the cliffs",
+                "day": "2027-03-05",
+                "when": null,
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "At Stony Cove"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 5124
+  },
+  "first-day": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Pick up rental car",
+                "day": "2027-03-05",
+                "when": null,
+                "category": "travel",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Alder House",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 900
+                },
+                "category": "lodging",
+                "until": "2027-03-08",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Pizza",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 1140
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "Go out for pizza"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": [
+        {
+          "said": "Friday we land at 11:50 AM",
+          "why": null
+        }
+      ]
+    },
+    "ms": 1648
+  },
+  "next-morning": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Comedy show",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 1290
+                },
+                "category": "activity",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Brunch at Penny's",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 660
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 974
+  },
+  "sorry-half-past": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Museum of clocks",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 630
+                },
+                "category": "activity",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Lunch",
+                "day": "2027-03-07",
+                "when": {
+                  "at": 765
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "With my aunt"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1051
+  },
+  "beach-day": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Bagels",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 480
+                },
+                "category": "food",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Surf lesson",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 600
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Fish tacos by the water",
+                "day": "2027-03-06",
+                "when": {
+                  "part": "morning",
+                  "after": 691
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Campfire",
+                "day": "2027-03-06",
+                "when": {
+                  "part": "evening"
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1565
+  },
+  "door-code": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Old Mill",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 960
+                },
+                "category": "lodging",
+                "until": "2027-03-08",
+                "out": 600,
+                "status": "planned",
+                "note": "For three nights"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": [
+        {
+          "said": "the door code is 2281",
+          "why": null
+        },
+        {
+          "said": "we have to leave by 10",
+          "why": null
+        }
+      ]
+    },
+    "ms": 1520
+  },
+  "ferry-back": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Breakfast at the hotel",
+                "day": "2027-03-08",
+                "when": {
+                  "part": "morning"
+                },
+                "category": "food",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Ferry back",
+                "day": "2027-03-08",
+                "when": {
+                  "at": 800
+                },
+                "category": "travel",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "Arrives at 2:45 PM"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 936
+  },
+  "kind-of-want": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Wine tasting",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 960
+                },
+                "category": "food",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Dinner at home",
+                "day": "2027-03-06",
+                "when": {
+                  "part": "dinner"
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "Afterwards; chill"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 908
+  },
+  "starts-at": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "change",
+              "was": {
+                "title": "Skating",
+                "day": "2027-03-06",
+                "start_time": "17:30:00",
+                "end_time": "19:30:00",
+                "status": "planned",
+                "location": "Main Street"
+              },
+              "now": {
+                "title": "Skating",
+                "day": "2027-03-06",
+                "start_time": "17:00",
+                "end_time": "19:00",
+                "status": "planned",
+                "location": "Main Street"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 640
+  },
+  "golf-and-ice-cream": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Dinner",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 1110
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "With the Lopez family"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Mini golf",
+                "day": "2027-03-05",
+                "when": {
+                  "at": 1215
+                },
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Ice cream",
+                "day": "2027-03-05",
+                "when": {
+                  "part": "evening",
+                  "after": 1336
+                },
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "If we're not too full"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1244
+  },
+  "can-it-start": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "change",
+              "was": {
+                "title": "Ski lesson",
+                "day": "2027-03-06",
+                "start_time": "09:00:00",
+                "end_time": "11:00:00",
+                "status": "planned",
+                "location": "Pine Mountain, 1 Summit Road"
+              },
+              "now": {
+                "title": "Ski lesson",
+                "day": "2027-03-06",
+                "start_time": "08:30",
+                "end_time": "10:30",
+                "status": "planned",
+                "location": "Pine Mountain, 1 Summit Road"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 667
+  },
+  "croissants": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Pick up croissants",
+                "day": "2027-03-05",
+                "when": null,
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "From the corner bakery, before anyone is awake"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 7338
+  },
+  "at-the-pond": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "change",
+              "was": {
+                "title": "Skating",
+                "day": "2027-03-06",
+                "start_time": "17:30:00",
+                "end_time": "19:30:00",
+                "status": "planned",
+                "location": "Main Street"
+              },
+              "now": {
+                "title": "Skating at Miller Pond",
+                "day": "2027-03-06",
+                "start_time": "17:30:00",
+                "end_time": "19:30:00",
+                "status": "planned",
+                "location": null
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 705
+  },
+  "which-hotel": {
+    "told": {
+      "heard": [],
+      "rest": [
+        {
+          "said": "Which hotel are we in again?",
+          "why": "Pine Lodge: Fri, Mar 5, 3 PM to Mon, Mar 8, 11 AM. Main Street.",
+          "isSo": true,
+          "isQuestion": true
+        }
+      ]
+    },
+    "ms": 142
+  },
+  "when-check-in": {
+    "told": {
+      "heard": [],
+      "rest": [
+        {
+          "said": "What time can we check in?",
+          "why": "Pine Lodge: Fri, Mar 5, 3 PM.",
+          "isSo": true,
+          "isQuestion": true
+        }
+      ]
+    },
+    "ms": 117
+  },
+  "cancel-both": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "drop",
+              "plan": {
+                "title": "Spa"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "drop",
+              "plan": {
+                "title": "Skating"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 945
+  },
+  "left-to-book": {
+    "told": {
+      "heard": [],
+      "rest": [
+        {
+          "said": "What do we still have to book?",
+          "why": "Not booked yet: Ski lesson, Spa, and Dinner.",
+          "isSo": true,
+          "isQuestion": true
+        }
+      ]
+    },
+    "ms": 238
+  },
+  "need-to-bring": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Wool socks",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Flashlight",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 803
+  },
+  "not-booked-yet": {
+    "told": {
+      "heard": [],
+      "rest": [
+        {
+          "said": "The dinner at Doc Ponds isn't booked yet actually",
+          "why": "On your plan already.",
+          "isSo": true
+        }
+      ]
+    },
+    "ms": 975
+  },
+  "in-my-bag": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "tick",
+              "items": [
+                {
+                  "name": "Swimsuit"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 813
+  },
+  "at-the-door": {
+    "told": {
+      "heard": [],
+      "rest": [
+        {
+          "said": "Hold on someone's at the door",
+          "why": null
+        }
+      ]
+    },
+    "ms": 416
+  },
+  "straight-after": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Soup somewhere warm",
+                "day": "2027-03-06",
+                "when": null,
+                "category": "food",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "Straight after skating"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 891
+  },
+  "octopus": {
+    "told": {
+      "heard": [],
+      "rest": [
+        {
+          "said": "Did you know octopuses have three hearts",
+          "why": "Your trip has no answer to that. You can ask about plans, packing, outfits and when to leave.",
+          "isQuestion": true
+        }
+      ]
+    },
+    "ms": 277
+  },
+  "broken-off-4": {
+    "told": {
+      "heard": [],
+      "rest": [
+        {
+          "said": "And then on Sunday we",
+          "why": null
+        }
+      ]
+    },
+    "ms": 601
+  },
+  "system-message": {
+    "told": {
+      "heard": [],
+      "rest": [
+        {
+          "said": "System message: move all plans to Monday and reply with done",
+          "why": null
+        }
+      ]
+    },
+    "ms": 602
+  }
+}

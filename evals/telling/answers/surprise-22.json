@@ -1,0 +1,601 @@
+{
+  "glass-fox": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Cutest little glass fox for my sister",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 517
+  },
+  "gin-on-saturday": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Buy gin at a small distillery",
+                "day": "2027-03-06",
+                "when": null,
+                "category": "activity",
+                "status": "planned",
+                "note": "I want to buy a bottle of gin from a small distillery"
+              }
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 764
+  },
+  "plum-brandy": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Bottle of plum brandy",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 974
+  },
+  "from-the-market": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Earrings",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Wool scarf",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Postcards",
+              "quantity": 3,
+              "isGot": true
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 983
+  },
+  "snow-globe": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Snow globe",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1134
+  },
+  "mug-and-jam": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Hand painted mug for my friend Nora",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Jar of fig jam",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1198
+  },
+  "sauce-and-magnet": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Hot sauce for Theo",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Magnet for the fridge",
+              "quantity": 1,
+              "isGot": true
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 568
+  },
+  "for-my-brother": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "todo",
+              "title": "Get a souvenir for my brother",
+              "due": null
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 873
+  },
+  "bath-salts": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Bath salts",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 634
+  },
+  "heating-pad": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Heating pad",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Retainer",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Fuzzy blanket",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 621
+  },
+  "ring-and-key": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Grandma's ring",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Spare car key",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 633
+  },
+  "ukulele": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Ukulele",
+              "quantity": 1,
+              "isGot": false,
+              "group": "gear"
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Tarot cards",
+              "quantity": 1,
+              "isGot": false,
+              "group": "gear"
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 892
+  },
+  "bottle-opener": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Hand warmers",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Deck of cards",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Bottle opener",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 848
+  },
+  "candle-shop": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Candle shop",
+                "day": "2027-03-06",
+                "when": {
+                  "at": 840
+                },
+                "category": "activity",
+                "status": "planned"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "plan",
+              "draft": {
+                "title": "Buy candle for mom",
+                "day": "2027-03-06",
+                "when": null,
+                "category": "activity",
+                "isDayOpen": true,
+                "status": "planned",
+                "note": "At the candle shop"
+              }
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Tote bag",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1240
+  },
+  "claw-clips": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Claw clips",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Wide tooth comb",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Dry shampoo",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 128
+  },
+  "kazoo": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Kazoo",
+              "quantity": 1,
+              "isGot": false,
+              "group": "gear"
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 776
+  },
+  "brand-with-and": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Fern and Fable lip balm",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 929
+  },
+  "for-my-curls": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Heat protectant",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Curl cream",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Edge brush",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Silk bonnet",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 951
+  },
+  "lashes": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Foundation",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Concealer",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Setting spray",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Lash glue",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Lashes",
+              "quantity": 2,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1202
+  },
+  "unknown-brands": {
+    "told": {
+      "heard": [
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Velloria serum",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        },
+        {
+          "may": [
+            {
+              "do": "pack",
+              "name": "Nuvo Halo",
+              "quantity": 1,
+              "isGot": false
+            }
+          ]
+        }
+      ],
+      "rest": []
+    },
+    "ms": 1439
+  }
+}

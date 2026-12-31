@@ -19,6 +19,11 @@ export const GATES = {
   words: { says: "The details are kept", least: 0.9 },
   name: { says: "A short, clear name", least: 0.9 },
   kind: { says: "The right kind", least: 0.9 },
+  /** Written down with the set of surprises, before its first run. */
+  silent: {
+    says: "No thing is lost or turned into something else without a word",
+    least: 1,
+  },
   whole: { says: "The whole sentence right, all of the above", least: 0.8 },
 } as const;
 export type Gate = keyof typeof GATES;
