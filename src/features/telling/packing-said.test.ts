@@ -55,7 +55,7 @@ describe("said on the packing list", () => {
       expect(rows(said), said).toEqual(["Ski goggles > Stays at home"]);
     }
     expect(rows("I haven't packed the ski goggles yet")).toEqual([
-      "? Not packed yet.",
+      "? On your list, not packed yet: Ski goggles.",
     ]);
   });
 
@@ -218,7 +218,10 @@ describe("said on the packing list", () => {
     it("doesn't tick what she spoke of before it", () => {
       expect(
         does("the umbrella isn't packed yet but everything else is packed"),
-      ).toEqual(["tick Passport > undefined", "? Not packed yet."]);
+      ).toEqual([
+        "tick Passport > undefined",
+        "? On your list, not packed yet: Umbrella.",
+      ]);
       expect(
         does("I put the umbrella in the carry-on and packed everything else"),
       ).toEqual([

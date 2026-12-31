@@ -9,6 +9,7 @@ import type { PackingItem } from "@/lib/database.types";
 import { bagCalled, thingsCalled, thingsLike, wordsOf } from "./called";
 import type { Beside, Facts } from "./facts";
 import type { Meaning, Meant } from "./meant";
+import { FOR_LATER } from "./not-packed";
 
 const HER_THINGS = "(?:(?:my|our|the) )?(?:things|stuff|clothes)";
 const EVERYTHING = `(?:everything|all(?: of)?(?: (?:it|that|them|my (?:things|stuff|clothes)))?|my (?:things|stuff))`;
@@ -33,11 +34,14 @@ const BAG_BUT = new RegExp(`^(.+?)${EXCEPT} (.+)$`, "i");
 const REASON =
   /(?:,? (?:because|since|so|as|cause|which|that|i|we|they|it)(?:'\w+)? | in(?:to|side)? (?:my|the|our) ).*$/i;
 const FOR_NOW = /(?: (?:yet|still|so far|right now|for now|of course))+$/i;
+/** "The wig for the morning": when she needs it, and not what it is called. */
+const NEEDED_LATER = new RegExp(`${FOR_LATER}$`, "i");
 export const thingsOnly = (words: string) =>
   words
     .replace(/[.!?]+$/, "")
     .replace(REASON, "")
     .replace(FOR_NOW, "")
+    .replace(NEEDED_LATER, "")
     .trim();
 
 export type AllOfIt = {

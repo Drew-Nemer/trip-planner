@@ -4,7 +4,7 @@ import { forWhom } from "@/features/packing/gift";
 import { isToPack } from "@/features/packing/leg";
 import { parseQuickAdd, withCommas } from "@/features/packing/quick-add";
 import { guessBag } from "@/features/packing/room/where";
-import { nameKey } from "@/features/packing/words";
+import { isKnownThing, nameKey } from "@/features/packing/words";
 import type { PackingItem, Person } from "@/lib/database.types";
 import {
   type AllOfIt,
@@ -228,7 +228,7 @@ function allAtOnce(
 ): Worked {
   const bag = bagCalled(all.bag, facts.bags);
   if (all.bag && !bag) return why(noSuchBag(all.bag));
-  if (!bag && !isPacked) return why("");
+  if (!bag && !isPacked) return why(NOT_IN_YET);
   const { items, without, fresh, unclear } = allMeant(all, bag, said, facts);
   if (unclear) return why(staysOut(unclear));
   const found =
@@ -242,21 +242,18 @@ function allAtOnce(
       ? { do: "place", ...these, bag }
       : { do: "tick", ...these, isPacked: true, ...(bag && { bag }) };
   // "Everything except my charger", and no charger is on the list: it is now.
-  const missing = fresh.map((thing): Heard => {
-    const who = ownerOf(thing, facts) ?? null;
-    const { name, quantity } = thing;
-    const its = guessBag(name, null, facts.bags, who);
-    const isNew = { isPacked: false, isGot: false };
-    return {
-      said: thing.said,
-      may: [{ do: "pack", name, quantity, who, bag: its, ...isNew }],
-    };
-  });
+  const missing = fresh.map(
+    (thing): Heard => ({ said: thing.said, may: [toPack(thing, facts)] }),
+  );
   return { rows: [{ said, may: [step] }, ...missing] };
 }
 
 const staysOut = (words: string) =>
   `“${words}” isn’t on your packing list, so it isn’t clear what stays out. Say it by its name there.`;
+
+/** "Pack everything" may be done or still to do, and that isn't guessed. */
+const NOT_IN_YET =
+  "Once it’s in, say “everything is packed”, and “except” for what isn’t.";
 
 const UNCLEAR =
   "It isn’t clear what stays out. Say it as “everything except” and its name.";
@@ -333,6 +330,8 @@ export const pack: Way<"pack"> = (
         // A shampoo they share is on the list as well.
         const [is] = [...same, ...named.filter((one) => !one.person_id)];
         if (is) there.push(is.name);
+        // "All the sweaters" are the ones that are on it.
+        else if (thing.isEvery && found[0]) there.push(found[0].name);
         else rows.push({ said: thing.said, may: [make()] });
         continue;
       }
@@ -417,24 +416,51 @@ export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
         );
   }
   const { found, items } = meantThings(things, facts);
-  if (items.length === 0) return notListed(things);
-  if (facts.soFar?.hasAll && STAYS_OUT.test(said)) return asItIs;
-  const rows = found.flatMap(({ thing, items: some }) => {
+  // "Not packed yet" is still to pack, so what isn't on the list belongs there.
+  const isToPack = !TAKES_OUT.test(said) && !NOT_THIS.test(said);
+  if (facts.soFar?.hasAll && STAYS_OUT.test(said) && items.length > 0) {
+    return asItIs;
+  }
+  const rows = found.flatMap(({ thing, items: some }): Heard[] => {
     const packed = some.filter((item) => item.packed);
-    return packed.length > 0
-      ? whichOf(thing, packed, (these) => ({
-          do: "tick",
-          items: these,
-          isPacked: false,
-        }))
+    if (packed.length > 0) {
+      const untick = (these: PackingItem[]): Step => ({
+        do: "tick",
+        items: these,
+        isPacked: false,
+      });
+      return [whichOf(thing, packed, untick)];
+    }
+    return some.length === 0 && isToPack && isKnownThing(thing.name)
+      ? [{ said: thing.said, may: [toPack(thing, facts)] }]
       : [];
   });
   if (rows.length > 0) return { rows };
+  if (items.length === 0) return notListed(things);
   // Out of a bag it was never in: off the list, then. So is "no, not the wig".
-  return TAKES_OUT.test(said) || NOT_THIS.test(said)
-    ? row(said, { do: "leave", items })
-    : soAlready("Not packed yet.");
+  return isToPack
+    ? soAlready(`On your list, not packed yet: ${listed(items)}.`)
+    : row(said, { do: "leave", items });
 };
+
+const listed = (items: PackingItem[]) =>
+  [...new Set(items.map(({ name }) => name))].join(", ");
+
+/** One more on the list, still to pack. */
+function toPack(thing: Named, facts: Facts): Step {
+  const who = ownerOf(thing, facts) ?? null;
+  const { name, quantity } = thing;
+  const bag = guessBag(name, null, facts.bags, who);
+  return {
+    do: "pack",
+    name,
+    quantity,
+    who,
+    bag,
+    isPacked: false,
+    isGot: false,
+  };
+}
 
 const notListed = (what: string) =>
   why(
