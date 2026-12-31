@@ -102,6 +102,7 @@ export function OpenBag({
 }) {
   const {
     items: everything,
+    asItLay,
     wearing,
     bags,
     leg,
@@ -165,20 +166,33 @@ export function OpenBag({
     ...some.filter((item) => !known.has(item.id)).reverse(),
     ...some.filter((item) => known.has(item.id)).sort(byWhatItIs),
   ];
-  const left = look
-    ? all.filter((item) => look.missing.includes(item.id))
-    : newFirst(
-        mine.filter(
-          (item) => !item.packed && (isOnPile(item) || !known.has(item.id)),
-        ),
-      );
+  type Lay = (item: PackingItem) => PackingItem;
+  const leftOf = (lay: Lay) =>
+    look
+      ? all.filter(
+          (item) =>
+            look.missing.includes(item.id) ||
+            (inLook.has(item.id) && !lay(item).packed),
+        )
+      : newFirst(
+          items.filter((item) => {
+            const was = lay(item);
+            return (
+              isIn(was) && !was.packed && (isOnPile(was) || !known.has(was.id))
+            );
+          }),
+        );
+  const left = leftOf((item) => item);
   const placeFor = placeIn(bag, bags);
   const goingHome = useTimeToPackHome();
-  const loose = look
-    ? []
-    : waitsFor(bag, items, bags)
-        .filter((item) => !pile || pile.kinds.includes(pileOf(item)))
-        .sort(byWhatItIs);
+  const looseOf = (lay: Lay) =>
+    look
+      ? []
+      : items
+          .filter((item) => waitsFor(bag, [lay(item)], bags).length > 0)
+          .filter((item) => !pile || pile.kinds.includes(pileOf(item)))
+          .sort(byWhatItIs);
+  const loose = looseOf((item) => item);
   // One that is ticked already is no more to pack. It only has no bag.
   const toPack = loose.filter((item) => !item.packed);
   // Only when it is in here do the others make way for what is typed.
@@ -197,6 +211,27 @@ export function OpenBag({
     const [first, ...more] = looksWearing(item.id, links);
     return more.length > 0 ? `${first.name} +${more.length}` : first?.name;
   };
+  const shelfFace = (item: PackingItem, goesIn?: BagOnTrip) => (
+    <ShelfThing
+      name={withAmount(item)}
+      forLook={forLook(item)}
+      // Wide enough for "Toothbrush" on one line, and nearly for longer
+      // words, which are set a little smaller.
+      className={cn(
+        "max-lg:w-17!",
+        LONG_WORD.test(item.name) &&
+          "tracking-tight hyphens-auto max-lg:text-[11px]!",
+      )}
+    >
+      <Drawn item={item} />
+      {goesIn && (
+        // On a computer there is room to say which small bag it goes in.
+        <span className={styles.goesIn}>
+          <BagPicture bag={goesIn} height={18} />
+        </span>
+      )}
+    </ShelfThing>
+  );
   const shelfPiece = (item: PackingItem) => {
     // A look's piece can be meant for another bag, and stays with it.
     const meant = bags.find((one) => one.id === item.bag_id) ?? null;
@@ -216,25 +251,7 @@ export function OpenBag({
             tap(() => (meant ? tick(item.id, true) : putIn(item.id, to.id)))
           }
         >
-          <ShelfThing
-            name={withAmount(item)}
-            forLook={forLook(item)}
-            // Wide enough for "Toothbrush" on one line, and nearly for longer
-            // words, which are set a little smaller.
-            className={cn(
-              "max-lg:w-17!",
-              LONG_WORD.test(item.name) &&
-                "tracking-tight hyphens-auto max-lg:text-[11px]!",
-            )}
-          >
-            <Drawn item={item} />
-            {goesIn && (
-              // On a computer there is room to say which small bag it goes in.
-              <span className={styles.goesIn}>
-                <BagPicture bag={goesIn} height={18} />
-              </span>
-            )}
-          </ShelfThing>
+          {shelfFace(item, goesIn)}
           {leftBehind.has(item.id) && (
             <span className="block max-w-17 text-center text-[11px] leading-3.5 text-muted-foreground lg:max-w-none">
               Left at home?
@@ -274,6 +291,22 @@ export function OpenBag({
   const wide = beside(floors.wide);
 
   const waits = [...left, ...loose];
+  // What just went in leaves its place on the shelf empty for a moment, so
+  // that the next tap still finds the next thing where it was.
+  const waiting = new Set(waits);
+  const leftPlaces = leftOf(asItLay);
+  const loosePlaces = looseOf(asItLay);
+  const place = (item: PackingItem) => (
+    <Tile key={item.id} first={item === waits[0]}>
+      {waiting.has(item) ? (
+        shelfPiece(item)
+      ) : (
+        <span data-gap aria-hidden className="opacity-0 lg:w-full">
+          {shelfFace(item)}
+        </span>
+      )}
+    </Tile>
+  );
   const showAll = () => {
     setLookId(null);
     if (pile) go({ pile: null });
@@ -558,21 +591,11 @@ export function OpenBag({
               </ShelfThing>
             </button>
           )}
-          {!finding &&
-            left.map((item, at) => (
-              <Tile key={item.id} first={at === 0}>
-                {shelfPiece(item)}
-              </Tile>
-            ))}
-          {!finding && left.length > 0 && loose.length > 0 && (
+          {!finding && leftPlaces.map(place)}
+          {!finding && leftPlaces.length > 0 && loosePlaces.length > 0 && (
             <span className={styles.divide}>No bag yet</span>
           )}
-          {!finding &&
-            loose.map((item, at) => (
-              <Tile key={item.id} first={at === 0 && left.length === 0}>
-                {shelfPiece(item)}
-              </Tile>
-            ))}
+          {!finding && loosePlaces.map(place)}
         </PackShelf>
       </DropTarget>
       {ghost && waits[0] && (

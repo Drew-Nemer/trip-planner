@@ -1,0 +1,28 @@
+import type { PackingItem } from "@/lib/database.types";
+
+/** Where a thing lies: packed or not, and in which bag. */
+type Place = Pick<PackingItem, "packed" | "bag_id" | "bag" | "pocket">;
+export type Resting = ReadonlyMap<string, Place>;
+
+export const NONE: Resting = new Map();
+
+/**
+ * How long after the last touch the list puts itself in order. Long enough to
+ * tick the next thing where she sees it.
+ */
+export const RESTS_MS = 1500;
+
+/** These were just ticked. What rests already keeps the place it had first. */
+export function withResting(now: Resting, some: PackingItem[]): Resting {
+  const next = new Map(now);
+  for (const { id, packed, bag_id, bag, pocket } of some) {
+    if (!next.has(id)) next.set(id, { packed, bag_id, bag, pocket });
+  }
+  return next;
+}
+
+/** A thing as it lay before this run of taps, or as it is. */
+export function asItLay(item: PackingItem, resting: Resting): PackingItem {
+  const place = resting.get(item.id);
+  return place ? { ...item, ...place } : item;
+}
