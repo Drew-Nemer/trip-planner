@@ -6,6 +6,7 @@ import { Keep } from "@/features/navigation/trip-place";
 import { LooksInPlace } from "@/features/outfits/carousel/looks-in-place";
 import { LooksOf } from "@/features/outfits/pick-look/looks-of";
 import { LookRoom } from "@/features/outfits/room/look-room";
+import { PlanOverLook } from "@/features/outfits/room/plan-over-look";
 import { EmptyRoom } from "@/features/outfits/room/scenery";
 import { Arriving } from "@/features/outfits/wardrobe/arriving";
 import { GoneLook } from "@/features/outfits/wardrobe/gone-look";
@@ -26,6 +27,8 @@ import {
   WardrobeView,
   wardrobeTitle,
 } from "@/features/outfits/wardrobe/wardrobe";
+import { PlanPanels } from "@/features/plan-panel/plan-panels";
+import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Outfits" };
 
@@ -34,6 +37,8 @@ type Props = {
   searchParams: Promise<{
     /** The look on the stage. */
     look?: string;
+    /** A plan it is worn to, open over the stage. */
+    plan?: string;
     who?: string;
     /** One day fills the wardrobe, or "all" of them do. */
     day?: string;
@@ -85,16 +90,26 @@ function Shown({
   const { dressing, person, day, today } = wardrobe;
   if (dressing) {
     return (
-      <LookRoom
-        spaceKey={spaceKey}
-        tripId={tripId}
-        outfitId={dressing}
-        wardrobe={<ShelvesBeside {...wardrobe} />}
-        looks={looksInOrder(wardrobe)}
-        views={viewsFromStage(wardrobe)}
-        others={wardrobe.people.length > 1 && <OthersLines {...wardrobe} />}
-        place={<StepInDay {...wardrobe} />}
-      />
+      <>
+        <LookRoom
+          spaceKey={spaceKey}
+          tripId={tripId}
+          outfitId={dressing}
+          wardrobe={<ShelvesBeside {...wardrobe} />}
+          looks={looksInOrder(wardrobe)}
+          views={viewsFromStage(wardrobe)}
+          others={wardrobe.people.length > 1 && <OthersLines {...wardrobe} />}
+          place={<StepInDay {...wardrobe} />}
+        />
+        {search.plan && (
+          <PlanPanels spaceKey={spaceKey} tripId={tripId}>
+            <PlanOverLook
+              planId={search.plan}
+              look={routes.outfit(spaceKey, tripId, dressing)}
+            />
+          </PlanPanels>
+        )}
+      </>
     );
   }
 

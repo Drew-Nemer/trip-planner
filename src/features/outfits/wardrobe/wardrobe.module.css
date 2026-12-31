@@ -531,14 +531,21 @@ a.look {
 .look:hover .hanger {
   rotate: 4deg;
 }
-/* The same plus as on "New look", for someone who has no looks yet. */
+/* Dashed, as where a first look or a plan is missing. */
 .plus {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   margin: 5px auto 0;
+  border: 2px dashed #5b1a3c;
   border-radius: 13px;
+  background: rgb(255 250 246 / 0.55);
+  color: #5b1a3c;
+}
+/* The same plus as on "New look", for someone who has no looks yet. */
+.plus[data-first] {
+  border: 0;
   background: var(--foreground);
   color: var(--background);
 }

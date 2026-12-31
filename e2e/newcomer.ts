@@ -25,23 +25,50 @@ const LEFT_BEFORE_THE_ANSWER =
   /^\/localhost:\d+\/\S* due to access control checks\.$/;
 
 /**
+ * How React reports a style sheet that never came: the bare event of the link,
+ * as a promise nobody waits for. Safari's engine also does it when somebody
+ * leaves while the sheet is on its way, and only that is no fault.
+ */
+const SHEET_THAT_NEVER_CAME = "[object Event]";
+const CUT_OFF = /cancel/i;
+
+/**
  * Someone who has never seen the app. They find things by the words and
  * names on the screen, never by how the page is built, and count their taps:
  * a first evening that slowly gets longer is a fault too.
  */
 export class Newcomer {
   taps = 0;
-  /** What broke behind the screen, where a newcomer wouldn't notice it. */
-  readonly faults: string[] = [];
+  private readonly broken: string[] = [];
+  private readonly lostSheets: string[] = [];
 
   constructor(readonly page: Page) {
     page.on("pageerror", ({ message }) => {
-      if (!LEFT_BEFORE_THE_ANSWER.test(message)) this.faults.push(message);
+      if (!LEFT_BEFORE_THE_ANSWER.test(message)) this.broken.push(message);
     });
     page.on("response", (answer) => {
       if (answer.status() >= 500)
-        this.faults.push(`${answer.status()} from ${answer.url()}`);
+        this.broken.push(`${answer.status()} from ${answer.url()}`);
     });
+    page.on("requestfailed", (request) => {
+      if (request.resourceType() === "stylesheet")
+        this.lostSheets.push(
+          `${request.failure()?.errorText} ${request.url()}`,
+        );
+    });
+  }
+
+  /** What broke behind the screen, where a newcomer wouldn't notice it. */
+  get faults() {
+    // One sheet cut off by leaving explains one report, never a second one.
+    let explained = this.lostSheets.filter((it) => CUT_OFF.test(it)).length;
+    const left = this.broken.filter(
+      (it) => it !== SHEET_THAT_NEVER_CAME || explained-- <= 0,
+    );
+    // With an unexplained report, the sheets that didn't come say more.
+    return left.includes(SHEET_THAT_NEVER_CAME)
+      ? [...left, ...this.lostSheets]
+      : left;
   }
 
   async tap(target: string | Locator) {
