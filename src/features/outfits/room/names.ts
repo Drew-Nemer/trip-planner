@@ -34,31 +34,68 @@ export const FIRST: Record<Slot, { add: string; like: string }> = {
 // Words that say too little on their own: a "puffer jacket" is a "Puffer".
 const PLAIN =
   /^(jackets?|tops?|shirts?|pants|trousers|boots?|shoes?|bags?|hats?|heels|sneakers|set|suit|outfit)$/i;
+// Boots and hats people call by this word alone.
+const KNOWN = /^(cowboy|chelsea|combat|hiking|running)$/i;
+/** Where the rest of a name begins: "blouse from Nana", "tights, black". */
+const REST =
+  /[,(]|\s(?:and|at|by|for|from|i|in|on|that|to|which|with)(?=\s|$)/i;
+/** The "of" of a "pair of jeans" says nothing about them. */
+const SMALL = /^(an?|and|her|his|in|my|of|on|the|to|with)$/i;
 const ROOM = 11;
 
 const isColor = (word: string) =>
   COLORS.some(([words]) => word.match(words)?.[0].length === word.length);
 const title = (words: string) => words[0].toUpperCase() + words.slice(1);
+const wordsOf = (text: string) => text.split(/\s+/).filter(Boolean);
+const partOf = (word: string) => slotByName(word) ?? brandSlot(word);
+
+/**
+ * A name up to where it only tells more: "Silk blouse", and "from Nana". A
+ * "black and white dress" is only named at the end, so that is one half.
+ */
+function halves(name: string): [string[], string[]] {
+  const at = name.search(REST);
+  const said = wordsOf(at < 0 ? name : name.slice(0, at));
+  const rest = wordsOf(name).slice(said.length);
+  const isLate = !said.some(slotByName) && rest.some(slotByName);
+  return said.length === 0 || isLate ? [[...said, ...rest], []] : [said, rest];
+}
+
+/** The word that says what a piece is, and the one before it if it helps. */
+function saidIn(words: string[]): [last?: string, before?: string] {
+  // "Blouse size 8" is a blouse.
+  const known = words.findLastIndex((word) => slotByName(word));
+  const at = known < 0 ? words.length - 1 : known;
+  const before = words[at - 1];
+  const isSmall = known >= 0 && before && SMALL.test(before);
+  return [words[at], isSmall ? undefined : before];
+}
+
+/**
+ * Of the two, the one that says it alone: "Puffer" of a puffer jacket, but
+ * "Trousers" of wool trousers, or there is only the cloth to read.
+ */
+function alone(last: string, before?: string): string {
+  if (!before || !PLAIN.test(last)) return last;
+  const part = slotByName(before);
+  const says = KNOWN.test(before) || (part && part === slotByName(last));
+  return says ? before : last;
+}
 
 /** One or two words for a small label: "Camel wool coat" is "Wool coat". */
 export function shortName(name: string): string {
-  const all = name.trim().split(/\s+/);
+  const [all] = halves(name);
   const words = all.filter((word) => !isColor(word.toLowerCase()));
-  const last = words.at(-1) ?? all.at(-1) ?? name;
-  const before = words.at(-2);
-  if (before && `${before} ${last}`.length <= ROOM) {
-    return title(`${before} ${last}`);
-  }
-  return title(before && PLAIN.test(last) ? before : last);
+  const [last = all.at(-1) ?? name, before] = saidIn(words);
+  const isShort = before && `${before} ${last}`.length <= ROOM;
+  return title(isShort ? `${before} ${last}` : alone(last, before));
 }
 
 /** The one word a piece goes by: "Plaid pleated skirt" is "Skirt". */
 export function wordFor(name: string): string {
-  const words = name.trim().split(/\s+/);
-  const last = words.at(-1) ?? name;
-  const before = words.at(-2);
-  const says = before && PLAIN.test(last) && !isColor(before.toLowerCase());
-  return title(says ? before : last);
+  const [all] = halves(name);
+  const [last = name, before] = saidIn(all);
+  return title(alone(last, before));
 }
 
 /** What a piece is called whose own name doesn't say what it is. */
@@ -80,13 +117,17 @@ export function kindNames(
   pieces: { id: string; name: string; slot: Slot }[],
 ): Map<string, string> {
   const kinds = pieces.map(({ name, slot }) => {
-    const words = name.match(/[\p{L}\d’'-]+/gu) ?? [name];
-    const kind = words.findLast((word) => !isColor(word.toLowerCase()));
-    if (kind && !slotByName(kind) && !brandSlot(kind)) {
+    const words = halves(name)[0].flatMap(
+      (word) => word.match(/[\p{L}\d’'-]+/gu) ?? [],
+    );
+    const kind =
+      words.findLast((word) => slotByName(word)) ??
+      words.findLast((word) => !isColor(word.toLowerCase()));
+    if (kind && !partOf(kind)) {
       if (name.length <= ROOM) return title(name);
       if (PART[slot]) return PART[slot];
     }
-    return title((kind ?? words[words.length - 1]).toLowerCase());
+    return title((kind ?? words.at(-1) ?? name).toLowerCase());
   });
   const short = shortNames(pieces);
   return new Map(
@@ -112,19 +153,15 @@ export function shortNames(
         (_, at) => at !== place && short[at] === short[place],
       );
       if (alike.length === 0) return [piece.id, short[place]];
-      const own = piece.name
-        .trim()
-        .split(/\s+/)
-        .filter((word) =>
-          alike.some(
-            (other) =>
-              !other.name
-                .toLowerCase()
-                .split(/\s+/)
-                .includes(word.toLowerCase()),
-          ),
+      const differs = (word: string) =>
+        alike.some(
+          (other) =>
+            !wordsOf(other.name.toLowerCase()).includes(word.toLowerCase()),
         );
-      const [first, second] = own;
+      const [said, rest] = halves(piece.name).map((half) =>
+        half.filter(differs),
+      );
+      const [first, second] = said.length > 0 ? said : rest;
       if (!first) return [piece.id, short[place]];
       const both = `${first} ${second}`;
       return [piece.id, title(second && both.length <= ROOM ? both : first)];
