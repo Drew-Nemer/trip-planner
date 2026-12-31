@@ -35,6 +35,7 @@ import {
   putBagIn,
   restoreItems,
 } from "./actions";
+import { askAlso, askLess } from "./asking";
 import type { BagOnTrip } from "./bags";
 import { readDrop } from "./drop";
 import { inNoBag } from "./group";
@@ -104,11 +105,11 @@ type Along = {
 };
 
 /** Things that were ticked before anyone said which bag they are in. */
-type Asking = {
+export type Asking = {
   items: PackingItem[];
   /** The bags they could be in. */
   among: BagOnTrip[];
-  /** What was tapped, which the question stands beside. */
+  /** What was tapped last, which the question stands beside. */
   beside: { on: Element | null; getBoundingClientRect: () => DOMRect };
 };
 
@@ -425,8 +426,11 @@ export function PackingSelection({
       const ids = those.map(({ id }) => id);
       if (ids.length > 0) keepTick(ids, packed, leg);
       if (!isDrop.current) rest(those);
-      // A question about another thing gives way to what is done now.
-      setAsking(null);
+      // A question goes on about the things that are still without a bag.
+      setAsking((now) => {
+        const items = now ? askLess(now.items, some) : [];
+        return now && items.length > 0 ? { ...now, items } : null;
+      });
       changed();
       setNotice((now) => {
         const before = isNextPart ? now?.ticked : undefined;
@@ -564,7 +568,8 @@ export function PackingSelection({
   const pack = useCallback(
     (some: PackingItem[], where?: string, now?: string | null) => {
       const loose = bags.length > 0 ? inNoBag(some, bags) : [];
-      const unsure = loose.filter((item) => !sureBagFor(item, bags));
+      const isUnsure = (item: PackingItem) => !sureBagFor(item, bags);
+      const unsure = loose.filter(isUnsure);
       if (now !== undefined) {
         for (const item of unsure) {
           const closeness = closenessOf(item);
@@ -580,12 +585,13 @@ export function PackingSelection({
       };
       if (unsure.some((item) => saidFor(item) === undefined)) {
         const beside = besideOf(tapped.current);
-        const among = bagsToAsk(unsure, bags);
         changed();
-        // A second tap on the same thing takes the question back.
-        setAsking((now) =>
-          now?.beside.on === beside.on ? null : { items: some, among, beside },
-        );
+        setAsking((now) => {
+          const items = askAlso(now?.items ?? [], some);
+          if (items.length === 0) return null;
+          const among = bagsToAsk(inNoBag(items, bags).filter(isUnsure), bags);
+          return { items, among, beside };
+        });
         return;
       }
       const parts = new Map<string | null, PackingItem[]>();
@@ -736,7 +742,7 @@ export function PackingSelection({
             again.current = taps.isAgain(pressed.current);
             if (event.target instanceof Element) {
               tapped.current = event.target;
-              if (event.target.closest(MOVES) && justMoved())
+              if (event.target.closest(MOVES) && justMoved(event.timeStamp))
                 again.current = true;
               // The empty place of what just went in closes all the same.
               if (!event.target.closest("[data-gap]")) touched();

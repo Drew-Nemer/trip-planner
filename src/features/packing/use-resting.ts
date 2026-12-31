@@ -44,9 +44,12 @@ export function useResting() {
     },
     [],
   );
-  /** A tap now can be meant for what lay there a moment ago. */
+  /**
+   * A tap at that time can be meant for what lay there a moment before. On a
+   * phone that was busy it is heard later than it was made.
+   */
   const justMoved = useCallback(
-    () => performance.now() - movedAt.current < MOVED_MS,
+    (at: number) => at - movedAt.current < MOVED_MS,
     [],
   );
   const lay = useCallback(
