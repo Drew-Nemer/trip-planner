@@ -135,6 +135,34 @@ test("two things tapped in a hurry are asked about, and undone, together", async
   expect(eve.faults).toEqual([]);
 });
 
+test("a newer version lets Undo go first, then says so again", async ({
+  page,
+}) => {
+  const eve = await packs(page, "ski jacket");
+  const jacket = page.getByRole("button", { name: /^Ski jacket/ });
+  await expect(jacket).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(eve.addPanel).toBeHidden();
+
+  await page.evaluate(() => {
+    const ask = window.fetch;
+    const headers = { "X-App-Version": "newer" };
+    window.fetch = async (what, how) =>
+      what === "/sw.js" ? new Response(null, { headers }) : ask(what, how);
+    window.dispatchEvent(new Event("online"));
+  });
+  const newer = page.getByText("A newer version is ready");
+  await eve.tap(jacket);
+  await expect(notice(page, "Packed Ski jacket in Carry-on")).toBeVisible();
+  await expect(newer).toBeHidden();
+  await eve.tap("Undo");
+  await expect(notice(page, "Put back")).toBeVisible();
+  // A mouse that rests on a notice keeps it.
+  await page.mouse.move(1, 1);
+  await expect(newer).toBeVisible();
+  expect(eve.faults).toEqual([]);
+});
+
 /** More than one screen of things. */
 const MANY =
   "jeans, sweater, black dress, white shirt, pajamas, bras, socks, boots, heels, slippers, beanie, gloves, scarf, belt, hairbrush, shampoo, mascara, lipstick, perfume, sunscreen, toothbrush, floss, razor, passport, phone charger, headphones, camera, umbrella";
