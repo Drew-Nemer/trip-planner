@@ -37,6 +37,7 @@ import { isAnyTime, opensAt, placeDay, type Scale } from "./placing";
 import { MomentLine, PlanBlock } from "./plan-block";
 import { useDragPlan } from "./use-drag-plan";
 import { useWindowSize } from "./use-screen";
+import { useSlideDays } from "./use-slide-days";
 
 /**
  * The same measures as in the styles, for what is worked out here. On a phone
@@ -212,6 +213,7 @@ export function Columns({
   );
 
   const slides = across < days.length;
+  const last = days.length - across;
   const column = Math.max((width - size.gutter) / across, size.day);
   const scrollTo = (at: number, top?: number) => {
     const box = scroller.current;
@@ -232,7 +234,6 @@ export function Columns({
   };
   useImperativeHandle(ref, () => ({
     turn: (way) => {
-      const last = days.length - across;
       scrollTo(Math.min(Math.max(atLeft() + way * across, 0), last));
     },
   }));
@@ -285,6 +286,8 @@ export function Columns({
       behavior: "instant",
     });
   }, []);
+
+  useSlideDays({ scroller, slides, first, last, width: column });
 
   // The day at the left goes with her to the other pages.
   useEffect(() => {
