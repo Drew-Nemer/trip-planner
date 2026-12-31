@@ -188,6 +188,7 @@ export function AllBags({
                   isWorn={key === "worn"}
                   hasBag={bags.some(({ id }) => id === item.bag_id)}
                   mark={marks?.get(item.person_id ?? "")}
+                  isMine={item.person_id === me}
                   onEdit={() => onEdit(item.id)}
                   onTap={() => tap(() => tick(item.id, !item.packed))}
                 />
@@ -257,6 +258,7 @@ function Loose({
   isWorn,
   hasBag,
   mark,
+  isMine,
   onTap,
   onEdit,
 }: {
@@ -267,6 +269,8 @@ function Loose({
   hasBag: boolean;
   /** Whose it is, where the things of several people lie together. */
   mark?: OwnerMark;
+  /** Theirs who uses this phone. The letter is only for the things of others. */
+  isMine: boolean;
   onTap: () => void;
   onEdit: () => void;
 }) {
@@ -297,7 +301,7 @@ function Loose({
           <span className={cn(styles.drawn, item.packed && "opacity-40")}>
             {picture}
           </span>
-          <OwnerLabel mark={mark} />
+          {!isMine && <OwnerLabel mark={mark} />}
         </span>
         <span
           className={cn(
