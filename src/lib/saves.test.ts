@@ -462,6 +462,19 @@ describe("a deleted trip", () => {
       "DELETE trips",
     ]);
   });
+  it("stays when no copy of it could be kept", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const asked = fakeApi(rows({ "POST rpc/take_snapshot": broken }));
+    const { deleteTrip } = await import("@/features/trips/actions");
+    expect(await deleteTrip("key", TRIP)).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("still here"),
+    });
+    expect(writes(asked).map(({ did }) => did)).toEqual([
+      "POST rpc/take_snapshot",
+    ]);
+    said.mockRestore();
+  });
   it("does not look back when the database refused it", async () => {
     const copy = {
       format: "tripkit-household",
