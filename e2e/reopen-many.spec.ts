@@ -82,7 +82,7 @@ for (const lane of [1, 2]) {
         const all: Record<string, string> = {};
         for (const { url } of await cache.keys()) {
           const html = await (await cache.match(url))?.text();
-          const id = /\\"b\\":\\"([^"\\]+)/.exec(html ?? "")?.[1];
+          const id = /data-dpl-id="dpl_(\d+)"/.exec(html ?? "")?.[1];
           if (id) all[new URL(url).pathname.slice(-12)] = id;
         }
         return all;

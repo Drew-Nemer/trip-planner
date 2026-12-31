@@ -60,6 +60,7 @@ for at in 1 2; do
   cd "${BUILDS:-$root/../builds}/$at"
   SUPABASE_URL="http://127.0.0.1:$gateway_port" \
     SUPABASE_PUBLISHABLE_KEY=local VERCEL_GIT_COMMIT_SHA="$(git rev-parse HEAD)" \
+    NEXT_DEPLOYMENT_ID="dpl_$at$at$at$at$at$at$at$at$at$at$at$at" \
     NODE_OPTIONS="--import $here/nothing-outside.mjs" \
     npx next start --port "$((PORT + at))" &
 done
