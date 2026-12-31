@@ -52,6 +52,13 @@ const SHORT = 200;
 export const waitFor = (text: string) =>
   Math.min(WAIT_MS + 30 * Math.max(0, text.length - SHORT), 20_000);
 
+/**
+ * About what the model writes in the longest wait, so that the clock ends an
+ * answer before this does. One thing takes some hundred tokens, and an answer
+ * that is cut off can't be read at all. Only what is written costs anything.
+ */
+const MOST_WRITTEN = 8000;
+
 const KINDS = [
   "plan",
   "change",
@@ -675,7 +682,7 @@ export async function readByModel(
       output: Output.object({ schema: reading }),
       instructions: INSTRUCTIONS,
       prompt: `${aboutTrip(facts)}\n\nWhat they said:\n<said>\n${text}\n</said>`,
-      maxOutputTokens: 3000,
+      maxOutputTokens: MOST_WRITTEN,
       maxRetries: 1,
       timeout: waitFor(text),
     });
@@ -785,11 +792,17 @@ export async function readByModel(
     return withNoneLeftOut(listed, text, facts.things);
   } catch (error) {
     // The kind of failure alone: the error itself carries the words.
-    const { name, statusCode } = error as {
+    const { name, statusCode, finishReason } = error as {
       name?: string;
       statusCode?: number;
+      /** "length" when the answer was cut off. */
+      finishReason?: string;
     };
-    console.warn("telling: read by rules", name, statusCode ?? "");
+    console.warn(
+      "telling: read by rules",
+      name,
+      statusCode ?? finishReason ?? "",
+    );
     return null;
   }
 }
