@@ -36,7 +36,9 @@ type Target = {
   so?: Dressing;
 };
 
-export const LOCKED = "That outfit is locked. Open its lock in Outfits first.";
+/** A packed one locks itself again, so it is said where the lock is. */
+export const LOCKED =
+  "That outfit is locked. Open its lock, then say it there.";
 
 /** What the look has on: the choice picked for the day, else its first. */
 function shownIn(view: OutfitView): {
@@ -457,7 +459,8 @@ export const wear: Way<"wear"> = (
   if (rows.length > 0) {
     return { rows, ...(first.so && { isInstead: true as const }) };
   }
-  return steps.includes(null)
-    ? soAlready("In that outfit already.")
-    : why(steps.find((one) => typeof one === "string") ?? "");
+  if (steps.includes(null)) return soAlready("In that outfit already.");
+  const not = steps.find((one) => typeof one === "string") ?? "";
+  const locked = targets.find(({ view }) => view && isLocked(view))?.view;
+  return not === LOCKED && locked ? { why: not, locked: locked.id } : why(not);
 };

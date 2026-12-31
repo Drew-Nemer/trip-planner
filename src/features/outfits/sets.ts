@@ -4,6 +4,7 @@
 
 import { parseQuickAdd, type QuickItem } from "@/features/packing/quick-add";
 import { slotByName } from "./garments";
+import { listKey } from "./typed";
 
 // "Suit jacket" is one piece already, and a "suit bag" isn't worn.
 const NOT_ITS_PART =
@@ -107,16 +108,20 @@ export function atJoints(line: string): string {
 /** "For dinner I'm wearing the red dress" is about the dress. */
 const WEARING =
   /^.*?\b(?:i|we|she)(?:['’](?:m|ll|re|d|s))?(?:\s+(?:am|are|is|will|would|want|to|going|gonna|be|might|could|should|just|also|probably))*\s+wear(?:ing)?\s+/i;
-/** "Can I bring the green boots", "swap the jeans for black pants". */
+/** "Can I bring the green boots". */
 const BRINGING =
-  /^\s*(?:(?:(?:can|could|should|may) (?:i|we)|let['’]?s|i(?: want|['’]d like) to) (?:bring|wear|pack|add|try|put on)|i(?: want| need|['’]d like)|(?:please )?(?:add|put on))\s+/i;
+  /^\s*(?:(?:(?:can|could|should|may) (?:i|we)|let['’]?s|i(?: want|['’]d like) to) (?:bring|wear|pack|add|try|put on)|i(?: want| need|['’]d like)|(?:please )?(?:add|put on|wear))\s+/i;
+/** "Swap the jeans for black pants", "change into the uggs". */
 const INSTEAD =
-  /^\s*(?:swap|replace|switch|exchange|trade)\s+.+?\s+(?:for|with|to)\s+/i;
-const withoutWearing = (said: string) =>
+  /^\s*(?:(?:swap|replace|switch|exchange|trade)\s+.+?\s+(?:for|with|to)|change\s+(?!of\b).+?\s+to|(?:change|switch|swap)\s+(?:in)?to)\s+/i;
+/** "The uggs instead of the boots". */
+const INSTEAD_OF = /\s+instead(?:\s+of\s+.+)?$/i;
+export const withoutWearing = (said: string) =>
   said
     .replace(WEARING, (talk) => (slotByName(talk) ? talk : ""))
     .replace(BRINGING, "")
-    .replace(INSTEAD, "");
+    .replace(INSTEAD, "")
+    .replace(INSTEAD_OF, "");
 
 /**
  * Every piece in what was typed or said: "navy suit, white tee with boots" is
@@ -146,8 +151,8 @@ export function typedPieces(
   text: string,
   closet: { name: string }[],
 ): string[] {
-  const has = new Set(closet.map(({ name }) => name.toLowerCase()));
-  return piecesSaid(text, (name) => has.has(name.toLowerCase())).map(
+  const has = new Set(closet.map(({ name }) => listKey(name)));
+  return piecesSaid(text, (name) => has.has(listKey(name))).map(
     ({ name }) => name,
   );
 }

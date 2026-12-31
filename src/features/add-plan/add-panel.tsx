@@ -1,6 +1,7 @@
 "use client";
 
 import { ImageUp } from "lucide-react";
+import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import {
   type ReactNode,
@@ -36,6 +37,7 @@ import {
 import type { Named } from "@/features/telling/called";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
+import { routes } from "@/lib/routes";
 import { AddConfirmation } from "./add-confirmation";
 import styles from "./add-panel.module.css";
 import { saveBookings } from "./added-bookings";
@@ -142,7 +144,12 @@ export type AddingTo = PackingTo & {
 };
 
 /** What went wrong, something to look at, or the answer to what was asked. */
-type Note = string | { hint: string } | { asked: string; answer: string };
+type Note =
+  | string
+  | { hint: string }
+  | { asked: string; answer: string }
+  /** With the outfit whose lock is in the way. */
+  | { hint: string; locked: string };
 
 type Done = Saved & {
   adds: Adds;
@@ -422,6 +429,8 @@ export function AddPanel(to: AddingTo) {
         const said = [...why].join("\n") || NOTHING_HEARD;
         const isAnswer =
           why.size > 0 && heard.rest.every((one) => one.isQuestion);
+        const locked = heard.rest.find((one) => one.locked)?.locked;
+        if (locked) return setNote({ hint: said, locked });
         if (!isAnswer) return setNote(said);
         // It leaves the line, or the next one is typed on the end of it.
         setNote({ asked: typedLine, answer: said });
@@ -829,6 +838,15 @@ export function AddPanel(to: AddingTo) {
               </p>
             )}
             {note && <NoteLine note={note} />}
+            {note && typeof note !== "string" && "locked" in note && (
+              <Link
+                href={routes.outfit(spaceKey, tripId, note.locked)}
+                onNavigate={() => dialog.current?.close()}
+                className="press grid min-h-11 place-items-center self-start rounded-2xl bg-[#302c7c]/8 px-4 text-[15px] font-extrabold text-[#302c7c]"
+              >
+                Open that outfit
+              </Link>
+            )}
             {!isTalk && !question && way.below}
             {/* It stands right on the keyboard, so it goes away while there
                 are words: a slip there turned a plan into a to-do. */}
