@@ -72,6 +72,15 @@ export function FromOld({
     }
   }
 
+  /** The card says what stays home as the panel does, however it is closed. */
+  function close(trip: OldTrip) {
+    setOpen(null);
+    if (bringing?.trip.id !== trip.id || !came[trip.id]) return;
+    const picked = picks[trip.id];
+    const says = sayPicked(countPicked(came[trip.id].all, picked));
+    onBringing(says ? { trip, picked, says } : null);
+  }
+
   if (trips.length === 0) return null;
   return (
     <>
@@ -138,7 +147,7 @@ export function FromOld({
             onBringing({ trip: open, picked: picks[open.id], says });
             setOpen(null);
           }}
-          onClose={() => setOpen(null)}
+          onClose={() => close(open)}
         />
       )}
     </>

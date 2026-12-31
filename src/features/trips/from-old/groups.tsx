@@ -28,6 +28,7 @@ export function groupsOf(came: WhatCame, isSnowy: boolean): PickGroup[] {
     {
       key: "places",
       label: "Go back to",
+      line: "Tap where you want to go again.",
       inRow: true,
       things: came.places.map(({ id, name, building }) => ({
         id,

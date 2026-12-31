@@ -109,12 +109,19 @@ function Under({
   picked: string[];
   onPicked: (ids: string[]) => void;
 }) {
-  const { label, things, inRow } = group;
+  const { label, line, things, inRow } = group;
   const word = wordFor(group, picked);
   return (
     <section aria-label={label} className="mb-3">
       <header className="flex min-h-11 items-center gap-4">
-        <h3 className="mr-auto text-[15px] font-bold">{label}</h3>
+        <div className="mr-auto">
+          <h3 className="text-[15px] font-bold">{label}</h3>
+          {line && (
+            <p className="pb-1.5 text-[13px] leading-4 text-muted-foreground">
+              {line}
+            </p>
+          )}
+        </div>
         {word && (
           <button
             type="button"
