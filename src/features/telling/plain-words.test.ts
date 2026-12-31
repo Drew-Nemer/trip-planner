@@ -503,6 +503,48 @@ describe("what stays out, told in one breath with something else", () => {
     ).toBe(OUT);
   });
 
+  it("never drops a plan that is told behind the reason", () => {
+    for (const ways of [
+      "The hair dryer stays out",
+      "Leave the hair dryer out",
+      "Don't pack the hair dryer yet",
+      "Not the hair dryer",
+      "Finish packing and leave the hair dryer out",
+    ]) {
+      for (const why of [
+        " I need it tomorrow",
+        " until we leave",
+        " until we leave at 8",
+        " because I still use it",
+      ]) {
+        for (const plan of [
+          "brunch at eleven",
+          "yoga Saturday",
+          "Saturday morning yoga",
+          "the concert is Friday",
+          "karaoke tonight",
+          "we have a massage",
+          "lunch with Nana",
+        ]) {
+          const text = `${ways}${why} ${plan}`;
+          expect(inPlainWords(text).plain, text).toContain(plan);
+        }
+      }
+    }
+  });
+
+  it("ticks nothing left out, where all is packed and a plan follows", async () => {
+    for (const packs of ["Finish packing", "Done packing"]) {
+      const text = `${packs} and leave the night cream out until we go yoga Saturday`;
+      for (const what of ["everything", "everything, night cream"]) {
+        const may = [{ do: "packed", what }];
+        const { rows } = await answered(text, { said: text, may });
+        expect(rows.join(), what).not.toMatch(/Night cream \| Packed/);
+        expect(rows, what).toContain(OUT);
+      }
+    }
+  });
+
   it("keeps a plan and what is worn before it", () => {
     expect(
       rows("Wear the clogs for skating keep the night cream out for tonight"),

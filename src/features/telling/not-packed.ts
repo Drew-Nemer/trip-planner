@@ -103,9 +103,6 @@ function secondIn(name: string): { first: string; last: string } | null {
   return null;
 }
 
-/** Where something else is asked for: "add the boots", and not "I add". */
-const ASKS_MORE =
-  /(?<!\b(?:i|we|you|he|she|they|it|to|can|could|will|would|should|must|might|not|and)|n't|'\w+)\s+(?:add|buy|grab|include|pack|packed|put|bring|wear|take|remember|remind|need)\b/i;
 const OWN = /^(?:the|my|our|her|his|an?)\s+/i;
 /** Whether a thing is named somewhere in these words. */
 function namesOne(words: string): boolean {
@@ -353,27 +350,35 @@ const YET_AND =
 const inSentences = (text: string) =>
   text.replace(/[’‘]/g, "'").replace(NEXT, "$1. ");
 
-const GOES_ON_WITH = new RegExp(
-  `\\s(?:and|but|then)\\s+(?!(?:in|on|for|until|till|the next|${DAY})\\b)`,
+const HOUR =
+  "at (?:\\d{1,2}(?::\\d\\d)?(?: ?[ap]\\.?m\\.?)?|noon|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+const TIME = `(?:(?:right |just )?(?:for|until|till|'?til|in|on|at|before) )?(?:${WHEN}|later|last minute)`;
+const LOOKS = "(?:my |our |her )?(?:hair|make-?up|face|teeth|nails|curls)";
+const SETS_OFF =
+  "(?:leave|go|are leaving|are going|'re leaving|'re going|are off|head out|set off|drive off|take off|get up|wake up|get ready|are ready|'re ready|get dressed|shower|have showered|'ve showered|check out|go to bed|load the car|pack the car)";
+/** All that is said about when it goes in, and why not before. */
+const REASONS = [
+  FOR_NOW,
+  TIME,
+  `(?:right |just )?(?:until|till|'?til|before|when|because|since) (?:after )?(?:(?:i|we|they) ?${SETS_OFF}(?: ${HOUR})?|leaving|going|breakfast|bed)`,
+  NEEDS_IT,
+  `(?:to|(?:so )?(?:that )?(?:i|we|she|he|they) (?:can|could)) (?:still )?(?:wear|use|have|do|get|put|finish|style|curl|dry|charge)(?: on)?(?: (?:it|them|ready|dressed|${LOOKS}))?(?: on| with(?: it)?)?`,
+  `for ${LOOKS}`,
+].join("|");
+const ONLY_A_REASON = new RegExp(
+  `^(?: (?:${STAYS}|in|away|yet|last|aside|back|right|again|out(?: of (?:the|my|our) (?:\\w+ )?(?:bag|suitcase|case)s?)?))*(?:,? (?:(?:and|so|as|but|because|since|'?cause) )?(?:${REASONS}))*$`,
   "i",
 );
-/** "Until we leave at 8" tells only when, "until we leave dinner at 8" more. */
-const HOUR = /\bat (?:\d|noon)/i;
-const LEAVING_AT =
-  /(?:^|\s)(?:until|till|'?til|before|when) \S+ \S+ at (?:[\d:]+(?: ?[ap]\.?m\.?)?|noon)$/i;
-/** Something else is told behind the reason, and would be lost with it. */
+/**
+ * Whether what follows the thing is only when or why. "Until we leave" is, and
+ * "until we leave dinner at 8" tells one more plan, which would be lost.
+ */
+export const isOnlyReason = (after: string) =>
+  after.length < 200 && ONLY_A_REASON.test(after.replace(/[\s,]+$/, ""));
 function losesMore({ from, to }: Turn): boolean {
   const [, things = ""] = to.match(/^I haven't packed (.+) yet$/) ?? [];
   const last = things.split(BETWEEN).at(-1) ?? "";
-  const after = from.slice(from.lastIndexOf(last) + last.length);
-  const reason = after.replace(/^,?\s+(?:and|but|so|as)\s+/i, " ");
-  return (
-    reason.split(/\s+/).length > 12 ||
-    ASKS_MORE.test(reason) ||
-    GOES_ON_WITH.test(reason) ||
-    (HOUR.test(reason) && !LEAVING_AT.test(reason)) ||
-    namesOne(reason)
-  );
+  return !isOnlyReason(from.slice(from.lastIndexOf(last) + last.length));
 }
 
 /**
