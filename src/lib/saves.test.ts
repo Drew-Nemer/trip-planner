@@ -467,9 +467,7 @@ describe("Undo of a deleted thing", () => {
 
 describe("check out at 11", () => {
   it("only looks at stays of this trip", async () => {
-    const asked = fakeApi(
-      rows({ "GET activities": [{ id: LUNCH, end_time: null }] }),
-    );
+    const asked = fakeApi(rows({ "GET activities": [{ ...plan, id: LUNCH }] }));
     const { insertPlan } = await import("@/features/itinerary/insert-plan");
     const typed = {
       title: "Check out",
@@ -485,7 +483,9 @@ describe("check out at 11", () => {
     expect(await insertPlan("key", trip, typed)).toEqual({
       did: "check-out",
       id: LUNCH,
-      was: null,
+      before: [
+        { id: LUNCH, was: { end_time: null }, is: { end_time: "11:00" } },
+      ],
     });
     expect(asked[0].where.get("trip_id")).toBe(`eq.${TRIP}`);
     expect(asked[1].where.toString()).toBe(`id=eq.${LUNCH}`);

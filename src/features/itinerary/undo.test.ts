@@ -3,7 +3,7 @@ import type { Activity } from "@/lib/database.types";
 import { fakeApi } from "@/lib/fake-api";
 import type { PlanFields } from "./change-plan";
 import { LOOSE_TIMES, type LooseTime } from "./loose-time";
-import { FRI, MON, plan, SAT, SUN, TRIP } from "./test-plans";
+import { FRI, lodge, MON, plan, SAT, SUN, TRIP } from "./test-plans";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({
@@ -23,8 +23,8 @@ vi.mock("@/features/travel/locate-trip", () => ({
 
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const [TRIP_ID, SPACE, SKATING, ONE, TWO, KIM, ALEX] = [
-  1, 2, 3, 4, 5, 6, 7,
+const [TRIP_ID, SPACE, SKATING, ONE, TWO, KIM, ALEX, LODGE] = [
+  1, 2, 3, 4, 5, 6, 7, 8,
 ].map(uuid);
 
 const skating = (fields: Partial<Activity> = {}) =>
@@ -228,5 +228,55 @@ describe("Undo of where a plan was put", () => {
     expect(await undo(mine.undo)).toEqual({ stays: null });
     expect([one.place_at, two.place_at]).toEqual([780, at("evening")]);
     expect(row).toMatchObject({ on_shelf: true, status: "idea" });
+  });
+});
+
+describe("Undo of a typed check-out", () => {
+  const typed = {
+    title: "Check out",
+    category: "lodging",
+    status: "planned",
+    travel_mode: null,
+    day: MON,
+    start_time: "10:00",
+    end_time: null,
+    end_day: null,
+    place_at: null,
+    notes: "Ask for a late one",
+  } as const;
+  const stay = (fields: Partial<Activity> = {}) =>
+    saved(lodge({ id: LODGE, trip_id: TRIP_ID, notes: "Spa", ...fields }))[0];
+  const type = async () =>
+    (await import("./insert-plan")).insertPlan(
+      "key",
+      { id: TRIP_ID, space_id: SPACE, end_date: MON },
+      typed,
+    );
+  const takeBack = async (did: unknown) =>
+    (await import("@/features/add-plan/actions")).takeBack(
+      "key",
+      TRIP_ID,
+      did as never,
+    );
+
+  it("puts the hour back, and leaves what they wrote meanwhile", async () => {
+    const row = stay();
+    const did = await type();
+    expect(row).toMatchObject({
+      end_time: "10:00",
+      notes: "Spa\nAsk for a late one",
+    });
+    row.notes = "Spa\nAsk for a late one\nBring robes";
+    expect(await takeBack(did)).toEqual({ stays: null });
+    expect(row).toMatchObject({ end_time: "11:00", notes: "Spa\nBring robes" });
+  });
+
+  it("leaves the hour they chose since, and says so", async () => {
+    const row = stay();
+    const did = await type();
+    row.end_time = "12:00:00";
+    const { stays } = await takeBack(did);
+    expect(stays).toContain("has changed since, so that part stays");
+    expect(row).toMatchObject({ end_time: "12:00:00", notes: "Spa" });
   });
 });
