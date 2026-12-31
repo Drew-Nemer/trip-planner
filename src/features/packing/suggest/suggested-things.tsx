@@ -412,7 +412,7 @@ export function All({
               )}
               onClick={() => addMany(rest, onAddRest)}
             >
-              Add all {rest.length}
+              Add these {rest.length}
             </button>
           )}
           {hasAdded && (
