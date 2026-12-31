@@ -98,7 +98,8 @@ async function Scenes({ params, searchParams }: Props) {
   const list = forLeg(items, legOf(trip));
   const traveller = (person: Person | null, index: number): Traveller => {
     const own = list.filter(
-      ({ person_id }) => !person || !person_id || person_id === person.id,
+      ({ person_id, wearing }) =>
+        !wearing && (!person || !person_id || person_id === person.id),
     );
     const who = person?.id;
     return {

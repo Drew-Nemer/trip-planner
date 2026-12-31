@@ -2,20 +2,25 @@ import "server-only";
 import type { Bag, PackingItem } from "@/lib/database.types";
 import { db, unwrap } from "@/lib/db";
 import { asPacked, type BagOnTrip } from "./bags";
+import { withWearing } from "./wearing";
+import { listWearing } from "./worn-there";
 
 export async function listPackingItems(
   spaceKey: string,
   tripId: string,
 ): Promise<PackingItem[]> {
-  return unwrap(
-    await db(spaceKey)
+  const [items, worn] = await Promise.all([
+    db(spaceKey)
       .from("packing_items")
       .select("*")
       .eq("trip_id", tripId)
       // Things added in one go share a time, and must not change places.
       .order("created_at")
-      .order("id"),
-  );
+      .order("id")
+      .then(unwrap),
+    listWearing(spaceKey, tripId),
+  ]);
+  return withWearing(items, worn);
 }
 
 /** Just enough of a trip's things to count them. */
@@ -25,15 +30,25 @@ export async function listTicks(
 ): Promise<
   Pick<
     PackingItem,
-    "id" | "quantity" | "bag_id" | "packed" | "packed_at" | "home" | "home_at"
+    | "id"
+    | "quantity"
+    | "bag_id"
+    | "packed"
+    | "packed_at"
+    | "home"
+    | "home_at"
+    | "wearing"
   >[]
 > {
-  return unwrap(
-    await db(spaceKey)
+  const [ticks, worn] = await Promise.all([
+    db(spaceKey)
       .from("packing_items")
       .select("id, quantity, bag_id, packed, packed_at, home, home_at")
-      .eq("trip_id", tripId),
-  );
+      .eq("trip_id", tripId)
+      .then(unwrap),
+    listWearing(spaceKey, tripId),
+  ]);
+  return withWearing(ticks, worn);
 }
 
 /** Every bag the household has saved, with how many trips each has been on. */

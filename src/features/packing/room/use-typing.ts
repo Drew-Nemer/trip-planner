@@ -11,6 +11,7 @@ import {
 import { flushSync } from "react-dom";
 import { closeOnBack } from "@/components/back-closes";
 import { flyIntoBag } from "@/components/kit/motion";
+import { saved } from "@/components/save-failed";
 import {
   backInLine,
   useGoOn,
@@ -30,7 +31,7 @@ import {
 import type { BagOnTrip } from "../bags";
 import { lastThing } from "../last-thing";
 import { droppedOf, placeOf } from "../leg";
-import { parseQuickAdd } from "../quick-add";
+import { parseQuickAdd, type QuickItem } from "../quick-add";
 import { usePacking } from "../selection";
 import { ENOUGH, findThings, nameThings, readTyped } from "../typing";
 import { keepPerson, usualPerson } from "../usual-person";
@@ -42,6 +43,9 @@ import { byPlace, guessBag, staysIn, toSave } from "./where";
 export const TYPED = "typed";
 const NO_BAG = "none";
 const never = () => () => {};
+
+/** Several things as they would be typed, for whoever is chosen or shared. */
+type Line = { text: string; shared: boolean };
 
 export type Typing = {
   /** While it is, there is room for what this trip asks for. */
@@ -80,6 +84,12 @@ export type Typing = {
   addBefore: () => void;
   /** Saves more things for someone, each where such things go. */
   put: (who: string | null, text: string) => Promise<string[]>;
+  /**
+   * The same in one go, on the page before it is saved. Call it in a
+   * transition: they show for as long as that lasts. Gives back what is new,
+   * or null if it did not save, which it says itself.
+   */
+  addLines: (lines: Line[]) => Promise<string[] | null>;
   /** What was added last, for a screen reader. */
   added: string;
 };
@@ -166,6 +176,18 @@ export function useTyping(
     addThings(spaceKey, tripId, whose, toSave(parts), leg);
   const sorted = (text: string) => byPlace(parseQuickAdd(text), placeFor);
 
+  /** What adding these for someone does to the list. "" is shared. */
+  const read = (things: QuickItem[], to: BagOnTrip | null, whose: string) =>
+    readTyped(things, {
+      items,
+      gone,
+      owners:
+        whose === EACH_PERSON ? people.map(({ id }) => id) : [whose || null],
+      bag: to,
+      leg,
+      tripId,
+    });
+
   function add(instead?: string, how?: { shared?: boolean }) {
     addLine(instead === undefined ? value : before + instead, how);
   }
@@ -182,15 +204,7 @@ export function useTyping(
     const whose = shared ? "" : who;
     const readings = parts.map(({ bag: to, things }) => ({
       to,
-      ...readTyped(things, {
-        items,
-        gone,
-        owners:
-          whose === EACH_PERSON ? people.map(({ id }) => id) : [whose || null],
-        bag: to,
-        leg,
-        tripId,
-      }),
+      ...read(things, to, whose),
     }));
     const fresh = readings.flatMap((one) => one.fresh);
     const moved = readings.flatMap((one) => one.moved);
@@ -248,6 +262,25 @@ export function useTyping(
     });
   }
 
+  async function addLines(lines: Line[]) {
+    const parts = lines.flatMap(({ text, shared }) =>
+      sorted(text).map((part) => ({ ...part, shared })),
+    );
+    const readings = parts.map(({ bag: to, things, shared }) =>
+      read(things, to, shared ? "" : who),
+    );
+    show(new Map(readings.flatMap(({ changes }) => [...changes])));
+    let ids: string[] = [];
+    const worked = await saved(async () => {
+      const to = toSave(parts).map((part, at) => ({
+        ...part,
+        shared: parts[at].shared,
+      }));
+      ids = await addThings(spaceKey, tripId, who || null, to, leg);
+    });
+    return worked ? ids : null;
+  }
+
   const start = () => {
     // A phone only brings up its keyboard for a field that takes the cursor
     // while the finger is still tapping.
@@ -301,6 +334,7 @@ export function useTyping(
     add,
     addBefore,
     put: (whose, text) => save(whose, sorted(text)),
+    addLines,
     added,
   };
 }

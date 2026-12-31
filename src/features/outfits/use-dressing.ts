@@ -17,6 +17,7 @@ import {
 } from "@/components/kit/motion";
 import { toast } from "@/components/kit/toast-store";
 import { saved, withSignal } from "@/components/save-failed";
+import { isToPack } from "@/features/packing/leg";
 import type { Bag, PackingItem } from "@/lib/database.types";
 import {
   type Choices,
@@ -152,7 +153,8 @@ export function useDressing({
     changeCloset((now) => now.map(change));
   /** New pieces that are still being saved, and whether that worked. */
   const arriving = useRef(new Map<string, Promise<boolean>>());
-  const packed = closet.flatMap((piece) => (piece.packed ? [piece.id] : []));
+  // What nobody has to pack any more, on her when they leave included.
+  const packed = closet.flatMap((piece) => (isToPack(piece) ? [] : [piece.id]));
   const [, startTransition] = useTransition();
 
   /** Everything any of its choices has: all of that has to be packed. */

@@ -254,7 +254,11 @@ export function StartBasics({
             ids = await addBasics(spaceKey, tripId, who);
           });
           if (worked) {
-            say(`Added ${ids.length} things`, () => removeItems(spaceKey, ids));
+            startTransition(() =>
+              say(`Added ${ids.length} things`, () =>
+                removeItems(spaceKey, ids),
+              ),
+            );
           }
         })
       }
