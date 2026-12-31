@@ -17,6 +17,7 @@ import { useKeysFirst } from "@/components/use-keys-first";
 import { hasClosed, isPulledDown, useModal } from "@/components/use-modal";
 import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
+import { areaUnder } from "@/features/navigation/area-under";
 import { LooksHere } from "@/features/outfits/pick-look/looks-here";
 import { pageLeft, planToReopen } from "./come-back";
 import { type LeavePlan, OpenedPlan } from "./opened-plan";
@@ -180,6 +181,8 @@ export function PanelHost({
     [close],
   );
   const closed = useBackCloses(Boolean(plan), goBack);
+  /** The area tapped in the trip's menu, which opens once this has closed. */
+  const goingTo = useRef<HTMLElement>(null);
 
   return (
     <OpenContext value={open}>
@@ -200,7 +203,9 @@ export function PanelHost({
             }}
             onClose={(event) => {
               if (!hasClosed(event)) return;
-              closed();
+              const area = goingTo.current;
+              goingTo.current = null;
+              closed(area ? () => area.click() : undefined);
               setOpened(null);
             }}
             onPointerDownCapture={keys.look}
@@ -208,8 +213,12 @@ export function PanelHost({
               // A click on the dialog element itself is a click on the backdrop.
               if (event.target !== dialog.current || keys.wereUp()) return;
               const other = planUnder(event.clientX, event.clientY);
-              if (!other) close();
-              else if (await leave()) open(other);
+              if (other) {
+                if (await leave()) open(other);
+                return;
+              }
+              goingTo.current = areaUnder(event);
+              if (!(await close())) goingTo.current = null;
             }}
           >
             <OpenedPlan
