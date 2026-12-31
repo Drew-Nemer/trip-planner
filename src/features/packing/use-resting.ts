@@ -1,10 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import type { PackingItem } from "@/lib/database.types";
-import { asItLay, MOVED_MS, NONE, RESTS_MS, withResting } from "./resting";
+import {
+  asItLay,
+  type Laid,
+  MOVED_MS,
+  NONE,
+  RESTS_MS,
+  wasThere,
+  withResting,
+} from "./resting";
 import { useTap } from "./room/use-tap";
+
+/** What is tapped to pack a thing, and lies elsewhere once others have left. */
+const MOVES = "[data-thing], label:has([type=checkbox])";
 
 /**
  * Keeps a thing where it lies for a moment after its tick. Would it leave at
@@ -15,7 +32,11 @@ import { useTap } from "./room/use-tap";
 export function useResting() {
   const [resting, setResting] = useState(NONE);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const movedAt = useRef(Number.NEGATIVE_INFINITY);
+  /** When things went to their new places, and where all of them lay before. */
+  const moved = useRef({
+    at: Number.NEGATIVE_INFINITY,
+    laid: [] as Laid<Element>[],
+  });
   const tap = useTap();
   /** Counts the moment from now, if anything rests. */
   const touched = useCallback(() => {
@@ -23,9 +44,13 @@ export function useResting() {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timer.current = undefined;
+      const laid = [...document.querySelectorAll(MOVES)].map((row) => ({
+        row,
+        at: row.getBoundingClientRect(),
+      }));
       // With a keyboard, the one it is on may leave now.
       tap(() => flushSync(() => setResting(NONE)));
-      movedAt.current = performance.now();
+      moved.current = { at: performance.now(), laid };
     }, RESTS_MS);
   }, [tap]);
   /** These are being ticked, and lie where they are given. */
@@ -45,16 +70,20 @@ export function useResting() {
     [],
   );
   /**
-   * A tap at that time can be meant for what lay there a moment before. On a
-   * phone that was busy it is heard later than it was made.
+   * Whether a thing came to lie under this finger only a moment ago: then the
+   * tap can be meant for what lay there before. What stayed where it was is
+   * what she aimed at. A busy phone hears of a tap later than it was made.
    */
-  const justMoved = useCallback(
-    (at: number) => at - movedAt.current < MOVED_MS,
-    [],
-  );
+  const justCame = useCallback((tap: PointerEvent) => {
+    const row = tap.target instanceof Element && tap.target.closest(MOVES);
+    const { at, laid } = moved.current;
+    const madeAt = Math.min(tap.timeStamp, performance.now());
+    if (!row || madeAt - at >= MOVED_MS) return false;
+    return !wasThere(laid, row, { x: tap.clientX, y: tap.clientY });
+  }, []);
   const lay = useCallback(
     (item: PackingItem) => asItLay(item, resting),
     [resting],
   );
-  return { asItLay: lay, rest, touched, justMoved };
+  return { asItLay: lay, rest, touched, justCame };
 }

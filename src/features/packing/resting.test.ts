@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PackingItem } from "@/lib/database.types";
-import { asItLay, NONE, withResting } from "./resting";
+import { asItLay, NONE, wasThere, withResting } from "./resting";
 
 const thing = (id: string, more: Partial<PackingItem> = {}) =>
   ({
@@ -76,4 +76,24 @@ describe("a ticked thing keeps its place for a moment", () => {
     const other = thing("Hat");
     expect(asItLay(other, withResting(NONE, [thing("Tee")]))).toBe(other);
   });
+});
+
+describe("a tap just after the list put itself in order", () => {
+  const row = (name: string, top: number) => ({
+    row: name,
+    at: { left: 0, right: 300, top, bottom: top + 60 },
+  });
+  // ID was packed and leaves, so the shoes come up to where the dress was.
+  const before = [row("Coat", 0), row("ID", 60), row("Dress", 120)];
+  const isMeant = (name: string, y: number) =>
+    wasThere(before, name, { x: 280, y });
+
+  it("counts for what lay there before", () =>
+    expect(isMeant("Coat", 30)).toBe(true));
+  it("doesn't count for what has only come to lie there", () => {
+    expect(isMeant("Shoes", 150)).toBe(false);
+    expect(isMeant("Dress", 90)).toBe(false);
+  });
+  it("counts for what moved less than its own height", () =>
+    expect(isMeant("Dress", 125)).toBe(true));
 });
