@@ -45,7 +45,13 @@ export function AddConfirmation({
       error: null,
     };
     const worked = await saved(async () => {
-      const did = await changePlan(spaceKey, stay.id, change);
+      const did = await changePlan(
+        spaceKey,
+        stay.id,
+        change,
+        undefined,
+        stay.notes ?? "",
+      );
       if (!did.ok) made.error = did.error;
       else {
         const undo = () => putBackPlans(spaceKey, did.before);

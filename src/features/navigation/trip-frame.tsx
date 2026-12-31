@@ -1,5 +1,4 @@
 import { type ReactNode, Suspense } from "react";
-import { ConfirmButton } from "@/components/confirm-button";
 import { PackingTone } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
 import { AddHost } from "@/features/add-plan/add-host";
@@ -14,7 +13,7 @@ import { StopsStrip } from "@/features/stops/stops-strip";
 import { RememberTrip } from "@/features/support/seen-trip";
 import { setTripTravelMode } from "@/features/travel/actions";
 import { TripModeSelect } from "@/features/travel/trip-mode-select";
-import { deleteTrip } from "@/features/trips/actions";
+import { DeleteTrip } from "@/features/trips/delete-trip";
 import { EditTrip } from "@/features/trips/edit-trip";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
@@ -92,16 +91,7 @@ export async function TripFrame({
           <EditTrip
             spaceKey={spaceKey}
             trip={trip}
-            footer={
-              <ConfirmButton
-                action={deleteTrip.bind(null, spaceKey, trip.id)}
-                confirmLabel="Delete everything in it"
-                pendingLabel="Deleting…"
-                careful
-              >
-                Delete trip
-              </ConfirmButton>
-            }
+            footer={<DeleteTrip spaceKey={spaceKey} tripId={trip.id} />}
           />
         </Sheet>
         <Suspense fallback={null}>

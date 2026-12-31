@@ -1,11 +1,11 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
-import { ConfirmButton } from "@/components/confirm-button";
 import { usePressAndHold } from "@/components/kit/motion/gestures";
 import { SheetPanel } from "@/components/sheet";
 import type { Trip } from "@/lib/database.types";
-import { deleteTrip, updateTrip } from "./actions";
+import { updateTrip } from "./actions";
+import { DeleteTrip } from "./delete-trip";
 import { TripForm } from "./trip-form";
 
 /**
@@ -39,16 +39,7 @@ export function HoldTrip({
             action={updateTrip.bind(null, spaceKey, trip.id)}
             trip={trip}
             submitLabel="Save"
-            footer={
-              <ConfirmButton
-                action={deleteTrip.bind(null, spaceKey, trip.id)}
-                confirmLabel="Delete everything in it"
-                pendingLabel="Deleting…"
-                careful
-              >
-                Delete trip
-              </ConfirmButton>
-            }
+            footer={<DeleteTrip spaceKey={spaceKey} tripId={trip.id} />}
           />
         </SheetPanel>
       )}

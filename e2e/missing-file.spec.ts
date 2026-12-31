@@ -1,8 +1,22 @@
 import { expect, type Page, test } from "@playwright/test";
-import { Newcomer } from "./newcomer";
 
 // The offline helper asks for files itself, out of sight of the test.
 test.use({ serviceWorkers: "block" });
+
+/** The page came back a moment ago: before it is awake, a tap goes nowhere. */
+async function startPlanning(page: Page) {
+  const button = page.getByRole("button", {
+    name: "Start planning",
+    exact: true,
+  });
+  await expect(async () => {
+    const isAwake = await button.evaluate((it) =>
+      Object.keys(it).some((key) => key.startsWith("__react")),
+    );
+    expect(isAwake).toBe(true);
+  }).toPass({ timeout: 20_000 });
+  await button.click();
+}
 
 /** How often a page of this tab opened again by itself. */
 const openedAgain = (page: Page) =>
@@ -37,7 +51,7 @@ for (const isLate of [false, true]) {
     );
     await page.goto("/", { waitUntil: "commit" });
     await expect.poll(() => asked).toBeGreaterThan(1);
-    await new Newcomer(page).tap("Start planning");
+    await startPlanning(page);
     await expect(
       page.getByRole("heading", { name: "This is you" }),
     ).toBeVisible();
@@ -60,7 +74,7 @@ test("a page that broke opens again by itself", async ({ page }) => {
   await page.goto("/", { waitUntil: "commit" });
   await expect(broken).toBeVisible();
   await expect(broken).toBeHidden();
-  await new Newcomer(page).tap("Start planning");
+  await startPlanning(page);
   await expect(
     page.getByRole("heading", { name: "This is you" }),
   ).toBeVisible();
