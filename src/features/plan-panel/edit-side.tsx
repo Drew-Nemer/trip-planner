@@ -139,7 +139,8 @@ export function NamePart({
         onDone();
         return true;
       }}
-      onSave={(title) => change({ title: title ?? "" })}
+      // Emptied, it keeps the name it had.
+      onSave={async (title) => !title || change({ title })}
     />
   );
 }

@@ -16,6 +16,8 @@ import styles from "./time-strip.module.css";
 
 export type StripItem = {
   id: string;
+  /** The plan it is a picture of. */
+  planId?: string;
   name: string;
   /** "7:30 PM", under its picture. */
   hour: string | null;
@@ -182,6 +184,7 @@ export function TimeStrip({
                       key={item.id}
                       type="button"
                       data-cell
+                      data-open-plan={item.planId}
                       className={styles.cell}
                       onClick={() => onPick(item.id)}
                       aria-label={[item.name, name, item.hour]

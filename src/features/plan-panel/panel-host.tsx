@@ -8,9 +8,15 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useOptimistic,
   useRef,
   useState,
 } from "react";
+import {
+  dismissToast,
+  TOAST_WITH_ACTION_MS,
+  toast,
+} from "@/components/kit/toast-store";
 import { useBackCloses } from "@/components/use-back-closes";
 import { useGoOn } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
@@ -128,6 +134,18 @@ export function planNear(event: MouseEvent): string | null {
   return near?.id ?? null;
 }
 
+/**
+ * Takes a plan off every view at once, while the server still deletes it: left
+ * in sight for two seconds more it would be deleted again. With it goes the
+ * row it has to itself, with its hour.
+ */
+const unseen = (id: string) => {
+  const plan = `[data-open-plan="${id}"]`;
+  // The path shows and hides its things by itself, hence the last word.
+  const alone = `:has(${plan}):not(:has([data-open-plan]:not(${plan})))`;
+  return `:is(${plan}, [data-row]${alone}, [data-plan]${alone}) { visibility: hidden !important }`;
+};
+
 /** Holds the page's one plan panel. See `PlanPanels`, which fills it. */
 export function PanelHost({
   plans,
@@ -138,11 +156,24 @@ export function PanelHost({
     id: string;
     view: PanelView;
     night: string | null;
+    /** Opened again at another part of it, it starts there. */
+    time: number;
   } | null>(null);
-  const open = useCallback<Open>(
-    (id, view = "plan", night) => setOpened({ id, view, night: night ?? null }),
-    [],
+  const times = useRef(0);
+  const [removing, remove] = useOptimistic(
+    [] as string[],
+    (now, id: string) => [...now, id],
   );
+  const beingRemoved = useRef(removing);
+  useEffect(() => {
+    beingRemoved.current = removing;
+  }, [removing]);
+  const open = useCallback<Open>((id, view = "plan", night) => {
+    // Whoever stood at it is still there for a moment.
+    if (beingRemoved.current.includes(id)) return;
+    times.current += 1;
+    setOpened({ id, view, night: night ?? null, time: times.current });
+  }, []);
   // The add panel is outside, for every page, and opens plans here as well.
   const opensWith = useContext(OpenerContext);
   useEffect(() => opensWith(open), [opensWith, open]);
@@ -170,24 +201,34 @@ export function PanelHost({
     [plans],
   );
 
-  // What was typed is kept before the panel goes, however it is closed. When
-  // it can't be, the panel stays, with the words still in it.
+  // What was typed is saved however the panel is closed. Nothing holds it open:
+  // what can't be saved is kept on this phone, and a notice leads back to it.
   const leaving = useRef<LeavePlan>(null);
-  const leave = useCallback(
-    async () => (await leaving.current?.leave()) ?? true,
-    [],
-  );
-  const close = useCallback(async () => {
-    const may = await leave();
-    if (may) dialog.current?.close();
-    return may;
-  }, [leave, dialog]);
+  const closing = useRef<Promise<void>>(null);
+  const close = useCallback(() => {
+    closing.current ??= (async () => {
+      await leaving.current?.leave();
+      closing.current = null;
+      dialog.current?.close();
+    })();
+    return closing.current;
+  }, [dialog]);
+  /** That notice, or null once the plans are no longer on the screen. */
+  const notice = useRef<number | null>(0);
+  useEffect(() => {
+    notice.current = 0;
+    return () => {
+      if (notice.current) dismissToast(notice.current);
+      notice.current = null;
+    };
+  }, []);
   // The phone's Back goes one step back in it, like Done, and only from its
   // front does it close.
-  const goBack = useCallback(
-    async () => (await leaving.current?.back()) ?? close(),
-    [close],
-  );
+  const goBack = useCallback(async () => {
+    if (leaving.current) return leaving.current.back();
+    await close();
+    return true;
+  }, [close]);
   const closed = useBackCloses(Boolean(plan), goBack);
   /** The area tapped in the trip's menu, which opens once this has closed. */
   const goingTo = useRef<HTMLElement>(null);
@@ -196,6 +237,9 @@ export function PanelHost({
     <OpenContext value={open}>
       <LooksHere looks={trip.looks} people={trip.people} plans={activities}>
         <IsOpenContext value={Boolean(plan)}>{children}</IsOpenContext>
+        {removing.length > 0 && (
+          <style>{removing.map(unseen).join("\n")}</style>
+        )}
         {opened && plan && (
           // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
           <dialog
@@ -222,21 +266,37 @@ export function PanelHost({
               if (event.target !== dialog.current || keys.wereUp()) return;
               const other = planUnder(event.clientX, event.clientY);
               if (other) {
-                if (await leave()) open(other);
+                await leaving.current?.leave();
+                open(other);
                 return;
               }
               goingTo.current = areaUnder(event);
-              if (!(await close())) goingTo.current = null;
+              void close();
             }}
           >
             <OpenedPlan
-              key={opened.id}
+              key={`${opened.id} ${opened.time}`}
               plan={plan}
               activities={activities}
               trip={trip}
               startsOn={opened.view}
               night={opened.night}
               leaving={leaving}
+              onLost={(view, why) => {
+                if (notice.current === null) return;
+                notice.current = toast(why ?? "Not saved yet, but kept", {
+                  tone: "problem",
+                  duration: TOAST_WITH_ACTION_MS,
+                  action: {
+                    label: "Go on",
+                    onClick: async () => {
+                      await leaving.current?.leave();
+                      open(opened.id, view);
+                    },
+                  },
+                });
+              }}
+              onRemove={() => remove(opened.id)}
               onClose={close}
             />
           </dialog>

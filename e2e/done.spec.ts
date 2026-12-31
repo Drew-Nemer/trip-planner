@@ -1,0 +1,104 @@
+import { expect, type Page, test } from "@playwright/test";
+import { Newcomer, nextMonth } from "./newcomer";
+
+/** A dinner, opened where its booking number is typed. */
+async function typeNumber(page: Page) {
+  const fay = new Newcomer(page);
+  await fay.startTrip("Bergen");
+  await fay.openAddPanel();
+  const day = nextMonth().secondWeekday;
+  await fay.type(fay.addPanel.getByLabel("A plan"), `dinner ${day} 7pm`);
+  await fay.tap(fay.addPanel.getByRole("button", { name: "Add", exact: true }));
+  await expect(page.getByText(`Dinner is on ${day} at 7 PM`)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await fay.tap(page.getByRole("button", { name: /Dinner/ }).first());
+  await fay.tap(page.getByRole("button", { name: /booking/i }).first());
+  const panel = page.locator("dialog.plan-panel[open]");
+  const number = panel.getByLabel("Booking number", { exact: true });
+  await fay.type(number, "RSV902");
+  // Two taps on one spot in a hurry count as one: see `double-tap.ts`.
+  await page.waitForTimeout(700);
+  return {
+    fay,
+    panel,
+    number,
+    done: panel.getByRole("button", { name: "Done" }),
+    /** On the front of the plan, once it is there. */
+    booked: panel.getByRole("button", { name: /RSV902/ }),
+    kept: page.getByText("Not saved yet, but kept", { exact: true }),
+  };
+}
+
+/** Every save takes this long to be answered. */
+const SLOW_MS = 2500;
+
+test("Done goes back at once on a slow line, and a second tap opens nothing", async ({
+  page,
+}) => {
+  const { fay, panel, done, booked } = await typeNumber(page);
+  await page.route("**/*", async (route) => {
+    if (route.request().method() === "POST") {
+      await new Promise((resolve) => setTimeout(resolve, SLOW_MS));
+    }
+    await route.continue();
+  });
+  const saved = page.waitForResponse(
+    (answer) => answer.request().method() === "POST",
+  );
+  const box = await done.boundingBox();
+  if (!box) throw new Error("There is no Done");
+  const [x, y] = [box.x + box.width - 20, box.y + box.height / 2];
+  await page.mouse.click(x, y);
+  await expect(booked).toBeVisible({ timeout: 1000 });
+  await page.waitForTimeout(650);
+  await page.mouse.click(x, y);
+  await expect(panel.getByRole("menu")).toHaveCount(0);
+
+  await saved;
+  await page.unrouteAll({ behavior: "wait" });
+  await page.reload();
+  await fay.tap(page.getByRole("button", { name: /Dinner/ }).first());
+  await expect(booked).toBeVisible();
+});
+
+test("without a signal Done still goes back, and the number is kept", async ({
+  page,
+  context,
+}) => {
+  const { fay, panel, number, done, booked, kept } = await typeNumber(page);
+  await context.setOffline(true);
+  await fay.tap(done);
+  await expect(done).toBeHidden({ timeout: 1000 });
+  await expect(kept).toBeVisible();
+
+  await context.setOffline(false);
+  await fay.tap("Go on");
+  await expect(number).toHaveValue("RSV902");
+  await page.waitForTimeout(700);
+  await fay.tap(done);
+  await expect(panel).toBeHidden();
+  await page.reload();
+  await fay.tap(page.getByRole("button", { name: /Dinner/ }).first());
+  await expect(panel).toBeVisible();
+  await expect(booked).toBeVisible();
+});
+
+test("without a signal the plan still closes, and the number is kept", async ({
+  page,
+  context,
+}) => {
+  const { fay, panel, number, kept } = await typeNumber(page);
+  await number.blur();
+  await context.setOffline(true);
+  await number.fill("RSV903");
+  await number.blur();
+  await page.waitForTimeout(700);
+  // Beside the panel.
+  await page.mouse.click(5, 5);
+  await expect(panel).toBeHidden({ timeout: 2000 });
+  await expect(kept).toBeVisible();
+
+  await context.setOffline(false);
+  await fay.tap("Go on");
+  await expect(number).toHaveValue("RSV903");
+});

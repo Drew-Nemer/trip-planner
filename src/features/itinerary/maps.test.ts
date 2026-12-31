@@ -94,6 +94,31 @@ describe("placeQuery", () => {
     );
   });
 
+  it("does not guess which hotel, when a stay has no name yet", () => {
+    for (const title of [
+      "Hotel",
+      "Check in",
+      "Check in at the hotel",
+      "check into our hotel",
+      "Hotel check-in",
+      "Stay at the lodge",
+      "Our Airbnb",
+      "Place to stay",
+      "Hotel in Stowe, VT",
+    ]) {
+      expect(placeQuery(plan(title, "lodging"), "Stowe, VT"), title).toBeNull();
+    }
+    expect(
+      placeQuery(plan("The Lodge at Spruce Peak", "lodging"), "Stowe"),
+    ).toBe("The Lodge at Spruce Peak, Stowe");
+    expect(placeQuery(plan("Stay Pineapple", "lodging"), "Boston, MA")).toBe(
+      "Stay Pineapple, Boston, MA",
+    );
+    expect(
+      placeQuery(plan("Hotel", "lodging", "25 Main St"), "Stowe, VT"),
+    ).toBe("25 Main St, Stowe, VT");
+  });
+
   it("takes the town from the name when it says one", () => {
     const museum = plan("Shelburne Museum in Shelburne, VT", "activity");
     expect(placeQuery(museum)).toBe("Shelburne Museum, Shelburne, VT");
