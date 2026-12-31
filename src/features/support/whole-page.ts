@@ -141,5 +141,5 @@ export function openWhole(page: Page) {
  * styles, and by then a file may have failed unseen.
  */
 export const WHOLE_PAGE = `data:text/javascript,${encodeURIComponent(
-  `(${tryOut})(window,"R1");(${openWhole})(window)`,
+  `(${tryOut})(window,"R2");(${openWhole})(window)`,
 )}`;
