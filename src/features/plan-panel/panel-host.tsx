@@ -15,6 +15,7 @@ import { useBackCloses } from "@/components/use-back-closes";
 import { useGoOn } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
 import { hasClosed, useModal } from "@/components/use-modal";
+import { OpenerContext } from "@/features/add-plan/adding";
 import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { LooksHere } from "@/features/outfits/pick-look/looks-here";
@@ -137,6 +138,9 @@ export function PanelHost({
     (id, view = "plan", night) => setOpened({ id, view, night: night ?? null }),
     [],
   );
+  // The add panel is outside, for every page, and opens plans here as well.
+  const opensWith = useContext(OpenerContext);
+  useEffect(() => opensWith(open), [opensWith, open]);
   // Back from the outfit of a plan lands on that plan again.
   useEffect(() => {
     const id = planToReopen();

@@ -32,6 +32,8 @@ export type Start = {
   bag?: string;
   /** What it was opened to find out. Stands over the line until it is told. */
   asks?: Asks;
+  /** Nothing says what she wants, so it asks that first: Trip's own plus. */
+  asksWhat?: true;
 };
 
 /** What was asked for, with what was last looked at filled in. */
@@ -66,9 +68,18 @@ export type Hosting = {
   asked: Asked | null;
   close: () => void;
   show: (draft: ShownDraft | null) => void;
+  /** Opens a plan of this page. False where the page can't. */
+  openPlan: (planId: string) => boolean;
 };
 export const HostContext = createContext<Hosting>({
   asked: null,
   close: () => {},
   show: () => {},
+  openPlan: () => false,
 });
+
+type Open = (planId: string) => void;
+/** Lets the panel open the page's plans with this, until what it returns. */
+export const OpenerContext = createContext<(open: Open) => () => void>(
+  () => () => {},
+);

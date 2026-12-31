@@ -381,6 +381,20 @@ describe("changedWords", () => {
     );
   });
 
+  it("says the part of the day where there is no more than that", () => {
+    const evening = { ...dinner, start_time: null, place_at: 20.5 * 60 };
+    const lunch = { ...evening, place_at: 12.5 * 60 };
+    const sunday = { day: "2027-01-03" };
+    expect(changedWords(dinner, evening, none)).toBe("Now in the evening");
+    expect(changedWords(evening, lunch, none)).toBe("Now around lunch");
+    expect(changedWords(dinner, { ...evening, ...sunday }, none)).toBe(
+      "Moved to Sunday evening",
+    );
+    expect(changedWords(dinner, { ...lunch, ...sunday }, none)).toBe(
+      "Moved to Sunday, around lunch",
+    );
+  });
+
   it("names the plan for anything else", () => {
     expect(changedWords(dinner, { ...dinner, notes: "Window" }, none)).toBe(
       "Changed Harrison's",

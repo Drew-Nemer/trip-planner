@@ -118,6 +118,45 @@ export const HourChip = ({ onPick }: { onPick: (at: number) => void }) => (
   />
 );
 
+/** The time, or a part of the day, or neither. */
+export function TimeChip({
+  when,
+  says,
+  onPick,
+}: {
+  when: When | null;
+  /** What it says, when that is more than the time: "8 to 10 AM". */
+  says?: string;
+  onPick: (when: When | null) => void;
+}) {
+  const at = when && "at" in when ? when.at : null;
+  return (
+    <ChipSelect
+      label="Time"
+      says={says ?? whenWords(when)}
+      value={choiceOf(when)}
+      groups={[
+        {
+          choices: [
+            { value: NONE, label: "Any time" },
+            ...(when && "by" in when
+              ? [{ value: when.by.says, label: whenWords(when) }]
+              : []),
+            ...LOOSE_TIMES.map(({ key, label }) => ({ value: key, label })),
+          ],
+        },
+        {
+          label: "At",
+          choices: hours(
+            at === null || CLOCK.includes(at) ? CLOCK : [at, ...CLOCK],
+          ),
+        },
+      ]}
+      onPick={(value) => onPick(whenFrom(value, when))}
+    />
+  );
+}
+
 /** Day, time and how long, each a button that opens only itself. */
 export function PlanChips({
   draft,
@@ -141,32 +180,14 @@ export function PlanChips({
         onPick={(picked) => onPick({ day: picked })}
       />
       {day !== null && (
-        <ChipSelect
-          label="Time"
+        <TimeChip
+          when={when}
           says={
             isBooked && at !== null && length
               ? fromTo(at, at + length)
-              : whenWords(when)
+              : undefined
           }
-          value={choiceOf(when)}
-          groups={[
-            {
-              choices: [
-                { value: NONE, label: "Any time" },
-                ...(when && "by" in when
-                  ? [{ value: when.by.says, label: whenWords(when) }]
-                  : []),
-                ...LOOSE_TIMES.map(({ key, label }) => ({ value: key, label })),
-              ],
-            },
-            {
-              label: "At",
-              choices: hours(
-                at === null || CLOCK.includes(at) ? CLOCK : [at, ...CLOCK],
-              ),
-            },
-          ]}
-          onPick={(value) => onPick({ when: whenFrom(value, when) })}
+          onPick={(picked) => onPick({ when: picked })}
         />
       )}
       {at !== null && category !== "lodging" && !isBooked && (

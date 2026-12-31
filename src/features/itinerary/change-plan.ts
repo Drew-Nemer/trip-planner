@@ -1,6 +1,7 @@
 import type { Activity, ActivityStatus, Trip } from "@/lib/database.types";
 import { addDays, daysBetween, formatTime, formatWeekday } from "@/lib/dates";
 import { apart } from "./goers";
+import { partOfDay } from "./loose-time";
 
 /** Everything about a plan that a person can change. */
 export type PlanFields = Pick<
@@ -331,9 +332,15 @@ export function changedWords(
 ): string {
   const at = now.start_time?.slice(0, 5) ?? null;
   const before = was.start_time?.slice(0, 5) ?? null;
-  const moved = now.day !== was.day || at !== before;
+  const part = partOfDay(now)?.toLowerCase() ?? null;
+  const moved =
+    now.day !== was.day ||
+    at !== before ||
+    part !== (partOfDay(was)?.toLowerCase() ?? null);
   const said = [
-    moved ? movedWords(was.day, before, now.day, at) : `Changed ${now.title}`,
+    moved
+      ? movedWords(was.day, before, now.day, at, part)
+      : `Changed ${now.title}`,
     // Only the app's copy moved. Whoever took the booking doesn't know.
     moved &&
       (was.skipped_from ?? was.status) === "booked" &&
@@ -351,10 +358,16 @@ function movedWords(
   wasAt: string | null,
   day: string,
   at: string | null,
+  /** "evening", for a plan with no more than that. */
+  part: string | null,
 ): string {
+  const isMeal = part === "lunch" || part === "dinner";
   if (day !== wasOn) {
-    return `Moved to ${formatWeekday(day)}${at ? `, ${formatTime(at)}` : ""}`;
+    const on = `Moved to ${formatWeekday(day)}`;
+    if (at) return `${on}, ${formatTime(at)}`;
+    return part ? `${on}${isMeal ? ", around" : ""} ${part}` : on;
   }
+  if (!at && part) return isMeal ? `Now around ${part}` : `Now in the ${part}`;
   if (!at) return "No set time now";
   return `${wasAt ? "Moved to" : "Now at"} ${formatTime(at)}`;
 }
