@@ -81,15 +81,18 @@ export async function AddPanelFor({
       waiting={plans.filter(isWaiting)}
       planned={plansIn(itinerary)}
       toPack={{
-        // As much of each as the number in the menu goes by.
+        // The same things, and as much of each, as the number in the menu goes
+        // by: what they wear on the way there isn't to pack.
         things: forLeg(
-          items.map(({ id, packed, packed_at, home, home_at }) => ({
-            id,
-            packed,
-            packed_at,
-            home,
-            home_at,
-          })),
+          items
+            .filter(({ wearing }) => !wearing)
+            .map(({ id, packed, packed_at, home, home_at }) => ({
+              id,
+              packed,
+              packed_at,
+              home,
+              home_at,
+            })),
           leg,
         ),
         leg,
