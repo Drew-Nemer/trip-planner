@@ -32,10 +32,14 @@ export type PlanFields = Pick<
   | "goers"
   | "place_at"
   | "skipped_from"
+  | "on_shelf"
 >;
 
-/** One change, as a person makes it: only what they touched. */
-export type PlanChange = Partial<Omit<PlanFields, "skipped_from">>;
+/**
+ * One change, as a person makes it: only what they touched. A plan goes to
+ * the ideas and back with `placePlan`.
+ */
+export type PlanChange = Partial<Omit<PlanFields, "skipped_from" | "on_shelf">>;
 
 /**
  * What changes made of plans, the first one first, for putting them back:
@@ -46,6 +50,8 @@ export type PlanBefore = {
   id: string;
   was: Partial<PlanFields>;
   is?: Partial<PlanFields>;
+  /** It only made room for another plan, so nothing is said when it stays. */
+  quiet?: boolean;
 }[];
 
 type Settled =
@@ -244,6 +250,16 @@ export function wasBefore(
   return Object.fromEntries(
     Object.keys(set).map((field) => [field, plan[field as keyof PlanFields]]),
   );
+}
+
+/** A change as its Undo needs it, or none when the plan says all of it. */
+export function toUndo(
+  plan: PlanFields & Pick<Activity, "id">,
+  set: Partial<PlanFields>,
+): PlanBefore {
+  const is = onlyNew(plan, set);
+  if (Object.keys(is).length === 0) return [];
+  return [{ id: plan.id, was: wasBefore(plan, is), is }];
 }
 
 /**

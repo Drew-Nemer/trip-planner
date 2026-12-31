@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { removePlan, restorePlan } from "@/features/itinerary/actions";
+import { putBackPlans } from "@/features/itinerary/change-actions";
 import { getTripTimes } from "@/features/itinerary/check-queries";
 import { dayContext } from "@/features/itinerary/day-problems";
 import { placesFor } from "@/features/itinerary/fits";
 import { listShelf } from "@/features/itinerary/queries";
 import { planObject } from "@/features/plan-panel/track";
 import { eachDay } from "@/lib/dates";
-import { addIdeas, placePlan, putBack } from "./actions";
+import { addIdeas, placePlan } from "./actions";
 import { IdeaBoard } from "./idea-board";
 import { suggestionFrom } from "./ideas";
 
@@ -51,7 +52,7 @@ export async function IdeasShelf({
       days={left.length > 0 ? left : days}
       onAdd={addIdeas.bind(null, spaceKey, tripId)}
       onPlace={placePlan.bind(null, spaceKey)}
-      onPutBack={putBack.bind(null, spaceKey, tripId)}
+      onPutBack={putBackPlans.bind(null, spaceKey)}
       onDelete={removePlan.bind(null, spaceKey)}
       onRestore={restorePlan.bind(null, spaceKey)}
     >

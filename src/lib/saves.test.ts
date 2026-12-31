@@ -1055,8 +1055,21 @@ describe("a day that runs late", () => {
     const { moveLateDay, undoLateDay } = await late();
     const { left } = await moveLateDay("key", moves, COAT);
     const back = moves.map(({ id, from, to }) => ({ id, from: to, to: from }));
-    await undoLateDay("key", TRIP, back, left?.undo ?? []);
+    await undoLateDay("key", back, left?.undo ?? []);
     expect([starts(), waits()]).toEqual([["19:30:00", "21:00:00"], false]);
+  });
+
+  it("stays where somebody moved it since, and Undo says so", async () => {
+    const { starts, waits } = evening(() => false);
+    const { moveLateDay, undoLateDay } = await late();
+    const { left } = await moveLateDay("key", moves, COAT);
+    const back = moves.map(({ id, from, to }) => ({ id, from: to, to: from }));
+    const { setPlanTimes } = await import("@/features/itinerary/check-actions");
+    await setPlanTimes("key", LUNCH, at("21:30:00"), at("22:00:00"));
+    expect(await undoLateDay("key", back, left?.undo ?? [])).toEqual({
+      stays: "What has changed since stays as it is now",
+    });
+    expect([starts(), waits()]).toEqual([["19:30:00", "22:00:00"], false]);
   });
 });
 

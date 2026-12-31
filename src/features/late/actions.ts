@@ -1,8 +1,10 @@
 "use server";
 
+import { putBackPlans } from "@/features/itinerary/change-actions";
 import { setTimesTogether } from "@/features/itinerary/check-actions";
 import type { PlanSlot } from "@/features/itinerary/slots";
-import { type Placed, placePlan, putBack } from "@/features/shelf/actions";
+import { type Placed, placePlan } from "@/features/shelf/actions";
+import type { PutBack } from "@/lib/stays";
 
 type Moved = { id: string; from: PlanSlot; to: PlanSlot };
 
@@ -28,15 +30,19 @@ export async function moveLateDay(
   }
 }
 
-/** The way back for both. Doing it twice is the same as doing it once. */
+/**
+ * The way back for both. Doing it twice is the same as doing it once. What
+ * somebody changed since stays, and `stays` says so.
+ */
 export async function undoLateDay(
   spaceKey: string,
-  tripId: string,
   back: Moved[],
-  was: Placed["undo"],
-) {
-  if (back.length > 0) await setTimesTogether(spaceKey, back);
-  if (was.length > 0) await putBack(spaceKey, tripId, was);
+  before: Placed["undo"],
+): Promise<PutBack> {
+  const moved = back.length > 0 ? await setTimesTogether(spaceKey, back) : [];
+  const { stays } = await putBackPlans(spaceKey, before);
+  if (stays || moved.length === back.length) return { stays };
+  return { stays: "What has changed since stays as it is now" };
 }
 
 const turned = ({ id, from, to }: Moved): Moved => ({ id, from: to, to: from });
