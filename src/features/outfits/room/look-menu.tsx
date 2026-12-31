@@ -13,13 +13,17 @@ import { ABOUT_ID } from "./about-panel";
 
 const FIGURE_ID = "dress-figure";
 
-/** Lies over the look's name in the strip: a tap on it opens its panel. */
+/**
+ * Lies over the look's name in the strip, on a phone over when it is worn as
+ * well: a tap there opens the look's panel, with its plans. The trip's menu is
+ * on the page of all outfits, as it is for one bag and all of them.
+ */
 export function OpenAbout({ name }: { name: string }) {
   return (
     <button
       type="button"
       aria-label={`About ${name}`}
-      className="size-full cursor-pointer rounded-xl hover:bg-foreground/5 active:bg-foreground/5"
+      className="absolute inset-x-0 top-0 h-13.5 cursor-pointer rounded-xl hover:bg-foreground/5 active:bg-foreground/5 md:h-full"
       onClick={() => document.getElementById(ABOUT_ID)?.click()}
     />
   );

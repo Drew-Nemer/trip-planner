@@ -8,7 +8,7 @@ dialog.panel.panel {
   --tray: calc(
     var(--panel-height, 0px) +
     0.625rem +
-    env(safe-area-inset-bottom) -
+    var(--panel-foot) -
     var(--frame-bottom)
   );
 }

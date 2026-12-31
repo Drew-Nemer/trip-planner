@@ -24,6 +24,7 @@ import { SLOW_MS, useLasting } from "@/components/use-lasting";
 import { hasClosed, isPulledDown, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { countShown, hasSeen, markSeen } from "@/features/guide/seen";
+import { areaUnder } from "@/features/navigation/area-under";
 import { SettleList, type ToSettle } from "@/features/next-step/settle-list";
 import { useSkipped } from "@/features/next-step/skipped";
 import { pictureIn } from "@/features/photos/copied";
@@ -646,7 +647,9 @@ export function AddPanel(to: AddingTo) {
       onClick={(event) => {
         // A click on the dialog itself is a click beside the card.
         if (event.target !== dialog.current || keys.wereUp()) return;
+        const area = areaUnder(event);
         dialog.current?.close();
+        area?.click();
       }}
     >
       <div className={styles.card}>

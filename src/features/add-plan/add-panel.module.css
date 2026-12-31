@@ -4,7 +4,7 @@
   --edge: 0.625rem;
   position: fixed;
   inset: auto 0 calc(var(--edge) + max(var(--keyboard, 0px), var(--foot))) 0;
-  --foot: env(safe-area-inset-bottom, 0px);
+  --foot: var(--panel-foot);
   /* A notice stands above the panel, never over the line it is about. */
   --tray: calc(
     var(--panel-height, 0px) +
@@ -39,11 +39,15 @@
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  max-height: calc(
+  max-height: min(
+    100dvh -
+    5rem -
+    env(safe-area-inset-top, 0px) -
+    var(--foot),
     var(--seen, 100dvh) -
     5rem -
     env(safe-area-inset-top, 0px) -
-    var(--foot)
+    env(safe-area-inset-bottom, 0px)
   );
   overflow-y: auto;
   overscroll-behavior: contain;
