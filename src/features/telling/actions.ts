@@ -165,5 +165,5 @@ export async function takeAllBack(
   tripId: string,
   done: DoneDeed[],
 ) {
-  await undoAll({ spaceKey, tripId: id.parse(tripId) }, done.slice(0, MOST));
+  return undoAll({ spaceKey, tripId: id.parse(tripId) }, done.slice(0, MOST));
 }

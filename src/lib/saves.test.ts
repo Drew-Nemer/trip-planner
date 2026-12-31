@@ -150,11 +150,58 @@ describe("a plan's note that two people change at once", () => {
     const { row } = noteIs(theirs);
     expect(await change(mine, "Window")).toEqual({
       ok: true,
-      before: [{ id: DINNER, was: { notes: theirs } }],
+      before: [{ id: DINNER, was: { notes: theirs }, is: { notes: both } }],
       ended: [],
       note: both,
     });
     expect(row.notes).toBe(both);
+  });
+
+  const undo = async (changes: unknown[]) =>
+    (await import("@/features/itinerary/change-actions")).putBackPlans(
+      "key",
+      changes as never,
+    );
+  const kept = async (notes: string, was: string) => {
+    const did = await change(notes, was);
+    if (!did.ok) throw new Error(did.error);
+    return did.before;
+  };
+
+  it("loses only their own words in Undo, whenever the other wrote", async () => {
+    // TST-7 run 6, finding 18: two saves with the other's in between.
+    const { row } = noteIs("Bring the robe");
+    const mine = "Bring the robe\nFrom the app";
+    const first = await kept(mine, "Bring the robe");
+    await kept("Bring the robe\nFrom Safari", "Bring the robe");
+    const second = await kept(`${mine}\nagain`, mine);
+    expect(row.notes).toBe("Bring the robe\nFrom the app\nFrom Safari\nagain");
+    const changes = [...first, ...second];
+    expect(await undo(changes)).toEqual({ stays: null });
+    expect(row.notes).toBe("Bring the robe\nFrom Safari");
+    // The answer got lost, and Undo is tapped once more.
+    await undo(changes);
+    expect(row.notes).toBe("Bring the robe\nFrom Safari");
+  });
+
+  it("keeps what is written just while it is undone", async () => {
+    const { row } = noteIs(mine, `${mine}\nAsk for the pasta`);
+    const before = [
+      { id: DINNER, was: { notes: "Window" }, is: { notes: mine } },
+    ];
+    expect(await undo(before)).toEqual({ stays: null });
+    expect(row.notes).toBe(theirs);
+  });
+
+  it("stays, and says so, when Undo can't tell their words apart", async () => {
+    const { row } = noteIs("Table 4, by the fire");
+    const before = [
+      { id: DINNER, was: { notes: "Table" }, is: { notes: "Table 9" } },
+    ];
+    expect(await undo(before)).toEqual({
+      stays: "The note of Dinner has changed since, so it stays as it is now",
+    });
+    expect(row.notes).toBe("Table 4, by the fire");
   });
 
   it("holds both when they save in the same moment", async () => {
@@ -170,7 +217,7 @@ describe("a plan's note that two people change at once", () => {
     const { row, asked } = noteIs("Window");
     expect(await change(mine, "Window")).toEqual({
       ok: true,
-      before: [{ id: DINNER, was: { notes: "Window" } }],
+      before: [{ id: DINNER, was: { notes: "Window" }, is: { notes: mine } }],
       ended: [],
     });
     expect(row.notes).toBe(mine);
@@ -596,7 +643,13 @@ describe("what a phone kept without signal", () => {
 
 describe("telling", () => {
   it("keeps nothing when one thing can't be done, and undoes the last first", async () => {
-    const asked = fakeApi(rows({ "POST todos": [{ id: LUNCH }] }));
+    const dinner = { ...plan };
+    const others = rows({ "POST todos": [{ id: LUNCH }] });
+    const asked = fakeApi((one) => {
+      if (!one.did.endsWith(" activities")) return others(one);
+      if (one.did === "PATCH activities") Object.assign(dinner, one.body);
+      return [{ ...dinner }];
+    });
     const { doAll, undoAll } = await import("@/features/telling/carry-out");
     const on = { spaceKey: "key", tripId: TRIP };
     const todo = { do: "todo", title: "Ice", due: null } as const;
@@ -611,13 +664,19 @@ describe("telling", () => {
     ]);
     asked.length = 0;
     const { done } = await doAll(on, [change("2027-01-03"), todo]);
-    await undoAll(on, done);
+    expect(await undoAll(on, done)).toEqual({ stays: null });
     expect(writes(asked).map(({ did, body }) => [did, body])).toMatchObject([
       ["PATCH activities", { day: "2027-01-03" }],
       ["POST todos", {}],
       ["DELETE todos", null],
       ["PATCH activities", { day: "2027-01-02" }],
     ]);
+    // Someone moved it since, so it stays there and that is said.
+    dinner.day = "2027-01-01";
+    expect(await undoAll(on, done)).toEqual({
+      stays: "Dinner has changed since, so it stays as it is now",
+    });
+    expect(dinner.day).toBe("2027-01-01");
   });
 });
 

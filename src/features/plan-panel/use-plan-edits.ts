@@ -12,11 +12,11 @@ import {
   useTransition,
 } from "react";
 import { saved } from "@/components/save-failed";
+import { tookBack } from "@/components/undone";
 import { changePlan, putBackPlans } from "@/features/itinerary/change-actions";
 import {
   changedWords,
   clashWith,
-  firstOf,
   type PlanBefore,
   type PlanChange,
   type PlanFields,
@@ -240,7 +240,7 @@ export function usePlanEdits(
           now.current = { ...now.current, ...was };
           startTransition(async () => {
             show(was);
-            const worked = await saved(() => putBackPlans(spaceKey, before));
+            const worked = await tookBack(() => putBackPlans(spaceKey, before));
             // Nothing is left to say about it at the end.
             if (worked && mine) {
               mine.before = mine.before.filter((one) => one !== before);
@@ -279,8 +279,8 @@ export function usePlanEdits(
 
   const undo = useCallback(
     (changes: PlanBefore[]) => async () => {
-      const all = firstOf(changes);
-      if (all.length > 0) await putBackPlans(spaceKey, all);
+      const all = changes.flat();
+      if (all.length > 0) return putBackPlans(spaceKey, all);
     },
     [spaceKey],
   );

@@ -4,9 +4,9 @@ import {
   changedWords,
   clashWith,
   endedBy,
-  firstOf,
   type PlanChange,
   type PlanFields,
+  puttingBack,
   settle,
   takingBack,
   wasBefore,
@@ -273,20 +273,73 @@ describe("putting back", () => {
       end_time: "21:30:00",
     });
   });
+});
+
+describe("puttingBack", () => {
+  const { title, start_time } = dinner;
+  const renamed = { id: "a", was: { title }, is: { title: "Supper" } };
+  const later = {
+    id: "a",
+    was: { start_time, end_time: "21:30:00" },
+    is: { start_time: "20:00", end_time: "22:00" },
+  };
+  const now = {
+    ...dinner,
+    title: "Supper",
+    start_time: "20:00:00",
+    end_time: "22:00:00",
+  };
 
   it("goes back to before the first of several changes", () => {
+    const again = { id: "a", was: { title: "Supper" }, is: { title: "Tapas" } };
     expect(
-      firstOf([
-        [{ id: "a", was: { title: "One" } }],
-        [
-          { id: "a", was: { title: "Two", notes: null } },
-          { id: "b", was: { end_day: "2027-01-03" } },
-        ],
-      ]),
-    ).toEqual([
-      { id: "a", was: { title: "One", notes: null } },
-      { id: "b", was: { end_day: "2027-01-03" } },
-    ]);
+      puttingBack({ ...now, title: "Tapas" }, [renamed, later, again]),
+    ).toEqual({
+      set: { title, start_time, end_time: "21:30:00" },
+      stays: null,
+    });
+  });
+
+  it("leaves what somebody changed since, with all that goes with it", () => {
+    const moved = { ...now, start_time: "18:00:00" };
+    expect(puttingBack(moved, [renamed, later])).toEqual({
+      set: { title },
+      stays: "plan",
+    });
+  });
+
+  it("goes back to what somebody else said between two changes", () => {
+    const after = { id: "a", was: { title: "Pizza" }, is: { title: "Pasta" } };
+    expect(
+      puttingBack({ ...dinner, title: "Pasta" }, [renamed, after]),
+    ).toEqual({ set: { title: "Pizza" }, stays: "plan" });
+  });
+
+  it("never ends a stay before it begins", () => {
+    const inn = { ...dinner, category: "lodging", day: "2027-01-01" } as const;
+    const moved = {
+      id: "a",
+      was: { day: "2027-01-03" },
+      is: { day: "2027-01-01" },
+    };
+    expect(puttingBack({ ...inn, end_day: "2027-01-02" }, [moved])).toEqual({
+      set: {},
+      stays: "plan",
+    });
+  });
+
+  it("is done when it was undone already", () => {
+    expect(
+      puttingBack({ ...dinner, end_time: "21:30:00" }, [renamed, later]),
+    ).toEqual({ set: {}, stays: null });
+  });
+
+  it("puts everything back for an app from before", () => {
+    const old = [{ id: "a", was: { title: "Brunch" } }];
+    expect(puttingBack(now, old)).toEqual({
+      set: { title: "Brunch" },
+      stays: null,
+    });
   });
 });
 

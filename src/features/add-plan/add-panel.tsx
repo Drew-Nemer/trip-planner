@@ -17,8 +17,8 @@ import { settleTaps } from "@/components/double-tap";
 import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
 import { late } from "@/components/late";
-import { isSignalGone, saved, withSignal } from "@/components/save-failed";
-import { undone } from "@/components/undone";
+import { isSignalGone, withSignal } from "@/components/save-failed";
+import { tookBack, undone } from "@/components/undone";
 import { quoted, sayUnsure, useGoOn, useSending } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
 import { useLasting } from "@/components/use-lasting";
@@ -563,7 +563,7 @@ export function AddPanel(to: AddingTo) {
     line.current?.focus();
     startSaving(async () => {
       if (!back) return;
-      if (!(await saved(back))) return tell({ undo: back, ...it });
+      if (!(await tookBack(back))) return tell({ undo: back, ...it });
       const there = line.current?.value;
       if (there && there !== it.left) return;
       setAdds(it.adds);

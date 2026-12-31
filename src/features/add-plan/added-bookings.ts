@@ -46,11 +46,13 @@ export async function saveBookings(
   if (added.length === 0 && before.length === 0) return { words };
   return {
     words,
-    undo: () =>
-      Promise.all([
+    undo: async () => {
+      const [back] = await Promise.all([
+        before.length > 0 && putBackPlans(spaceKey, before),
         added.length > 0 &&
           takeBack(spaceKey, tripId, { did: "added", ids: added }),
-        before.length > 0 && putBackPlans(spaceKey, before),
-      ]),
+      ]);
+      return back;
+    },
   };
 }

@@ -21,7 +21,6 @@ import {
 import {
   changedWords,
   clashWith,
-  firstOf,
   type PlanBefore,
   type PlanChange,
   type PlanFields,
@@ -165,7 +164,7 @@ export function ChangeOne({
             clash: clash?.title ?? null,
             ended: made.did.ended,
           }),
-          undo: () => putBackPlans(spaceKey, firstOf(mine.before)),
+          undo: () => putBackPlans(spaceKey, mine.before.flat()),
         },
         () => {},
       );

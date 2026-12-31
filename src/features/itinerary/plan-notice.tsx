@@ -48,7 +48,9 @@ export function PlanNotices({ children }: { children: ReactNode }) {
         let changed = true;
         await undone(
           async () => {
-            changed = (await undo()) !== false;
+            const back = await undo();
+            changed = back !== false;
+            return back;
           },
           () => {
             if (changed) toast("Put back");
