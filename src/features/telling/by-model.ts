@@ -509,6 +509,13 @@ function withExceptions(items: Item[], text: string): Item[] {
 const FIXED_NAME =
   /^(?:breakfast|lunch|dinner|getting ready(?: for .+)?|packing|sleep|travel home|check[\s-]?(?:in|out)|somewhere to eat)$/i;
 
+/** "We land at 3" is told of a flight, though nobody said the word. */
+const isTheirFlight = (what: string, said: string) =>
+  /^(?:flight|plane)\b/i.test(what.trim()) &&
+  /\b(?:land(?:s|ing)?|touch(?:es|ing)? down|fl(?:y|ies|ying)|tak(?:es?|ing) off|planes?)\b/i.test(
+    said,
+  );
+
 /** Anything in it that an hour could have been worked out from. */
 const HAS_AN_HOUR =
   /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|midday|sunrise|sunset|half|quarter|hours?|minutes?|later|earlier|after|before|until|till|same time)\b/i;
@@ -561,6 +568,7 @@ export async function readByModel(
     const isTheirs = ({ what }: Reading, said: string) =>
       !what.trim() ||
       wordsOf(what).some((word) => known.has(word)) ||
+      isTheirFlight(what, said) ||
       (FIXED_NAME.test(what.trim()) &&
         wordsOf(said).some((word) => theirs.has(word)));
     // So is an hour, where nothing was said that has one.

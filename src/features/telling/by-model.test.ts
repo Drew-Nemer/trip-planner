@@ -331,6 +331,31 @@ describe("a coach of which only the arrival is said", () => {
     }
   });
 
+  it("is of a flight, where they only said that they land", async () => {
+    for (const said of [
+      "we land at 11:20 am on saturday",
+      "saturday we touch down at 11:20 am",
+      "landing at 11:20 am saturday",
+    ]) {
+      const read = { do: "plan", what: "Flight", day: "2027-03-06" };
+      const note = "Arrives at 11:20 AM";
+      expect(await rowsFor(said, item(said, { ...read, note })), said).toEqual([
+        "Flight, Sat, Mar 6, Morning (Arrives at 11:20 AM)",
+      ]);
+    }
+  });
+
+  it("keeps when a ride leaves that waits for the landing", async () => {
+    const said = "once we land the taxi to Pine Lodge at 1:30 pm saturday";
+    const read = { do: "plan", what: "Taxi to Pine Lodge", day: "2027-03-06" };
+    const [row] = await rowsFor(
+      said,
+      item(said, { ...read, startsAt: "13:30" }),
+    );
+    expect(row).toContain("Sat, Mar 6, 1:30 PM");
+    expect(row).not.toContain("Arrives");
+  });
+
   it("keeps it beside what else was said of it", async () => {
     const said = "our flight lands at 11:20 am saturday, June picks us up";
     const read = { do: "plan", what: "Flight", day: "2027-03-06" };

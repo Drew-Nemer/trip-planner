@@ -98,9 +98,13 @@ function inFull(hour: string): string | null {
 /** What says that it gets in, taken out: the hour beside it says it too. */
 export const withoutGettingIn = (said: string) => said.replace(GETS_IN, " ");
 
+const LANDS = /\b(?:land(?:s|ing)?|touch(?:es|ing)? down)\b/i;
 /** Whether what was said is of this one: a shuttle waits for the coach. */
 function isOfThis(what: string, said: string): boolean {
-  const first = travelModeIn(said);
+  const at = said.search(LANDS);
+  // "We land at 3, then a taxi" is of a flight, and "the ferry lands" isn't.
+  const first =
+    at < 0 ? travelModeIn(said) : (travelModeIn(said.slice(0, at)) ?? "plane");
   return !first || first === travelModeIn(what);
 }
 

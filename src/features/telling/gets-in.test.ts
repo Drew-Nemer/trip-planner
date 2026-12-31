@@ -81,6 +81,22 @@ describe("an hour that an AI took for the wrong end of a journey", () => {
     expect(withItsArrival(shuttle, said)).toEqual(shuttle);
   });
 
+  it("knows whose landing it is", () => {
+    const said = "we land at 1:05 then the taxi to Pine Lodge";
+    const over = { startsAt: "13:05" };
+    const taxi = read("Taxi to Pine Lodge", over);
+    expect(withItsArrival(taxi, said)).toEqual(taxi);
+    for (const [what, words] of [
+      ["Flight", said],
+      ["Ferry to Dorset", "the ferry lands at 1:05"],
+    ]) {
+      expect(withItsArrival(read(what, over), words)).toMatchObject({
+        ...NO_HOURS,
+        note: "Arrives at 1:05 PM",
+      });
+    }
+  });
+
   it("lets a drive that goes nowhere end when it ends", () => {
     const drive = read("Drive around the lake", { endsAt: "16:00" });
     const said = "drive around the lake until 4";
