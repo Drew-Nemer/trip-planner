@@ -96,6 +96,18 @@ self.addEventListener("message", (event) => {
   }
 });
 
+/**
+ * Keeping something is done on the side. When it fails, or can't even begin
+ * because whoever asked has left, the answer itself is still good.
+ */
+function aside(event, keepIt) {
+  try {
+    event.waitUntil(keepIt().catch(() => {}));
+  } catch {
+    // Kept another time.
+  }
+}
+
 /** Built files never change under the same name, so the copy is as good. */
 async function asset(event) {
   const { request } = event;
@@ -105,9 +117,7 @@ async function asset(event) {
   const response = await fetch(request);
   // A worker that isn't waiting for anything may be ended, for a newer one or
   // to save power, and the page would then get half a file.
-  if (response.ok) {
-    event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
-  }
+  if (response.ok) aside(event, () => cache.put(request, response.clone()));
   return response;
 }
 
@@ -139,7 +149,7 @@ async function page(event, url) {
   isCopyWanted = false;
   isNewestWanted = false;
   const keepThis = (response) =>
-    event.waitUntil(keepOpened(cache, url, response.clone()).catch(() => {}));
+    aside(event, () => keepOpened(cache, url, response.clone()));
   if (!copy) {
     try {
       const response = await fetch(request);
