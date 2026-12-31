@@ -52,3 +52,38 @@ test("one tap on Packing leaves an opened plan and goes there", async ({
   expect(new URL(page.url()).pathname).toBe(trip);
   expect(fay.faults).toEqual([]);
 });
+
+/**
+ * An iPhone's home line pushed the menu up and the panels less so: they lay on
+ * its pictures, and only the words looked out.
+ */
+test("an open panel leaves the menu in sight, and one tap on it leads on", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "On a computer the menu is at the top");
+  const fay = new Newcomer(page);
+  await fay.startTrip("Bergen");
+  await fay.openAddPanel();
+  const menu = page.locator("nav.tab-bar:visible");
+  const packing = await menu
+    .locator(".area-link")
+    .filter({ hasText: "Packing" })
+    .boundingBox();
+  const bar = await menu.boundingBox();
+  if (!packing || !bar) throw new Error("There is no menu");
+  await expect(async () => {
+    const card = await fay.addPanel.locator("> div").first().boundingBox();
+    if (!card) throw new Error("The panel is gone");
+    expect(card.y + card.height).toBeLessThanOrEqual(bar.y);
+  }).toPass({ timeout: 5_000 });
+
+  await page.waitForTimeout(700);
+  await page.mouse.click(
+    packing.x + packing.width / 2,
+    packing.y + packing.height / 2,
+  );
+  await page.waitForURL(/\/packing/);
+  await expect(fay.addPanel).toBeHidden();
+  expect(fay.faults).toEqual([]);
+});
