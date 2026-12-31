@@ -1,6 +1,6 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readByModel } from "./by-model";
+import { readByModel, waitFor } from "./by-model";
 import { facts } from "./test-trip";
 import { answerFor, wordsFor } from "./words";
 import { workOut } from "./work-out";
@@ -950,5 +950,13 @@ describe("what a model likes to take wrong", () => {
     expect(
       await rowsFor(open, item(open, { do: "unpack", what: "umbrella" })),
     ).toEqual(["? On your list, not packed yet: Umbrella."]);
+  });
+});
+
+describe("how long the model may take", () => {
+  it("is longer for a whole weekend told in one breath", () => {
+    expect(waitFor("dinner at Doc Ponds at 7 on Friday")).toBe(8000);
+    expect(waitFor("and then the spa at 10 ".repeat(20))).toBe(15_800);
+    expect(waitFor("and then the spa at 10 ".repeat(100))).toBe(20_000);
   });
 });

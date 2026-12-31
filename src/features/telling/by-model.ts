@@ -41,8 +41,15 @@ import { asCorrected } from "./taken-back";
 import { withoutCanYou } from "./wishes";
 import { asDressed } from "./worn-words";
 
-/** Longer than this and the rules have it done sooner. */
+/** Longer than this and the rules have a sentence done sooner. */
 const WAIT_MS = 8000;
+const SHORT = 200;
+/**
+ * A whole weekend told in one breath takes the model longer, and is what the
+ * rules read worst. So it gets more time, by its letters.
+ */
+export const waitFor = (text: string) =>
+  Math.min(WAIT_MS + 30 * Math.max(0, text.length - SHORT), 20_000);
 
 const KINDS = [
   "plan",
@@ -649,7 +656,7 @@ export async function readByModel(
       prompt: `${aboutTrip(facts)}\n\nWhat they said:\n<said>\n${text}\n</said>`,
       maxOutputTokens: 3000,
       maxRetries: 1,
-      timeout: WAIT_MS,
+      timeout: waitFor(text),
     });
     const known = new Set(
       [text, ...facts.plans.map(({ title }) => title)].flatMap(wordsOf),
