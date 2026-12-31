@@ -4,11 +4,15 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useConnected, useOutdated } from "@/components/connection";
 import { frost } from "@/components/kit/day";
 import { currentToast, subscribeToasts } from "@/components/kit/toast-store";
+import { readStored, store } from "@/features/navigation/storage";
+import { isAnythingWaiting } from "@/features/offline/forget";
+import { copyShown } from "@/features/offline/shown-copy";
 import { cn } from "@/lib/utils";
 import { ticket } from "./objects";
 import { isSavedCopy, latestHref } from "./saved-copy";
-import { isSaving, tellWorker } from "./underway";
+import { isSaving, isUnderway, tellWorker } from "./underway";
 import { useSaving } from "./use-saving";
+import { wouldLoad } from "./would-load";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -37,10 +41,63 @@ function loadNewest() {
   else location.replace(latestHref(pathname, new URLSearchParams(search)));
 }
 
+/** There once the app took a newer version by itself, until it is closed. */
+const TOOK_NEWEST = "took-newest";
+
+/**
+ * Whether the page is the phone's copy, and nobody did more than look at it.
+ * A browser that doesn't tell counts as touched.
+ */
+const isUntouchedCopy = () =>
+  copyShown() !== null &&
+  navigator.userActivation?.hasBeenActive === false &&
+  !isUnderway() &&
+  !isAnythingWaiting();
+
+/**
+ * A copy from before a release can't bring itself up to date (`AutoRefresh`),
+ * and would show an old list until somebody taps. One that has only just
+ * opened has nothing to lose, so it takes the newer version by itself: once,
+ * and only when that would come. Says whether it is trying.
+ */
+function useNewestOverCopy(isWanted: boolean): boolean {
+  const [isTrying, setTrying] = useState(false);
+  useEffect(() => {
+    if (!isWanted || !isUntouchedCopy()) return;
+    if (readStored("sessionStorage", TOOK_NEWEST)) return;
+    let current = true;
+    // Whoever starts on the old page after all stays on it.
+    const stay = () => {
+      window.stop();
+      setTrying(false);
+    };
+    setTrying(true);
+    wouldLoad().then((would) => {
+      if (!current) return;
+      if (would && isUntouchedCopy()) {
+        store("sessionStorage", TOOK_NEWEST, "yes");
+        // Without a place to say so, it could go on for ever.
+        if (readStored("sessionStorage", TOOK_NEWEST)) {
+          document.addEventListener("pointerdown", stay, { once: true });
+          return loadNewest();
+        }
+      }
+      setTrying(false);
+    });
+    return () => {
+      current = false;
+      setTrying(false);
+      document.removeEventListener("pointerdown", stay);
+    };
+  }, [isWanted]);
+  return isTrying;
+}
+
 /**
  * Says that a newer version of the app is ready, and waits for a tap. The
  * page never reloads under her fingers. Only when the app comes back from
- * the background, with nothing half typed, does it take the new one quietly.
+ * the background, with nothing half typed, or has just opened on an old copy,
+ * does it take the new one quietly.
  * It lies where Undo comes up, so it lets the notice with that go first.
  */
 export function NewVersion() {
@@ -49,6 +106,7 @@ export function NewVersion() {
   const [later, setLater] = useState(false);
   const [loading, setLoading] = useState(false);
   const saving = useSaving();
+  const isTrying = useNewestOverCopy(outdated && online);
   const isTold = useSyncExternalStore(
     subscribeToasts,
     () => currentToast() !== null,
@@ -80,7 +138,7 @@ export function NewVersion() {
     return () => document.removeEventListener("visibilitychange", returned);
   }, [outdated]);
 
-  if (!outdated || !online || later || isTold) return null;
+  if (!outdated || !online || later || isTold || isTrying) return null;
   return (
     <output
       className={cn(

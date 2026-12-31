@@ -30,7 +30,7 @@ import { WORN } from "../wearing";
 import { nameKey } from "../words";
 import { useAdding } from "./adding";
 import { Forgot } from "./forgot";
-import { GroupNames, toFirst } from "./group-names";
+import { GroupNames, NamesCover, toFirst } from "./group-names";
 import { Loose } from "./loose";
 import { ownerMarks } from "./owners";
 import { PackHome } from "./pack-home";
@@ -253,94 +253,97 @@ export function AllBags({
           onShow={show}
         />
       )}
-      {tray && (
-        <Tray
-          key={tray.id}
-          bag={tray}
-          items={items}
-          group={group?.key ?? null}
-          me={me}
-          marks={marks}
-          onShow={show}
-          onEdit={onEdit}
-        />
-      )}
-      {all.length === 0 && !typing.open ? (
-        empty
-      ) : (
-        <div
-          className={cn(
-            "mb-2.5 flex min-h-9 flex-wrap items-center justify-between gap-x-3",
-            tray ? "mt-4" : hasNames ? "mt-1" : "mt-6",
-          )}
-        >
-          <h2 className="min-w-0 font-display text-2xl leading-7">
-            <WhatIsLeft
-              left={group ? (leftIn.get(group.key) ?? 0) : left.length}
-              group={group?.label}
-              bagless={bags.length > 0 ? items.filter(isReady).length : 0}
-              isEmpty={items.length === 0}
-              isHome={leg === "home"}
-            />
-          </h2>
-          <PackHome />
-          {bags.length === 0 && <AddBag people={people} />}
-          {tray && shown.some(({ items }) => items.length > 0) && (
-            <p className="w-full text-[0.9375rem] leading-5 text-muted-foreground">
-              Tap a thing and it goes in {bagInWords(tray)}.
-            </p>
-          )}
-        </div>
-      )}
-      {ideas && !asks && !typing.open && !tray && (
-        <div className="mb-6 flex">{ideas}</div>
-      )}
-      {shown.map(({ key, label, items }) => (
-        <section key={key} aria-label={label ?? undefined}>
-          {label && <h3 className={styles.kind}>{label}</h3>}
-          <ul className={styles.quilt}>
-            {items.map((item) => (
-              <li key={item.id}>
-                <Loose
-                  item={item}
-                  isWorn={key === "worn"}
-                  hasBag={bags.some(({ id }) => id === item.bag_id)}
-                  mark={marks?.get(item.person_id ?? "")}
-                  isMine={item.person_id === me}
-                  onEdit={() => onEdit(item.id)}
-                  onTap={() => tap(() => put(item))}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-      {children}
-      {asks && !typing.open && (
-        <Forgot
-          people={people}
-          me={me}
-          onShown={setAsking}
-          onTake={(name) =>
-            setTaken((before) => new Set(before).add(nameKey(name)))
-          }
-        />
-      )}
-
-      {typing.open ? (
-        <div className={styles.foot}>
-          <PackShelf
-            count={
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-                <TypeIn typing={typing} />
-                {typing.value.trim() ? <Finds typing={typing} /> : more}
-              </div>
+      <div className={styles.under}>
+        {hasNames && <NamesCover />}
+        {tray && (
+          <Tray
+            key={tray.id}
+            bag={tray}
+            items={items}
+            group={group?.key ?? null}
+            me={me}
+            marks={marks}
+            onShow={show}
+            onEdit={onEdit}
+          />
+        )}
+        {all.length === 0 && !typing.open ? (
+          empty
+        ) : (
+          <div
+            className={cn(
+              "mb-2.5 flex min-h-9 flex-wrap items-center justify-between gap-x-3",
+              tray ? "mt-4" : hasNames ? "mt-1" : "mt-6",
+            )}
+          >
+            <h2 className="min-w-0 font-display text-2xl leading-7">
+              <WhatIsLeft
+                left={group ? (leftIn.get(group.key) ?? 0) : left.length}
+                group={group?.label}
+                bagless={bags.length > 0 ? items.filter(isReady).length : 0}
+                isEmpty={items.length === 0}
+                isHome={leg === "home"}
+              />
+            </h2>
+            <PackHome />
+            {bags.length === 0 && <AddBag people={people} />}
+            {tray && shown.some(({ items }) => items.length > 0) && (
+              <p className="w-full text-[0.9375rem] leading-5 text-muted-foreground">
+                Tap a thing and it goes in {bagInWords(tray)}.
+              </p>
+            )}
+          </div>
+        )}
+        {ideas && !asks && !typing.open && !tray && (
+          <div className="mb-6 flex">{ideas}</div>
+        )}
+        {shown.map(({ key, label, items }) => (
+          <section key={key} aria-label={label ?? undefined}>
+            {label && <h3 className={styles.kind}>{label}</h3>}
+            <ul className={styles.quilt}>
+              {items.map((item) => (
+                <li key={item.id}>
+                  <Loose
+                    item={item}
+                    isWorn={key === "worn"}
+                    hasBag={bags.some(({ id }) => id === item.bag_id)}
+                    mark={marks?.get(item.person_id ?? "")}
+                    isMine={item.person_id === me}
+                    onEdit={() => onEdit(item.id)}
+                    onTap={() => tap(() => put(item))}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {children}
+        {asks && !typing.open && (
+          <Forgot
+            people={people}
+            me={me}
+            onShown={setAsking}
+            onTake={(name) =>
+              setTaken((before) => new Set(before).add(nameKey(name)))
             }
           />
-        </div>
-      ) : (
-        <div className={styles.hem} aria-hidden />
-      )}
+        )}
+
+        {typing.open ? (
+          <div className={styles.foot}>
+            <PackShelf
+              count={
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+                  <TypeIn typing={typing} />
+                  {typing.value.trim() ? <Finds typing={typing} /> : more}
+                </div>
+              }
+            />
+          </div>
+        ) : (
+          <div className={styles.hem} aria-hidden />
+        )}
+      </div>
     </div>
   );
 }

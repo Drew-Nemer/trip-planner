@@ -10,6 +10,16 @@ const WORKER_MS = 3000;
 
 const after = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** The households with ticks the app never got. */
+const unsentTicks = () =>
+  householdsWithTicks().filter(
+    (spaceKey) => waitingIn(ticksOf(spaceKey)).length > 0,
+  );
+
+/** Whether something made on this phone still has to be sent. */
+export const isAnythingWaiting = () =>
+  unsentTicks().length > 0 || outboxesWaiting().length > 0;
+
 /** The ticks and taps still waiting here go to the app first, if they can. */
 export const sendWhatWaits = () =>
   Promise.race([
@@ -32,9 +42,7 @@ const whatStays = (names: string[]) => [
   ...WAYS_BACK,
   // Ticks the app never got. They name nothing, and go out once these trips
   // are opened here again. A new name for a thing does, so it doesn't stay.
-  ...householdsWithTicks()
-    .filter((spaceKey) => waitingIn(ticksOf(spaceKey)).length > 0)
-    .map(ticksAt),
+  ...unsentTicks().map(ticksAt),
   ...staysWaiting(),
 ];
 

@@ -99,3 +99,16 @@ export function GroupNames({
     </>
   );
 }
+
+/**
+ * What the names lie on once things go by below them. It comes first in what
+ * scrolls there and shows only within that, so it appears by its place alone:
+ * a quick flick is drawn before the page hears of it.
+ */
+export function NamesCover() {
+  return (
+    <div className={styles.cover} data-cover aria-hidden>
+      <div />
+    </div>
+  );
+}

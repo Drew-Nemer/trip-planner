@@ -103,3 +103,38 @@ test("what didn't save with the panel closed says so, and its words are there", 
   await fay.tap("Go on");
   await expect(fay.addPanel.getByLabel("A plan")).toHaveValue(words);
 });
+
+test("a panel whose save gets no answer can be used again, and nothing is there twice", async ({
+  page,
+}) => {
+  const fay = new Newcomer(page);
+  await fay.startTrip("Bergen");
+  await page.goto(page.url().replace(/(\/t\/[^/]+).*/, "$1/packing"));
+  await fay.tap(page.getByRole("button", { name: "Add a bag" }).first());
+  const panel = page.getByRole("dialog", { name: "Add a bag" });
+  const suitcase = panel.getByRole("button", { name: /suitcase/i }).first();
+
+  // The bag arrives, and then the line is silent: neither a no nor an answer.
+  let isSilent = true;
+  await page.route("**/sw.js", (route) =>
+    isSilent ? route.abort() : route.fallback(),
+  );
+  await page.route("**/s/**", async (route) => {
+    if (!isSilent || route.request().method() !== "POST") {
+      return route.fallback();
+    }
+    await route.fetch();
+  });
+  await fay.tap(suitcase);
+  await expect(suitcase).toBeDisabled();
+  await expect(
+    page.getByText("this may not be saved. Look before").first(),
+  ).toBeVisible({ timeout: 40_000 });
+  await expect(suitcase).toBeEnabled();
+
+  isSilent = false;
+  await fay.tap(suitcase);
+  await expect(panel).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /^Suitcase/ })).toHaveCount(1);
+});

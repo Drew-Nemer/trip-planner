@@ -86,18 +86,21 @@ test("a page that broke opens again by itself", async ({ page }) => {
 test("a page stays when the browser won't take its address yet", async ({
   page,
 }) => {
-  // Safari's own words, for a third of a second. Each time counts.
+  // With every file here already the app starts at once, before anything else.
+  await page.goto("/");
+  // Safari's own words, for a third of a second.
   await page.addInitScript(() => {
-    const refused = { times: 0, since: 0 };
-    Object.assign(window, { refused });
+    const address = { refused: 0, taken: 0, since: 0 };
+    Object.assign(window, { address });
     for (const way of ["pushState", "replaceState"] as const) {
       const plain = History.prototype[way];
       History.prototype[way] = function (...what) {
-        refused.since ||= performance.now();
-        if (performance.now() - refused.since > 300) {
+        address.since ||= performance.now();
+        if (performance.now() - address.since > 300) {
+          address.taken += 1;
           return plain.apply(this, what);
         }
-        refused.times += 1;
+        address.refused += 1;
         throw new DOMException(
           "Attempt to use History API from a document that isn't fully active",
           "SecurityError",
@@ -106,14 +109,15 @@ test("a page stays when the browser won't take its address yet", async ({
     }
   });
   await page.goto("/", { waitUntil: "commit" });
-  // Next marks the address as its own once that is written down.
-  await expect
-    .poll(() => page.evaluate(() => Boolean(history.state?.__NA)))
-    .toBe(true);
-  const times = await page.evaluate(
-    () => (window as unknown as { refused: { times: number } }).refused.times,
-  );
-  expect(times).toBeGreaterThan(0);
+  const address = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { address: { refused: number; taken: number } })
+          .address,
+    );
+  await expect.poll(async () => (await address()).taken).toBeGreaterThan(0);
+  expect((await address()).refused).toBeGreaterThan(0);
+  await expect(page.getByText("This page couldn’t load")).toBeHidden();
   expect(await openedAgain(page)).toBe(0);
   await startPlanning(page);
   await expect(
