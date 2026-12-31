@@ -24,6 +24,15 @@ function everOn<Item extends Ticked>(items: Item[], leg: Leg): Item[] {
 }
 
 /**
+ * Whether a thing still has to be packed: it isn't in, and nobody has it on
+ * when they leave. Every count and mark of what is left asks this.
+ */
+export const isToPack = ({
+  packed,
+  wearing,
+}: Pick<PackingItem, "packed" | "wearing">): boolean => !packed && !wearing;
+
+/**
  * Whether nobody has to pack a thing any more: left at home on purpose, and on
  * the way back also used up or left behind.
  */

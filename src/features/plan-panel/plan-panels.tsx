@@ -200,6 +200,7 @@ export async function PlanPanels({
         look: item.look,
         packed: item.packed,
         packed_at: item.packed_at,
+        wearing: item.wearing,
         loose: loose.has(item) ? item : undefined,
       })),
   }));

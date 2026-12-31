@@ -1,10 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { Newcomer, nextMonth } from "./newcomer";
 
-// With the page's helper for "No signal" running, Safari's engine sends saves
-// past `page.route`, and the pretend slow line holds nothing back.
-test.use({ serviceWorkers: "block" });
-
 /** A trip with one dinner, and its panel open. */
 async function openDinner(page: Page) {
   const fay = new Newcomer(page);
@@ -37,36 +33,41 @@ async function openDinner(page: Page) {
   };
 }
 
-test("a deleted plan is gone at once on a slow line, and Undo brings it back", async ({
-  page,
-}) => {
-  const plan = await openDinner(page);
-  // However slow the machine is that runs this, no save is through before.
-  let letThrough = () => {};
-  const line = new Promise<void>((resolve) => {
-    letThrough = resolve;
-  });
-  await page.route("**/*", async (route) => {
-    if (route.request().method() === "POST") await line;
-    await route.continue();
-  });
-  await plan.delete();
-  await expect(plan.deleted).toBeVisible({ timeout: 1000 });
-  await expect(plan.dinner.filter({ visible: true })).toHaveCount(0, {
-    timeout: 100,
-  });
-  await plan.fay.tap(page.getByRole("button", { name: /at Dinner/ }));
-  await expect(page.locator("dialog.plan-panel[open]")).toHaveCount(0);
+test.describe("on a slow line", () => {
+  // What passes the offline helper is out of the test's reach in Safari's engine.
+  test.use({ serviceWorkers: "block" });
 
-  // Also in a hurry, while it is still being deleted.
-  await page.waitForTimeout(600);
-  await plan.fay.tap("Undo");
-  letThrough();
-  await expect(page.getByText("Put back", { exact: true })).toBeVisible();
-  await expect(plan.dinner.first()).toBeVisible();
-  await page.unrouteAll({ behavior: "wait" });
-  await page.reload();
-  await expect(plan.dinner.first()).toBeVisible();
+  test("a deleted plan is gone at once on a slow line, and Undo brings it back", async ({
+    page,
+  }) => {
+    const plan = await openDinner(page);
+    // However slow the machine is that runs this, no save is through before.
+    let letThrough = () => {};
+    const line = new Promise<void>((resolve) => {
+      letThrough = resolve;
+    });
+    await page.route("**/*", async (route) => {
+      if (route.request().method() === "POST") await line;
+      await route.continue();
+    });
+    await plan.delete();
+    await expect(plan.deleted).toBeVisible({ timeout: 1000 });
+    await expect(plan.dinner.filter({ visible: true })).toHaveCount(0, {
+      timeout: 100,
+    });
+    await plan.fay.tap(page.getByRole("button", { name: /at Dinner/ }));
+    await expect(page.locator("dialog.plan-panel[open]")).toHaveCount(0);
+
+    // Also in a hurry, while it is still being deleted.
+    await page.waitForTimeout(600);
+    await plan.fay.tap("Undo");
+    letThrough();
+    await expect(page.getByText("Put back", { exact: true })).toBeVisible();
+    await expect(plan.dinner.first()).toBeVisible();
+    await page.unrouteAll({ behavior: "wait" });
+    await page.reload();
+    await expect(plan.dinner.first()).toBeVisible();
+  });
 });
 
 test("without a signal a deleted plan comes back", async ({

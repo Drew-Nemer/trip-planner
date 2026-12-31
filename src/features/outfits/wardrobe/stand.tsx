@@ -3,6 +3,7 @@ import Image, { type StaticImageData } from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { Letter, NamePlate } from "@/components/kit/day";
 import { wornPiece } from "@/features/board/stops";
+import { isToPack } from "@/features/packing/leg";
 import { figureOf } from "@/features/spaces/avatar";
 import type { Activity, PackingItem, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
@@ -26,24 +27,22 @@ import styles from "./wardrobe.module.css";
 const worn = (pieces: PackingItem[]) => pieces.map(wornPiece);
 
 const toPack = (pieces: PackingItem[]) =>
-  pieces
-    .filter(({ packed }) => !packed)
-    .map((piece) => ({
-      ...wornPiece(piece),
-      packed: false,
-      packed_at: piece.packed_at,
-    }));
+  pieces.filter(isToPack).map((piece) => ({
+    ...wornPiece(piece),
+    packed: false,
+    packed_at: piece.packed_at,
+  }));
 
 /** What a screen reader hears: "Ski, 9:30 AM, all packed". */
 function lookLabel(stand: Stand, outfit: OutfitView): string {
-  const { left, text } = packingState(outfit);
+  const { text } = packingState(outfit);
   const choices = outfit.looks.length;
   return [
     stand.name,
     timeOfStand(stand),
     choices > 1 &&
       `${choices} choices, ${CHOICE_LETTERS[shownChoice(outfit) - 1]} counts`,
-    outfit.pieces.length > 0 && left === 0 ? "all packed" : text.toLowerCase(),
+    text === "Packed" ? "all packed" : text.toLowerCase(),
     isLocked(outfit) && "locked",
   ]
     .filter(Boolean)

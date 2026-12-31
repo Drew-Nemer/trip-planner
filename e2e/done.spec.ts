@@ -1,10 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { Newcomer, nextMonth } from "./newcomer";
 
-// With the page's helper for "No signal" running, Safari's engine sends saves
-// past `page.route`, and the pretend slow line holds nothing back.
-test.use({ serviceWorkers: "block" });
-
 /** The path takes a moment to put everything in its place. */
 async function openDinner(page: Page, fay: Newcomer) {
   const dinner = page.getByRole("button", { name: /Dinner/ }).first();
@@ -45,31 +41,36 @@ async function typeNumber(page: Page) {
 /** Every save takes this long to be answered. */
 const SLOW_MS = 2500;
 
-test("Done goes back at once on a slow line, and a second tap opens nothing", async ({
-  page,
-}) => {
-  const { fay, panel, done, booked, changed } = await typeNumber(page);
-  await page.route("**/*", async (route) => {
-    if (route.request().method() === "POST") {
-      await new Promise((resolve) => setTimeout(resolve, SLOW_MS));
-    }
-    await route.continue();
-  });
-  const box = await done.boundingBox();
-  if (!box) throw new Error("There is no Done");
-  const [x, y] = [box.x + box.width - 20, box.y + box.height / 2];
-  await page.mouse.click(x, y);
-  await expect(booked).toBeVisible({ timeout: 1000 });
-  await page.waitForTimeout(650);
-  await page.mouse.click(x, y);
-  await expect(panel.getByRole("menu")).toHaveCount(0);
+test.describe("on a slow line", () => {
+  // What passes the offline helper is out of the test's reach in Safari's engine.
+  test.use({ serviceWorkers: "block" });
 
-  // Not before: until it is saved, the page would only offer to go on with it.
-  await expect(changed).toBeVisible();
-  await page.unrouteAll({ behavior: "wait" });
-  await page.reload();
-  await openDinner(page, fay);
-  await expect(booked).toBeVisible();
+  test("Done goes back at once on a slow line, and a second tap opens nothing", async ({
+    page,
+  }) => {
+    const { fay, panel, done, booked, changed } = await typeNumber(page);
+    await page.route("**/*", async (route) => {
+      if (route.request().method() === "POST") {
+        await new Promise((resolve) => setTimeout(resolve, SLOW_MS));
+      }
+      await route.continue();
+    });
+    const box = await done.boundingBox();
+    if (!box) throw new Error("There is no Done");
+    const [x, y] = [box.x + box.width - 20, box.y + box.height / 2];
+    await page.mouse.click(x, y);
+    await expect(booked).toBeVisible({ timeout: 1000 });
+    await page.waitForTimeout(650);
+    await page.mouse.click(x, y);
+    await expect(panel.getByRole("menu")).toHaveCount(0);
+
+    // Not before: until it is saved, the page would only offer to go on with it.
+    await expect(changed).toBeVisible();
+    await page.unrouteAll({ behavior: "wait" });
+    await page.reload();
+    await openDinner(page, fay);
+    await expect(booked).toBeVisible();
+  });
 });
 
 test("without a signal Done still goes back, and the number is kept", async ({

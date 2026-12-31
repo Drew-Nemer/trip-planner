@@ -9,6 +9,7 @@ import { shownChoice } from "@/features/outfits/choices";
 import { slotFor } from "@/features/outfits/garments";
 import type { WornPiece } from "@/features/outfits/outfit-figure";
 import type { OutfitView } from "@/features/outfits/queries";
+import { isToPack } from "@/features/packing/leg";
 import type { Activity, PackingItem, Person } from "@/lib/database.types";
 
 /** One card on the path: a plan, or the end of a stay. */
@@ -25,7 +26,8 @@ export type Stop = {
 };
 
 /** A piece of an outfit, with its packing tick for the way out. */
-export type ToPack = WornPiece & { packed: boolean; packed_at: string | null };
+export type ToPack = WornPiece &
+  Pick<PackingItem, "packed" | "packed_at" | "wearing">;
 
 /** What she can be seen in: an outfit, and how far along its packing is. */
 export type Look = {
@@ -187,6 +189,7 @@ export function looksOf(
           ...wornPiece(piece),
           packed: piece.packed,
           packed_at: piece.packed_at,
+          wearing: piece.wearing,
         })),
       },
     ]),
@@ -206,7 +209,7 @@ export function leftToPack(
   daysAway: number | null,
 ): number {
   if (!look || daysAway === null || daysAway > PACK_WITHIN) return 0;
-  return look.bag.filter(({ packed }) => !packed).length;
+  return look.bag.filter(isToPack).length;
 }
 
 /** The clock of whoever is looking. */

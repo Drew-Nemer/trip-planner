@@ -53,24 +53,10 @@ describe("one tap in Edit item", () => {
     expect(await written({ last: false })).toEqual({ details: {} });
   });
 
-  it("keeps what the thing is under a name of her own", async () => {
-    expect(await written({ name: "The fluffy one" })).toEqual({
-      name: "The fluffy one",
-      slot: "layer",
-      look: { is: "White faux fur coat" },
-    });
-  });
-
-  it("keeps the facts that still fit when it becomes something else", async () => {
-    kept.row = {
-      ...COAT,
-      name: "Phone charger",
-      category: "electronics",
-      details: { charge: true, last: true },
-    };
-    expect(await written({ name: "Hair dryer" })).toMatchObject({
-      name: "Hair dryer",
-      look: null,
+  it("keeps the facts that still fit when it is another kind of thing", async () => {
+    kept.row = { ...COAT, details: { charge: true, last: true } };
+    expect(await written({ category: "beauty" })).toEqual({
+      category: "beauty",
       details: { last: true },
     });
   });

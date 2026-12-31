@@ -63,6 +63,7 @@ import {
   withFacts,
 } from "../details";
 import { keepBags } from "../kept-bags";
+import { keepName } from "../kept-names";
 import { inShort, usePacking } from "../selection";
 import { artFor } from "./thing-art";
 
@@ -279,11 +280,10 @@ export function ThingPanel({
                 ownName={item.name}
                 max={120}
                 kept={typed}
-                onSave={async (name) =>
-                  // It always has a name: none typed leaves it as it was.
-                  !name.trim() ||
-                  saved(() => changeThing(spaceKey, item.id, { name }))
-                }
+                onSave={async (name) => {
+                  keepName(spaceKey, item, name);
+                  return true;
+                }}
               />
               {detailTags(item).length > 0 && (
                 <p className="as-typed text-[13px] leading-4 font-semibold text-muted-foreground">
@@ -504,7 +504,7 @@ function ItsLook({
 /** What the thing shows while a change is being saved. */
 function shownAs(
   item: PackingItem,
-  { name, quantity, category, person_id, ...facts }: ThingChange,
+  { quantity, category, person_id, ...facts }: ThingChange,
 ): Partial<PackingItem> {
   return {
     ...(quantity !== undefined && { quantity: Number(quantity) }),

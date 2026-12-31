@@ -238,7 +238,7 @@ export function ViewMenu({
               type="button"
               className={ACTION}
               onClick={() => {
-                go({ view: list });
+                // It is a list meanwhile, and the bags are back afterwards.
                 start();
                 setOpen(false);
               }}
