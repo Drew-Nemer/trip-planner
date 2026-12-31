@@ -83,6 +83,7 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | 5c62491, all 52, two runs | 35 | **49 and 49** | 47 and 47 |
 | 4f4c04a, all 52, two runs | 35 | **48 and 49** | 47 and 47 |
 | 066cd02, all 52, two runs | 35 | **50 and 51** | 49 and 50 |
+| fb447a1, all 52, three runs | 35 | **46, 52 and 48** | 44, 51 and 47 |
 
 The second set, whose sentences nobody had repaired anything for. 80% would be 27
 of 33:
@@ -100,6 +101,7 @@ of 33:
 | 5c62491, two runs | 18 | 28 and 27 | 29 and 27 |
 | 4f4c04a, two runs | 18 | 27 and 29 | 27 and 30 |
 | 066cd02, two runs | 18 | 27 and 29 | 29 and 30 |
+| fb447a1, three runs | 18 | 26, 29 and 28 | 28, 31 and 30 |
 
 The third set, 80% would be 28 of 35:
 
@@ -115,6 +117,7 @@ The third set, 80% would be 28 of 35:
 | 5c62491, two runs | 21 | 30 and 30 | 30 and 30 |
 | 4f4c04a, two runs | 21 | 29 and 31 | 29 and 31 |
 | 066cd02, two runs | 21 | 29 and 29 | 29 and 29 |
+| fb447a1, three runs | 21 | 29, 30 and 30 | 29, 30 and 30 |
 
 The surprises, 80% would be 16 of 20. The same line can also be typed on the
 packing screen, where a line is things to pack:
@@ -132,6 +135,7 @@ packing screen, where a line is things to pack:
 | 5c62491, two runs | 17 | 16 and 17 | 16 and 17 | 16 and 17 |
 | 4f4c04a, two runs | 17 | 17 and 17 | 17 and 17 | 17 and 17 |
 | 066cd02, two runs | 17 | 18 and 18 | 18 and 18 | 18 and 18 |
+| fb447a1, three runs | 17 | 18, 18 and 18 | 18, 18 and 18 | 18, 18 and 18 |
 
 Of 40 things in them, 5 to 7 were lost or turned into something else without a
 word, on the packing screen 8 or 9, with either version. Brands nobody knows were
@@ -152,6 +156,7 @@ The fourth set, 80% would be 25 of 31. In 1d73bb2 nothing of it was built yet:
 | 5c62491, two runs | 19 | 29 and 27 | 11 and 9 of 11 | 28 and 27 |
 | 4f4c04a, two runs | 19 | 29 and 28 | 10 and 11 of 11 | 29 and 28 |
 | 066cd02, two runs | 19 | 29 and 28 | 11 and 10 of 11 | 29 and 28 |
+| fb447a1, two runs | 19 | 28 and 26 | 11 and 9 of 11 | 27 and 25 |
 
 The two whole weekends (19 and 17 plans) took 4.6 to 8.2 seconds; the app waits 8
 for the AI.
@@ -213,6 +218,15 @@ swapped. But an hour said with "lands", "pulls in", "is due in" or "gets back" i
 often lost without a word, as in 0f35904: the plan is there, the hour isn't. Where no
 place was said, about one journey in five is called "Coach to destination" or the
 like. Nothing left out was ticked, in 195 tries.
+
+fb447a1 (December 31) keeps the hour something lands. In 43 new sentences about
+landing, getting back and riding on, asked three times each, 109 of 129 tries were
+right; of the 14 asked before, 36 of 42 keep the hour, where 6495c86 kept 9. In 4 of
+60 arrivals the AI still takes "we land Friday" for "we have arrived", and nothing is
+planned; 6495c86 does the same. Nothing left out was ticked in the 114 tries asked
+before. With "bar" in place of "except" it was, in 9 of 42. A whole weekend told in
+one breath took the AI longer than the 8 seconds the app waits, both times, so the
+rules read it. The first of the three runs of the second set is one below its mark.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
