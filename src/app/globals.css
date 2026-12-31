@@ -943,6 +943,20 @@ dialog.sheet[data-stays-on-keys] {
     );
   }
 }
+/* Its title and the cross stay in sight too, however far it rolls. Not on a
+   phone on its side, where they and the keyboard would leave no room for the
+   line that is typed in. */
+@media (height >= 30rem) {
+  dialog.sheet > div > header[data-stays] {
+    @apply sticky top-0 z-10 -mx-5 -mt-5 mb-2 px-5 pt-5 pb-2 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6;
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  dialog.sheet:has(> div > header[data-stays]) {
+    scroll-padding-top: 5.5rem;
+  }
+}
 /* The button that saves stays in reach at the foot of the panel, and is never
    half cut off, however long the form is. */
 dialog.sheet > div > form:last-child > fieldset > [data-foot] {
