@@ -63,9 +63,9 @@ export function PickPanel({
 }) {
   const [pending, startTransition] = useTransition();
   return (
-    <SheetPanel title={title} isLong onClose={onClose}>
+    <SheetPanel title={title} onClose={onClose}>
       {line && (
-        <p className="-mt-5 mb-2 text-[15px] leading-5 text-muted-foreground">
+        <p className="-mt-2 mb-2 text-[15px] leading-5 text-muted-foreground">
           {line}
         </p>
       )}
