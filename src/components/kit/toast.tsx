@@ -275,7 +275,7 @@ function Notice({ item, className }: { item: ToastItem; className?: string }) {
  * with Undo at its right. While a panel, a drawer or a line to type in is open
  * down there it stands at the head of the page. One with something to press
  * waits for the next tap, and a swipe towards the edge sends it away. An Undo
- * also goes when people were in another app for a minute.
+ * also goes when people were in another app for five minutes.
  *
  * It is built on the Toast piece already inside the radix-ui package, so it
  * adds nothing to install. `toast()` takes the same arguments as Sonner's,

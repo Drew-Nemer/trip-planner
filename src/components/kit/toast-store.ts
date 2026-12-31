@@ -36,8 +36,8 @@ export type ToastItem = {
 export const TOAST_MS = 4000;
 /** For a long line. Also how quickly the same thing again adds to a notice. */
 export const TOAST_WITH_ACTION_MS = 10_000;
-/** Away from the app for this long, what was just done no longer is. */
-export const AWAY_MS = 60_000;
+/** Away from the app for longer than a phone call: what was done is long past. */
+export const AWAY_MS = 5 * 60_000;
 
 let current: ToastItem | null = null;
 /** Whether anything else was tapped or typed since it came. */
