@@ -16,6 +16,7 @@ import { OUT } from "../drop";
 import {
   filterByShow,
   filterByWho,
+  inNoBag,
   layOutPacking,
   type PackingShow,
   type PackingView,
@@ -108,7 +109,14 @@ export function BagList({
   more: ReactNode;
   children?: ReactNode;
 }) {
-  const { items: everything, wearing, bags, leg, selecting } = usePacking();
+  const { items, asItLay, wearing, bags, leg, selecting } = usePacking();
+  // Everything below is laid out as it lay before the taps of this moment, so
+  // that the next row is still there for the next tap. A row and a count show
+  // the thing as it is.
+  const everything = items.map(asItLay);
+  const asIs = new Map(items.map((item) => [item.id, item]));
+  const now = (some: PackingItem[]) =>
+    some.map((item) => asIs.get(item.id) ?? item);
   const { finding } = typing;
   // What someone has on when they leave is not part of the work. What is typed
   // is looked for among everything.
@@ -147,7 +155,7 @@ export function BagList({
       ? []
       : layOut(here, bag ? all : here).map(({ key, sections }) => [
           key,
-          progress(sections.flatMap(({ items }) => items)),
+          progress(now(sections.flatMap(({ items }) => items))),
         ]),
   );
   // Folding only makes sense where what is packed comes last anyway.
@@ -206,12 +214,13 @@ export function BagList({
     });
   }
   const placeFor = bag && placeIn(bag, bags);
-  const toPack = waits.filter((item) => !item.packed);
-  const count = progress([
-    ...here.filter(({ id }) => !wearing.has(id)),
-    ...toPack,
-  ]);
-  const done = !!bag && isDone(bag, filterByWho(toBring, state.who), bags);
+  const theirs = filterByWho(items, state.who).filter(
+    ({ id }) => !wearing.has(id),
+  );
+  const bagless = waits.length > 0 && bag ? waitsFor(bag, theirs, bags) : [];
+  const toPack = bagless.filter((item) => !item.packed);
+  const count = progress([...theirs.filter(isHere), ...toPack]);
+  const done = !!bag && isDone(bag, theirs, bags);
   const isNews = useCameTrue(done);
   // The same thing can be under two looks, but only one row shows the way.
   const [first] = blocks.flatMap(({ key, sections }) =>
@@ -234,37 +243,43 @@ export function BagList({
   const nameOf = (lookId: string) =>
     links.outfits.find(({ id }) => id === lookId)?.name;
   /** `under` is the heading, which a row need not say again. */
-  const row = (item: PackingItem, under: string) => (
-    <Row
-      key={item.id}
-      item={item}
-      people={people}
-      looks={looksWearing(item.id, links)
-        // Under its own look, only the choice it is for is news.
-        .filter(({ id, name }) => id !== under || name !== nameOf(under))
-        .map(({ name }) => name)}
-      note={
-        leftBehind.has(item.id) && !item.packed ? "Left at home?" : undefined
-      }
-      showOwner={
-        (state.group !== "person" || under === ON) &&
-        state.who === "all" &&
-        people.length > 1 &&
-        item.person_id !== bag?.person_id
-      }
-      // A look's pieces can be in other bags than the one being looked at.
-      showBag={
-        state.group !== "bag" &&
-        under !== NO_BAG &&
-        under !== ON &&
-        item.bag_id !== bag?.id
-      }
-      into={under === NO_BAG ? placeFor?.(item).id : undefined}
-      isOn={under === ON}
-      nudge={nudge && `${under} ${item.id}` === first}
-      onEdit={() => onEdit(item.id)}
-    />
-  );
+  const row = (item: PackingItem, under: string) => {
+    const goesIn =
+      under === NO_BAG && inNoBag([item], bags).length > 0
+        ? placeFor?.(item).id
+        : undefined;
+    return (
+      <Row
+        key={item.id}
+        item={item}
+        people={people}
+        looks={looksWearing(item.id, links)
+          // Under its own look, only the choice it is for is news.
+          .filter(({ id, name }) => id !== under || name !== nameOf(under))
+          .map(({ name }) => name)}
+        note={
+          leftBehind.has(item.id) && !item.packed ? "Left at home?" : undefined
+        }
+        showOwner={
+          (state.group !== "person" || under === ON) &&
+          state.who === "all" &&
+          people.length > 1 &&
+          item.person_id !== bag?.person_id
+        }
+        // A look's pieces can be in other bags than the one being looked at.
+        showBag={
+          state.group !== "bag" &&
+          under !== NO_BAG &&
+          under !== ON &&
+          item.bag_id !== bag?.id
+        }
+        into={goesIn}
+        isOn={under === ON}
+        nudge={nudge && `${under} ${item.id}` === first}
+        onEdit={() => onEdit(item.id)}
+      />
+    );
+  };
 
   const isEmpty = everything.length === 0 && !typing.open;
   return (
@@ -326,13 +341,13 @@ export function BagList({
                           {section.label}
                         </h3>
                       )}
-                      <ul>{rows.map((item) => row(item, block.key))}</ul>
+                      <ul>{now(rows).map((item) => row(item, block.key))}</ul>
                     </div>
                   );
                 })}
                 {packed.length > 0 && (
                   <PackedLine items={packed}>
-                    {packed.map((item) => row(item, block.key))}
+                    {now(packed).map((item) => row(item, block.key))}
                   </PackedLine>
                 )}
               </section>
@@ -362,7 +377,7 @@ export function BagList({
                 <div className="flex min-w-0 flex-1 items-center gap-3 lg:grid lg:gap-1">
                   <PackCount
                     {...count}
-                    bagless={waits.length - toPack.length}
+                    bagless={bagless.length - toPack.length}
                     allIn={
                       done ? (
                         <AllIn total={count.total} isNew={isNews} />

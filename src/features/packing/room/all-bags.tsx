@@ -53,7 +53,7 @@ export function AllBags({
   more: ReactNode;
   children?: ReactNode;
 }) {
-  const { items: all, wearing, bags, leg, tick } = usePacking();
+  const { items: all, asItLay, wearing, bags, leg, tick } = usePacking();
   const { state, go } = useRoom();
   const typing = useAdding();
   const tap = useTap();
@@ -62,7 +62,10 @@ export function AllBags({
   // What was typed since comes first, clear of the panel it was typed in.
   const [known] = useState(() => new Set(all.map((item) => item.id)));
   const loose = inNoBag(items, bags);
-  const piles = layOnQuilt(loose, {
+  // One that just went in a bag lies here a moment longer, ticked, so that
+  // the next tap still finds the next thing where it was.
+  const lying = items.filter((item) => inNoBag([asItLay(item)], bags).length);
+  const piles = layOnQuilt(lying, {
     people,
     me,
     isNew: (item) => !known.has(item.id),
@@ -138,6 +141,7 @@ export function AllBags({
                 <Loose
                   item={item}
                   isWorn={key === "worn"}
+                  isLoose={loose.includes(item)}
                   mark={marks?.get(item.person_id ?? "")}
                   onEdit={() => onEdit(item.id)}
                   onTap={() => tap(() => tick(item.id, !item.packed))}
@@ -184,6 +188,7 @@ const LARGEST = { w: 84, h: 68 };
 function Loose({
   item,
   isWorn,
+  isLoose,
   mark,
   onTap,
   onEdit,
@@ -191,6 +196,8 @@ function Loose({
   item: PackingItem;
   /** On the way there someone has it on. */
   isWorn: boolean;
+  /** Not so for one that went in a bag just now. */
+  isLoose: boolean;
   /** Whose it is, where the things of several people lie together. */
   mark?: OwnerMark;
   onTap: () => void;
@@ -209,7 +216,7 @@ function Loose({
           item.name,
           mark?.name,
           isWorn ? WORN : item.packed ? "packed" : "still to pack",
-          !isWorn && "no bag yet",
+          isLoose && "no bag yet",
         ]
           .filter(Boolean)
           .join(", ")}

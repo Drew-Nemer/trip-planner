@@ -47,6 +47,7 @@ import {
   sureBagFor,
 } from "./room/where";
 import { secondTaps } from "./second-tap";
+import { useResting } from "./use-resting";
 import { isWearing } from "./wearing";
 
 /**
@@ -141,6 +142,12 @@ type Selection = {
     action: () => Promise<unknown>,
     undo?: () => Promise<unknown>,
   ) => void;
+  /**
+   * The thing as it lay before the taps of this moment. A ticked one keeps its
+   * place until she stops: see `useResting`. Only for where a thing goes on
+   * the screen. What it looks like, and the counts, take the thing itself.
+   */
+  asItLay: (item: PackingItem) => PackingItem;
   /** Ticks one thing, or unticks it. In no bag, it goes in one or she is asked. */
   tick: (id: string, packed: boolean) => void;
   /** Ticks everything named here, with one Undo, and is done picking. */
@@ -287,12 +294,15 @@ export function PackingSelection({
   // A move shows at once and is saved behind it. If saving fails, the things
   // go back to where they were.
   const [items, showChanges] = useOptimistic(kept, withChanges);
+  const { asItLay, rest, touched } = useResting();
   const wearing = useMemo(() => {
     const those = new Set(worn);
     return new Set(
-      items.filter((item) => isWearing(item, those)).map(({ id }) => id),
+      items
+        .filter((item) => isWearing(asItLay(item), those))
+        .map(({ id }) => id),
     );
-  }, [items, worn]);
+  }, [items, worn, asItLay]);
   const [editing, edit] = useState<string | null>(null);
   /**
    * Takes something back. When that can't be saved, the notice says why and
@@ -327,6 +337,8 @@ export function PackingSelection({
   const pressed = useRef({ x: 0, y: 0 });
   const tapped = useRef<Element | null>(null);
   const carried = useRef(0);
+  /** What is let go over a bag is in there at once. */
+  const isDrop = useRef(false);
   const [taps] = useState(() => secondTaps());
   const again = useRef(false);
   /** Something moves, or a question opens, under the finger that tapped. */
@@ -406,10 +418,10 @@ export function PackingSelection({
       text: string,
       { putBack, into, isNextPart }: Along = {},
     ) => {
-      const ids = some
-        .filter((item) => item.packed !== packed)
-        .map(({ id }) => id);
+      const those = some.filter((item) => item.packed !== packed);
+      const ids = those.map(({ id }) => id);
       if (ids.length > 0) keepTick(ids, packed, leg);
+      if (!isDrop.current) rest(those);
       // A question about another thing gives way to what is done now.
       setAsking(null);
       changed();
@@ -435,7 +447,7 @@ export function PackingSelection({
         };
       });
     },
-    [keepTick, leg, changed],
+    [keepTick, leg, changed, rest],
   );
   /**
    * The tick and the bag are both kept on this phone, so this needs no signal.
@@ -643,10 +655,12 @@ export function PackingSelection({
     if (!item) return;
     const around = bags.find((bag) => bag.id === item.bag_id)?.inside;
     const drop = readDrop(item, target, around);
+    isDrop.current = true;
     if (drop.does === "tick") tick(item.id, true);
     if (drop.does === "untick") tick(item.id, false);
     if (drop.does === "bag") putIn(item.id, drop.bagId);
     if (drop.does === "out") move([item.id], inBag(null), false);
+    isDrop.current = false;
   }
 
   const selection = useMemo(
@@ -668,6 +682,7 @@ export function PackingSelection({
       toggle,
       setMany,
       run,
+      asItLay,
       tick,
       tickAll,
       asking,
@@ -696,6 +711,7 @@ export function PackingSelection({
       toggle,
       setMany,
       run,
+      asItLay,
       tick,
       tickAll,
       asking,
@@ -715,10 +731,15 @@ export function PackingSelection({
           onPointerDownCapture={(event) => {
             pressed.current = { x: event.clientX, y: event.clientY };
             again.current = taps.isAgain(pressed.current);
-            if (event.target instanceof Element) tapped.current = event.target;
+            if (event.target instanceof Element) {
+              tapped.current = event.target;
+              // The empty place of what just went in closes all the same.
+              if (!event.target.closest("[data-gap]")) touched();
+            }
           }}
           onKeyDownCapture={({ target }) => {
             again.current = false;
+            touched();
             if (target instanceof Element) tapped.current = target;
           }}
           onPointerUpCapture={(event) => {
