@@ -82,3 +82,45 @@ test("a page that broke opens again by itself", async ({ page }) => {
     page.getByRole("heading", { name: "This is you" }),
   ).toBeVisible();
 });
+
+test("a page stays when the browser won't take its address yet", async ({
+  page,
+}) => {
+  // With every file here already the app starts at once, before anything else.
+  await page.goto("/");
+  // Safari's own words, for a third of a second.
+  await page.addInitScript(() => {
+    const address = { refused: 0, taken: 0, since: 0 };
+    Object.assign(window, { address });
+    for (const way of ["pushState", "replaceState"] as const) {
+      const plain = History.prototype[way];
+      History.prototype[way] = function (...what) {
+        address.since ||= performance.now();
+        if (performance.now() - address.since > 300) {
+          address.taken += 1;
+          return plain.apply(this, what);
+        }
+        address.refused += 1;
+        throw new DOMException(
+          "Attempt to use History API from a document that isn't fully active",
+          "SecurityError",
+        );
+      };
+    }
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  const address = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { address: { refused: number; taken: number } })
+          .address,
+    );
+  await expect.poll(async () => (await address()).taken).toBeGreaterThan(0);
+  expect((await address()).refused).toBeGreaterThan(0);
+  await expect(page.getByText("This page couldn’t load")).toBeHidden();
+  expect(await openedAgain(page)).toBe(0);
+  await startPlanning(page);
+  await expect(
+    page.getByRole("heading", { name: "This is you" }),
+  ).toBeVisible();
+});
