@@ -21,6 +21,11 @@ export const ALL_BAGS = "all";
 export type RoomState = {
   /** The open bag's id, or `ALL_BAGS`. */
   bag: string;
+  /**
+   * The bag that is looked into on the page of all bags, whose things lie in a
+   * tray there. It is kept while something from that tray is open.
+   */
+  tray: string | null;
   /** The pile that is spread out in it, by its kind: "coats". */
   pile: string | null;
   view: RoomView;
@@ -34,6 +39,7 @@ export type RoomState = {
 export type RoomQuery = Partial<
   Record<
     | "bag"
+    | "tray"
     | "pile"
     | "for"
     | "view"
@@ -86,6 +92,7 @@ export function readRoom(query: RoomQuery, bags: Pick<Bag, "id">[]): RoomState {
   const bag = bags.find((bag) => bag.id === query.bag)?.id ?? ALL_BAGS;
   return {
     bag,
+    tray: query.tray ?? null,
     pile: bag === ALL_BAGS ? null : (query.pile ?? null),
     view: view ?? (oldGroup || show !== "all" ? "list" : "open"),
     show,
@@ -111,6 +118,7 @@ export function inAddress(state: RoomState, address: URLSearchParams) {
 export function roomQuery(state: RoomState): string {
   const query = new URLSearchParams();
   if (state.bag !== ALL_BAGS) query.set("bag", state.bag);
+  if (state.tray && state.view === "open") query.set("tray", state.tray);
   if (state.pile && state.view === "open") query.set("pile", state.pile);
   if (state.view !== "open" || state.show !== "all") {
     query.set("view", state.view);
@@ -122,6 +130,10 @@ export function roomQuery(state: RoomState): string {
   const text = query.toString();
   return text ? `?${text}` : "";
 }
+
+/** The bag that is looked at, open or as a tray: what is added goes in it. */
+export const bagInView = ({ bag, tray }: Pick<RoomState, "bag" | "tray">) =>
+  bag === ALL_BAGS ? tray : bag;
 
 /** All bags first, then each one that goes by itself, in the order they stand. */
 export function stopsOf(

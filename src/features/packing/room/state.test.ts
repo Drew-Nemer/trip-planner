@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   ALL_BAGS,
   bagFor,
+  bagInView,
   inAddress,
   type RoomState,
   readRoom,
@@ -11,6 +12,7 @@ import {
 const BAGS = [{ id: "carry-on" }, { id: "tote" }];
 const PLAIN: RoomState = {
   bag: ALL_BAGS,
+  tray: null,
   pile: null,
   view: "open",
   show: "all",
@@ -60,12 +62,28 @@ describe("roomQuery", () => {
   test.each<Partial<RoomState>>([
     { bag: "tote" },
     { bag: "tote", view: "looks" },
+    { tray: "tote" },
+    { bag: "carry-on", tray: "tote" },
     { show: "left" },
     { view: "list", group: "person", sort: "name", who: "ava", show: "packed" },
   ])("%o reads back the same", (change) => {
     const state = { ...PLAIN, ...change };
     const query = Object.fromEntries(new URLSearchParams(roomQuery(state)));
     expect(readRoom(query, BAGS)).toEqual(state);
+  });
+});
+
+describe("a bag that is looked into", () => {
+  test("is forgotten in the list, which has no tray", () => {
+    expect(roomQuery({ ...PLAIN, tray: "tote", view: "list" })).toBe(
+      "?view=list",
+    );
+  });
+
+  test("gets what is added, unless another bag is open", () => {
+    expect(bagInView(PLAIN)).toBeNull();
+    expect(bagInView({ bag: ALL_BAGS, tray: "tote" })).toBe("tote");
+    expect(bagInView({ bag: "carry-on", tray: "tote" })).toBe("carry-on");
   });
 });
 

@@ -81,15 +81,24 @@ export function RoomView({
 
   const go = useCallback<Go>(
     (change, { push = false } = {}) => {
-      // Another bag, or another way to look at this one, starts with it whole.
-      const next = { ...wanted.current, pile: null, ...change };
+      const next = {
+        ...wanted.current,
+        // Another bag, or another way to look at this one, starts with it whole.
+        pile: null,
+        ...(change.bag && { tray: null }),
+        ...change,
+      };
       wanted.current = next;
       const href = `${pathname}${roomQuery(next)}`;
-      if (!isConnected() && next.bag === state.bag) {
+      const write = () =>
         window.history[push ? "pushState" : "replaceState"](null, "", href);
-        return;
-      }
+      if (!isConnected() && next.bag === state.bag) return write();
       startTransition(() => {
+        // What lies in a tray is on this page already, so nothing is loaded.
+        if (Object.keys(change).join() === "tray") {
+          show(next);
+          return write();
+        }
         show(next);
         if (push) router.push(href, { scroll: false });
         else router.replace(href, { scroll: false });

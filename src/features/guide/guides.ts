@@ -987,13 +987,13 @@ export const HOW_TOS: Guide[] = [
       {
         target: "bag",
         area: "packing",
-        title: "Open a bag",
-        body: "Tap it. What’s packed lies inside, and what’s left waits on the shelf below.",
+        title: "Tap a bag",
+        body: "What’s in it shows right below, and under that what’s left to pack. Tap the bag again to close it.",
       },
       {
         area: "packing",
         title: "Tap a thing to pack it",
-        body: "Or slide it a little toward the bag. Tap it there to take it out again, or slide it back. You can carry it onto another bag, too. Undo puts it back.",
+        body: "It goes in the bag you tapped. Tap Clothing, or another pile in the bag, to see each thing in it. Tap one there to take it out again. Undo puts it back.",
       },
       {
         area: "packing",
@@ -1038,7 +1038,7 @@ export const HOW_TOS: Guide[] = [
         target: "bag",
         area: "packing",
         title: "Start with all your bags",
-        body: "Drag a thing onto a bag, or tap it and pick the bag. Add a bag saves one for every trip. A garment bag or a small bag can lie in a suitcase: open it and tap its name.",
+        body: "Tap a bag, then each thing that goes in it, or drag a thing onto a bag. Add a bag saves one for every trip. A small bag can lie in a suitcase: tap the suitcase.",
       },
       {
         target: "packing-views",

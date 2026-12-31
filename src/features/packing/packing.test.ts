@@ -3,6 +3,7 @@ import type { PackingItem, Person } from "@/lib/database.types";
 import {
   asPacked,
   type BagOnTrip,
+  bagInWords,
   guessBagKind,
   insideOf,
   newBag,
@@ -13,7 +14,7 @@ import {
 } from "./bags";
 import { guessCategory } from "./categories";
 import { detailsFor, detailsOf, detailTags } from "./details";
-import { OUT, PACKED, readDrop, SHELF } from "./drop";
+import { OUT, PACKED, placeAt, readDrop, SHELF, trayOf } from "./drop";
 import {
   filterByShow,
   layOutPacking,
@@ -575,6 +576,22 @@ describe("bags in a bag", () => {
       name: "Carry-on 2",
       color: "blue",
     });
+  });
+});
+
+describe("bagInWords", () => {
+  it("calls a bag by its kind, unless someone gave it a name", () => {
+    expect(bagInWords({ name: "Suitcase" })).toBe("the suitcase");
+    expect(bagInWords({ name: "Carry-on " })).toBe("the carry-on");
+    expect(bagInWords({ name: "Big Blue" })).toBe("Big Blue");
+  });
+});
+
+describe("placeAt", () => {
+  it("takes what is let go over the tray for the bag it shows", () => {
+    expect(placeAt(trayOf("duffel"))).toBe("duffel");
+    expect(placeAt("duffel")).toBe("duffel");
+    expect(placeAt(SHELF)).toBe(SHELF);
   });
 });
 
