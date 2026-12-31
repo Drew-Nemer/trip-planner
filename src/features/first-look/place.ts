@@ -26,3 +26,15 @@ export function asName(typed: string): string {
   const name = typed.trim();
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
+
+/** The form of "Where to?" as a new trip is saved: a name and its first stop. */
+export function asTripForm(formData: FormData): FormData {
+  const typed = formData.get("place");
+  if (typeof typed === "string") {
+    const name = asName(typed);
+    formData.set("name", name.slice(0, 80));
+    formData.set("place", placeIn(name));
+  }
+  formData.set("notes", "");
+  return formData;
+}
