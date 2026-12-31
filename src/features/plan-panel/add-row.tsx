@@ -3,9 +3,11 @@
 import {
   AlarmClock,
   Camera,
+  Globe,
   House,
   type LucideIcon,
   MapPin,
+  Phone,
   Plus,
   Route,
   StickyNote,
@@ -13,7 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Hanger } from "@/components/icons";
-import { deleteActivity, removePlan } from "@/features/itinerary/actions";
+import { deleteActivity } from "@/features/itinerary/actions";
 import { addGetReady } from "@/features/itinerary/change-actions";
 import { planKind } from "@/features/itinerary/kinds";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
@@ -70,6 +72,7 @@ export function AddRow({
     );
   };
 
+  const isStay = activity.category === "lodging";
   const isDressedFor = planKind(activity).outfit !== "never";
   const readyFor = timing?.leaveBy ?? activity.start_time?.slice(0, 5);
   // Nobody writes a plan for it, and with more to come that day it is worth
@@ -87,7 +90,26 @@ export function AddRow({
       icon: Ticket,
       to: () => onView("booking"),
     },
-    !hasPlace && { label: "Place", icon: MapPin, to: () => onView("place") },
+    !hasPlace && {
+      label: isStay ? "Address" : "Place",
+      icon: MapPin,
+      to: () => onView("place"),
+    },
+    // Of a hotel these are worth asking for: somebody calls from the road.
+    isStay &&
+      hasBooking &&
+      !activity.phone && {
+        label: "Phone",
+        icon: Phone,
+        to: () => onView("contact"),
+      },
+    isStay &&
+      hasBooking &&
+      !activity.url && {
+        label: "Website",
+        icon: Globe,
+        to: () => onView("contact"),
+      },
     { label: "Picture", icon: Camera, to: () => onView("picture") },
     !knowsTheWay(activity) && {
       label:
@@ -109,7 +131,7 @@ export function AddRow({
           addPlan(
             "Added “Get ready” before it",
             () => addGetReady(trip.spaceKey, activity.id, readyFor),
-            (id) => removePlan(trip.spaceKey, id),
+            (id) => deleteActivity(trip.spaceKey, id),
           ),
       },
     wayBack && {

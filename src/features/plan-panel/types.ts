@@ -109,6 +109,8 @@ export type PanelView =
   | "place"
   | "getting"
   | "booking"
+  /** Its phone and website: the same part as "booking", with "More" open. */
+  | "contact"
   | "note"
   | "who"
   | "picture"

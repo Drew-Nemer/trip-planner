@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearOf } from "./toast-place";
+import { clearOf, reachOf } from "./toast-place";
 
 // On a phone the head of the page is 76 down, and the notice 58 high.
 const notice = { top: 76, height: 58 };
@@ -17,5 +17,15 @@ describe("clearOf", () => {
 
   it("puts it under the buttons of a panel as high as the screen", () => {
     expect(clearOf(40, notice)).toBe(106);
+  });
+});
+
+describe("reachOf", () => {
+  it("is nothing on a page without a row of its own", () => {
+    expect(reachOf([], 844)).toBe(0);
+  });
+
+  it("goes by the highest of the parts above the menu", () => {
+    expect(reachOf([600, 512, 600], 844)).toBe(332);
   });
 });

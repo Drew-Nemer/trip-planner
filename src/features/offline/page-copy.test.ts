@@ -7,12 +7,19 @@ const html = (says: string) =>
   new Response(`<html>${says}`, { headers: { "Content-Type": "text/html" } });
 
 /** The whole service worker, on a phone that has kept one page. */
-function phone(answer: () => Promise<Response>, kept = html("the good one")) {
+function phone(
+  answer: (asked: unknown) => Promise<Response>,
+  kept = html("the good one"),
+) {
   const pages = new Map<string, Response>([[PAGE, kept]]);
   const heard = new Map<string, (event: unknown) => void>();
   const cache = {
     match: async (at: string) => pages.get(String(at))?.clone(),
-    put: async (at: string, page: Response) => void pages.set(String(at), page),
+    put: async (at: string, page: Response) => {
+      const whole = page.clone();
+      await page.arrayBuffer();
+      pages.set(String(at), whole);
+    },
   };
   const worker = createContext({
     setTimeout,
@@ -31,22 +38,22 @@ function phone(answer: () => Promise<Response>, kept = html("the good one")) {
   worker.importScripts = () =>
     runInContext(readFileSync("public/offline-sw.js", "utf8"), worker);
   runInContext(readFileSync("public/sw.js", "utf8"), worker);
+  const ask = async (path: string, mode: string) => {
+    const after: Promise<unknown>[] = [];
+    let given: Promise<Response> | undefined;
+    heard.get("fetch")?.({
+      request: { method: "GET", mode, url: `https://app.test${path}` },
+      respondWith: (answered: Promise<Response>) => {
+        given = answered;
+      },
+      waitUntil: (work: Promise<unknown>) => after.push(work),
+    });
+    return { answer: await given, after };
+  };
   return {
+    ask,
     async open(path = PAGE) {
-      const after: Promise<unknown>[] = [];
-      let shown: Promise<Response> | undefined;
-      heard.get("fetch")?.({
-        request: {
-          method: "GET",
-          mode: "navigate",
-          url: `https://app.test${path}`,
-        },
-        respondWith: (page: Promise<Response>) => {
-          shown = page;
-        },
-        waitUntil: (work: Promise<unknown>) => after.push(work),
-      });
-      const page = await shown;
+      const { answer: page, after } = await ask(path, "navigate");
       const said = { status: page?.status, text: await page?.text() };
       await Promise.all(after);
       return said;
@@ -82,6 +89,49 @@ test("a page that failed halfway never takes the place of a good one", async () 
   const there = phone(async () => html(':E{\\"digest\\":\\"1\\"}'));
   await there.open();
   expect(await there.kept()).toContain("the good one");
+});
+
+const NEWER = '<script src="/_next/static/chunks/newer.js"></script>';
+
+test.each([
+  ["no signal", () => Promise.reject(new TypeError("Load failed"))],
+  ["not there yet", async () => new Response("no", { status: 404 })],
+])("a page without its scripts leaves the good one: %s", async (_, script) => {
+  const there = phone(async (asked) =>
+    typeof asked === "string" ? script() : html(NEWER),
+  );
+  expect((await there.open()).text).toContain("newer.js");
+  expect(await there.kept()).toContain("the good one");
+});
+
+test("a page takes the old one's place once its scripts are here", async () => {
+  const there = phone(async (asked) =>
+    typeof asked === "string" ? new Response("newer()") : html(NEWER),
+  );
+  await there.open();
+  expect(await there.kept()).toContain("newer.js");
+});
+
+test("a worker isn't done with a file before all of it is here", async () => {
+  let send = (_: string) => {};
+  const slowly = new ReadableStream({
+    start(body) {
+      send = (part) => {
+        body.enqueue(new TextEncoder().encode(part));
+        if (part === "wer()") body.close();
+      };
+    },
+  });
+  const there = phone(async () => new Response(slowly));
+  const { answer, after } = await there.ask("/_next/static/a.js", "no-cors");
+  const done = vi.fn();
+  const all = Promise.all(after).then(done);
+  send("ne");
+  await new Promise((soon) => setTimeout(soon, 20));
+  expect(done).not.toHaveBeenCalled();
+  send("wer()");
+  await all;
+  expect(await answer?.text()).toBe("newer()");
 });
 
 test("Refresh waits for a slow app, where opening takes the copy", async () => {

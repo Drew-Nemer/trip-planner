@@ -57,8 +57,6 @@ export const MARKERS = [
   "path-strip",
   /** The first ticket on Bookings. */
   "booking-ticket",
-  /** "Paste a confirmation" there, under the tickets. */
-  "booking-paste",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** The + on Outfits. */
@@ -329,7 +327,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "trip",
         title: "Tap it for all there is to know",
-        body: "Check-in and check-out, the address, phone, website and your notes, like the wifi or a door code. Tap what isn’t there yet to add it.",
+        body: "Check-in and check-out, the address, phone, website and your notes, like the wifi or a door code. Tap a line to change it, or Add for what isn’t there yet.",
       },
       {
         area: "trip",
@@ -434,7 +432,7 @@ export const HOW_TOS: Guide[] = [
     id: "delete-plan",
     title: "Delete a plan",
     summary: "And get it back if you didn’t mean to",
-    also: "remove erase trash cancel undo restore mistake accident",
+    also: "remove erase bring back trash cancel undo restore mistake accident",
     group: "trip",
     steps: [
       {
@@ -442,6 +440,11 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap the plan, then the three dots",
         body: "Delete is in there. Didn’t mean to? Tap Undo in the dark strip before you tap anything else, and the plan is back.",
+      },
+      {
+        area: "plan",
+        title: "Want it back later?",
+        body: "For 30 days it waits here, at the end of its day, under Deleted. Tap Bring back, and it returns to its time, with its outfit.",
       },
     ],
   },
@@ -514,7 +517,7 @@ export const HOW_TOS: Guide[] = [
     id: "calendar-view",
     title: "See the trip in four ways",
     summary: "As a path, a calendar, a map or tickets",
-    also: "view layout week month zoom switch schedule timeline",
+    also: "view layout week month zoom switch schedule timeline swipe",
     group: "trip",
     steps: [
       {
@@ -527,7 +530,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-zoom",
         area: "calendar",
         title: "Zoom out, zoom in",
-        body: "The minus shows more days and the plus shows fewer. All the way in, you get your days as a list.",
+        body: "The minus shows more days and the plus shows fewer. All the way in, you get your days as a list. Swipe sideways there for the next day.",
       },
       {
         area: "calendar",
@@ -663,14 +666,14 @@ export const HOW_TOS: Guide[] = [
       {
         target: "booking-ticket",
         area: "bookings",
-        title: "Tap a ticket to hold it out",
-        body: "Its number fills the screen, and a tap copies it. Is there a code to scan? Add a picture of the ticket, and that shows too.",
+        title: "Tap a ticket to open it",
+        body: "When, where and the way there. A tap on the booking number copies it. For a code to scan, tap Edit, then the booking, and Add a picture of the ticket.",
       },
       {
-        target: "booking-paste",
+        target: "plan-paste",
         area: "bookings",
-        title: "Paste a confirmation for a new one",
-        body: "It turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
+        title: "Tap here for a new one",
+        body: "Paste a confirmation there and it turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
       },
     ],
   },
@@ -804,7 +807,7 @@ export const HOW_TOS: Guide[] = [
     id: "change-outfit",
     title: "Change an outfit",
     summary: "Its pieces, name, plans and notes",
-    also: "look clothes edit swap shoes remove delete rename",
+    also: "look clothes color edit swap shoes remove take off delete rename piece garment",
     group: "outfits",
     steps: [
       {
@@ -812,6 +815,16 @@ export const HOW_TOS: Guide[] = [
         area: "outfits",
         title: "Tap the outfit",
         body: "Tap or drag clothes on and off. Tap its name at the top for its plans and notes. Delete is behind the three dots there.",
+      },
+      {
+        area: "outfits",
+        title: "Change one piece",
+        body: "Tap it on the figure, then Change beside its name. There you change things like its color or length. The pencil gives it a name of its own.",
+      },
+      {
+        area: "outfits",
+        title: "Take it off one plan",
+        body: "Tap the outfit’s name at the top, then the three dots, then Not for that plan. The outfit stays, and you can undo it.",
       },
     ],
   },
@@ -949,7 +962,7 @@ export const HOW_TOS: Guide[] = [
     id: "swipe-to-pack",
     title: "Tap or slide to pack",
     summary: "Into the bag, and out again",
-    also: "packing check tick off unpack take out undo mark done",
+    also: "packing check tick off unpack take out undo mark done edit rename delete item",
     group: "packing",
     steps: [
       {
@@ -966,7 +979,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Tap Edit to change it",
-        body: "It stands beside Undo after a tap, for its name, bag or outfit. Resting your finger on the thing, or a right-click, opens the same.",
+        body: "It stands beside Undo after a tap. Change its name or its bag there, or delete it. Resting your finger on the thing, or a right-click, opens the same.",
       },
     ],
   },

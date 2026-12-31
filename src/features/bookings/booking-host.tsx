@@ -5,11 +5,11 @@ import {
   type ReactNode,
   useContext,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { hasClosed, useModal } from "@/components/use-modal";
 import type { Now } from "@/components/use-now";
+import { areaUnder } from "@/features/navigation/area-under";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { Ticket } from "./booking-ticket";
 import { isBooking } from "./bookings";
@@ -20,7 +20,7 @@ const OpenedContext = createContext<{
   open: (planId: string) => void;
 } | null>(null);
 
-/** Opens a booking, large enough to hold out at a desk, when it is tapped. */
+/** Opens a booking when it is tapped. */
 export function OpenBooking({
   id,
   className,
@@ -67,31 +67,32 @@ function bookingUnder(x: number, y: number): string | null {
 }
 
 /**
- * Holds the page's one opened booking: the whole screen of a phone, a panel
- * down the right side of a computer.
+ * Holds the page's one opened booking: a ticket between the bars of a phone,
+ * and at the right side of a computer, where an opened plan is as well.
  */
 export function BookingHost({
   tickets,
   spaceKey,
-  tripId,
   now,
   children,
 }: {
   /** Everything that can be opened, booked or not. */
   tickets: Ticket[];
   spaceKey: string;
-  tripId: string;
   now: Now | null;
   children: ReactNode;
 }) {
   const [opened, setOpened] = useState<string | null>(null);
-  // A number typed and not saved is still there when it is opened again.
-  const drafts = useRef(new Map<string, string>());
   const openPlan = useOpenPlan();
   // One that somebody else has just deleted closes with it.
   const ticket = tickets.find(({ plan }) => plan.id === opened);
   const dialog = useModal(Boolean(ticket));
   const close = () => dialog.current?.close();
+  /** Goes on to the plan it is part of, where all of it can be changed. */
+  const goOn = (planId: string, view: "edit" | "booking") => {
+    close();
+    openPlan(planId, view);
+  };
   const host = useMemo(
     () => ({
       opened,
@@ -118,7 +119,9 @@ export function BookingHost({
         <dialog
           ref={dialog}
           aria-labelledby="opened-booking"
-          className="[--frame-bottom:env(safe-area-inset-bottom)] m-0 h-dvh max-h-none w-full max-w-none animate-[plan-panel-in_180ms_ease-out] overflow-x-hidden overflow-y-auto overscroll-contain bg-white p-0 text-foreground motion-reduce:animate-none sm:m-auto sm:h-fit sm:max-h-[calc(100dvh-2rem)] sm:w-95 sm:rounded-3xl sm:shadow-[0_26px_44px_-16px_rgb(34_58_74/0.6)] lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:mb-auto lg:h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:max-h-none lg:backdrop:bg-transparent"
+          className="plan-panel motion-reduce:animate-none"
+          // The paper is cut where it tears, so the page shows through.
+          style={{ background: "none" }}
           onClose={(event) => {
             if (!hasClosed(event)) return;
             setOpened(null);
@@ -136,23 +139,20 @@ export function BookingHost({
             // A click on the dialog element itself is a click on the backdrop.
             if (event.target !== dialog.current) return;
             const other = bookingUnder(event.clientX, event.clientY);
-            if (other) host.open(other);
-            else close();
+            if (other) return host.open(other);
+            const area = areaUnder(event);
+            close();
+            area?.click();
           }}
         >
           <OpenedBooking
             key={ticket.plan.id}
             ticket={ticket}
             spaceKey={spaceKey}
-            tripId={tripId}
             now={now}
-            draft={drafts.current.get(ticket.plan.id) ?? ""}
-            onDraft={(typed) => drafts.current.set(ticket.plan.id, typed)}
             onClose={close}
-            onEdit={() => {
-              close();
-              openPlan(ticket.plan.id, "edit");
-            }}
+            onEdit={() => goOn(ticket.plan.id, "edit")}
+            onAddNumber={() => goOn(ticket.plan.id, "booking")}
           />
         </dialog>
       )}

@@ -318,12 +318,65 @@ export function clashWith<Plan extends Clashing>(
   );
 }
 
+/** The fields that make up one thing about a plan, and what it is called. */
+const THINGS: { says: string; fields: (keyof PlanFields)[] }[] = [
+  { says: "the place of", fields: ["location", "goes_to", "arrives_at"] },
+  { says: "who goes to", fields: ["goers"] },
+  { says: "the note of", fields: ["notes"] },
+  {
+    says: "the booking of",
+    fields: [
+      "status",
+      "confirmation",
+      "entry",
+      "entry_ready",
+      "phone",
+      "url",
+      "cancel_day",
+      "cancel_time",
+    ],
+  },
+  {
+    says: "the way to",
+    fields: ["travel_mode", "travel_minutes", "spare_minutes", "leave_at"],
+  },
+];
+
+/** These have words of their own, or stand for the whole plan. */
+const NOT_ONE_THING = ["title", "category", "end_day", "end_time"] as const;
+
+/** "Changed the place of Dinner", or without the place if there was more. */
+function changedThing(was: PlanFields, now: PlanFields): string {
+  // Whatever the server keeps besides, like where an address is on the map,
+  // is nothing that a person changed.
+  const all = THINGS.flatMap(({ fields }) => fields);
+  const changed = [...all, ...NOT_ONE_THING].filter(
+    (field) =>
+      JSON.stringify(plain(was[field] ?? null)) !==
+      JSON.stringify(plain(now[field] ?? null)),
+  );
+  const only = (fields: (keyof PlanFields)[]) =>
+    changed.length > 0 && changed.every((field) => fields.includes(field));
+  const { title, end_day: last, end_time: end } = now;
+
+  if (only(["title"])) return `Renamed to ${title}`;
+  if (only(["end_day", "end_time"])) {
+    const at = end && formatTime(end);
+    if (now.category === "lodging" && last) {
+      return `Check-out is ${formatWeekday(last)}${at ? `, ${at}` : ""} now`;
+    }
+    return at ? `Ends at ${at} now` : "No set end now";
+  }
+  const thing = THINGS.find(({ fields }) => only(fields));
+  return thing ? `Changed ${thing.says} ${title}` : `Changed ${title}`;
+}
+
 /** What to say once a plan has been changed, beside the button to undo it. */
 export function changedWords(
   was: PlanFields,
   now: PlanFields,
   more: {
-    /** Name of a plan it now overlaps. */
+    /** Name of a plan, or of another stay, that it now overlaps. */
     clash: string | null;
     /** Names of the stays that now end when this one starts. */
     ended: string[];
@@ -333,7 +386,7 @@ export function changedWords(
   const before = was.start_time?.slice(0, 5) ?? null;
   const moved = now.day !== was.day || at !== before;
   const said = [
-    moved ? movedWords(was.day, before, now.day, at) : `Changed ${now.title}`,
+    moved ? movedWords(was.day, before, now.day, at) : changedThing(was, now),
     // Only the app's copy moved. Whoever took the booking doesn't know.
     moved &&
       (was.skipped_from ?? was.status) === "booked" &&

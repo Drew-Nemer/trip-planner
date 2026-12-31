@@ -12,7 +12,7 @@ import { getTrip } from "@/features/trips/queries";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { day, id, time } from "@/lib/forms";
 import { put, type Spot, type Where, whereOf } from "./place";
-import { saysWhere } from "./words";
+import { saysWhere, withLostTime } from "./words";
 
 const minute = z.number().int().min(0).max(1439);
 
@@ -83,7 +83,11 @@ export async function placePlan(
   after(() => locateTrip(spaceKey, plan.trip_id));
   refresh();
   return {
-    words: saysWhere(plan.title, changes[0], spot, activities),
+    words: withLostTime(
+      saysWhere(plan.title, changes[0], spot, activities),
+      plan,
+      changes[0],
+    ),
     undo: changes.flatMap(({ id }) => {
       const was = byId.get(id);
       return was ? [whereOf(was)] : [];

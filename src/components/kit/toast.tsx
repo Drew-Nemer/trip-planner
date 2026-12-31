@@ -22,6 +22,7 @@ import {
   sideNow,
 } from "./toast-place";
 import {
+  backAfter,
   currentToast,
   dismissToast,
   leaveToastBehind,
@@ -73,7 +74,7 @@ function Stand({ side, className }: { side: Side; className?: string }) {
         className={cn(
           "pointer-events-none fixed inset-x-2.5 z-[60] m-0 mx-auto flex w-auto max-w-md list-none flex-col overflow-visible border-0 bg-transparent p-0 outline-none",
           side === "foot"
-            ? "top-auto bottom-[calc(max(var(--frame-bottom),var(--covered,0px))+0.625rem)] lg:bottom-[calc(var(--tray,0rem)+1.5rem)]"
+            ? "top-auto bottom-[calc(max(var(--frame-bottom),var(--covered,0px),var(--row-top,0px))+0.625rem)] lg:bottom-[calc(var(--tray,0rem)+1.5rem)]"
             : "top-[calc(var(--frame-top)+var(--pushed,0px)+0.625rem)] bottom-auto",
           className,
         )}
@@ -132,6 +133,20 @@ function useLeftBehind(id: number) {
       document.removeEventListener("keydown", typed, true);
     };
   }, [id]);
+}
+
+/** Lets an Undo go that people come back to after a while in another app. */
+function useWhileAway() {
+  useEffect(() => {
+    const isAway = () => document.visibilityState === "hidden";
+    let since = isAway() ? Date.now() : null;
+    const turned = () => {
+      if (isAway()) since = Date.now();
+      else if (since !== null) backAfter(Date.now() - since);
+    };
+    document.addEventListener("visibilitychange", turned);
+    return () => document.removeEventListener("visibilitychange", turned);
+  }, []);
 }
 
 /**
@@ -196,6 +211,7 @@ function Strip({ item, side }: { item: ToastItem; side: Side }) {
     return () => clearTimeout(timer);
   }, []);
   useLeftBehind(item.id);
+  useWhileAway();
   useKeepsPlace(undo);
 
   const press = ({ label, onClick }: ToastAction, isUndo: boolean) => (
@@ -258,7 +274,8 @@ function Notice({ item, className }: { item: ToastItem; className?: string }) {
  * one place and one look for all of them: a dark strip just above the menu,
  * with Undo at its right. While a panel, a drawer or a line to type in is open
  * down there it stands at the head of the page. One with something to press
- * waits for the next tap, and a swipe towards the edge sends it away.
+ * waits for the next tap, and a swipe towards the edge sends it away. An Undo
+ * also goes when people were in another app for five minutes.
  *
  * It is built on the Toast piece already inside the radix-ui package, so it
  * adds nothing to install. `toast()` takes the same arguments as Sonner's,

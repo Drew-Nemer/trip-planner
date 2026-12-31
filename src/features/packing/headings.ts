@@ -1,4 +1,5 @@
 import type { PackingCategory, PackingItem } from "@/lib/database.types";
+import { whatItIs } from "./details";
 import { fileItem, kindOf, kindsOf, type PackingKind } from "./words";
 
 /**
@@ -52,14 +53,17 @@ export function headingOf(name: string, category?: PackingCategory): Heading {
   return { key, label: HEADINGS[key] };
 }
 
-type Filed = Pick<PackingItem, "name" | "category">;
+type Filed = Pick<PackingItem, "name" | "category"> &
+  Partial<Pick<PackingItem, "look">>;
 
 /** Sorting asks for the same few names over and over. */
 const places = new Map<string, [number, number]>();
 const MOST_PLACES = 2000;
 
 /** Where a thing stands on a list: its heading, then its kind under that. */
-function placeOf({ name, category }: Filed): [number, number] {
+function placeOf(item: Filed): [number, number] {
+  const { category } = item;
+  const name = whatItIs(item);
   const key = `${category}/${name}`;
   const known = places.get(key);
   if (known) return known;
@@ -87,7 +91,7 @@ export function underHeadings<Item extends Filed>(
 ): (Heading & { items: Item[] })[] {
   const filed = Map.groupBy(
     items,
-    ({ name, category }) => headingOf(name, category).key,
+    (item) => headingOf(whatItIs(item), item.category).key,
   );
   return HEADING_KEYS.flatMap((key) => {
     const here = filed.get(key);

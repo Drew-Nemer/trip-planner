@@ -6,8 +6,12 @@ import type { StampAnswer } from "./stamp";
 
 type Tables = keyof Database["public"]["Tables"];
 
-/** What no page of a trip shows. */
+/**
+ * What no page of a trip shows, or never without a change in what is seen: a
+ * plan that is deleted or comes back.
+ */
 type Unseen =
+  | "deleted_plans"
   | "spaces"
   | "space_accounts"
   | "space_snapshots"

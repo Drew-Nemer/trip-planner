@@ -28,10 +28,10 @@ export function PartsOfDay({
               type="button"
               aria-pressed={current === undefined ? undefined : here}
               onClick={() => onPick(part.at)}
-              className={`press min-h-12 w-full cursor-pointer rounded-xl border px-1 text-[0.9375rem] font-semibold ${
+              className={`press min-h-12 w-full cursor-pointer rounded-[14px] px-1 text-[15px] font-bold ${
                 here
-                  ? "border-pine bg-pine/10 text-pine-deep"
-                  : "border-line bg-card hover:border-pine"
+                  ? "bg-[#302c7c] text-white"
+                  : "bg-[#302c7c]/8 text-[#302c7c] hover:bg-[#302c7c]/14"
               }`}
             >
               {part.label}

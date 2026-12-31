@@ -30,14 +30,27 @@ const HEADING = "mt-3.5 pl-1.5 text-[15px] font-bold";
 /** The small bags that are not among the ones to carry already. */
 const SMALL = ORGANIZERS.filter((kind) => kind !== "toiletry");
 
+const LOOKS = {
+  button: cn(
+    frost("button"),
+    "press flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold",
+  ),
+  // The finger gets more room than the circle takes.
+  plus: "press grid size-11 shrink-0 cursor-pointer place-items-center rounded-full *:grid *:place-items-center",
+  quiet: SCENE_QUIET,
+};
+
 /** "Add a bag" on the packing page: one of theirs, or a new one. */
 export function AddBag({
   people,
-  quiet = false,
+  look = "button",
 }: {
   people: Person[];
-  /** Plain text, as the second choice under a large button. */
-  quiet?: boolean;
+  /**
+   * `plus` is a small round one beside the bags that stand there. `quiet` is
+   * plain text, as the second choice under a large button.
+   */
+  look?: "button" | "plus" | "quiet";
 }) {
   const { spaceKey, tripId, more } = usePacking();
   const [isOpen, setOpen] = useState(false);
@@ -45,18 +58,20 @@ export function AddBag({
     <>
       <button
         type="button"
-        className={
-          quiet
-            ? SCENE_QUIET
-            : cn(
-                frost("button"),
-                "press flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold",
-              )
-        }
+        aria-label="Add a bag"
+        className={LOOKS[look]}
         onClick={() => setOpen(true)}
       >
-        {!quiet && <Plus className="size-4" aria-hidden />}
-        Add a bag
+        {look === "plus" ? (
+          <span className={cn(frost("button"), "size-9 rounded-full")}>
+            <Plus className="size-4" aria-hidden />
+          </span>
+        ) : (
+          <>
+            {look === "button" && <Plus className="size-4" aria-hidden />}
+            Add a bag
+          </>
+        )}
       </button>
       <SmallPanel
         label="Add a bag"
@@ -79,6 +94,13 @@ export function AddBag({
   );
 }
 
+/** A bag that was just added, and what takes that back. */
+export type AddedBag = {
+  id: string;
+  name: string;
+  undo: () => Promise<unknown>;
+};
+
 /**
  * Every bag that could come along, as it looks: the household's own first,
  * then the kinds for a new one. A tap adds it and closes the panel. Its name,
@@ -88,22 +110,27 @@ export function BagChoices({
   spaceKey,
   trip,
   people = [],
+  onAdded,
 }: {
   spaceKey: string;
   /** Where it comes along, and the household's bags that don't yet. */
   trip?: { id: string; more: Bag[] };
   people?: Person[];
+  /** Goes on with the bag, in place of closing the panel and saying so. */
+  onAdded?: (bag: AddedBag) => Promise<unknown>;
 }) {
   const [isPending, startTransition] = useTransition();
 
   /** Does it, closes the panel, says so and offers to undo it. */
   const add = (
     { currentTarget }: MouseEvent<HTMLElement>,
-    save: () => Promise<{ name: string; undo: () => Promise<unknown> }>,
+    save: () => Promise<AddedBag>,
   ) =>
     startTransition(async () => {
       await saved(async () => {
-        const { name, undo } = await save();
+        const added = await save();
+        if (onAdded) return onAdded(added);
+        const { name, undo } = added;
         currentTarget.closest("dialog")?.close();
         toast(trip ? `${name} is coming` : `${name} added`, {
           action: { label: "Undo", onClick: () => undone(undo) },
@@ -114,7 +141,11 @@ export function BagChoices({
   const makeOne = (kind: BagKind, event: MouseEvent<HTMLElement>) =>
     add(event, async () => {
       const bag = await makeBag(spaceKey, trip?.id ?? null, kind);
-      return { name: bag.name, undo: () => deleteBag(spaceKey, bag.id) };
+      return {
+        id: bag.id,
+        name: bag.name,
+        undo: () => deleteBag(spaceKey, bag.id),
+      };
     });
 
   return (
@@ -133,6 +164,7 @@ export function BagChoices({
                       const held = whatWasIn(trip.id, bag.id);
                       await bringBag(spaceKey, trip.id, bag.id, null, held);
                       return {
+                        id: bag.id,
                         name: bag.name,
                         undo: () => leaveBagBehind(spaceKey, trip.id, bag.id),
                       };

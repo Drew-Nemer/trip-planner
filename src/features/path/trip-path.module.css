@@ -4,6 +4,12 @@
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* A finger lands on the button, not on the picture in it: held on a picture,
+   an iPhone opens its own menu to share or save it. */
+.stage img {
+  pointer-events: none;
 }
 .scroller {
   position: absolute;
@@ -179,6 +185,9 @@
   outline-offset: -1px;
   background: rgb(253 250 244 / 0.88);
   box-shadow: none;
+}
+.plate[data-maybe][data-here] {
+  outline: 2px dashed var(--foreground);
 }
 .plate[data-over] {
   background: rgb(253 250 244 / 0.8);

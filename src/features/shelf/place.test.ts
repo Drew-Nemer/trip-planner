@@ -9,7 +9,7 @@ import {
   SUN,
 } from "@/features/itinerary/test-plans";
 import type { Activity } from "@/lib/database.types";
-import { put, type Spot } from "./place";
+import { put, type Spot, whereOf } from "./place";
 
 const lunch = plan({
   title: "Lunch",
@@ -148,6 +148,47 @@ describe("a plan dropped beside another", () => {
     });
     expect(titles).toEqual(["Lunch", "Dinner", "Skating"]);
     expect(changes[0]).toMatchObject({ day: SAT, start_time: null });
+  });
+
+  it("keeps a time that says the same", () => {
+    const moved = plan({
+      title: "Skating",
+      start_time: "14:00",
+      end_time: "15:00",
+    });
+    for (const spot of [
+      { to: "beside", plan: lunch.id, side: "after" },
+      { to: "beside", plan: evening.id, side: "before" },
+    ] as const) {
+      expect(after([lunch, evening, moved], moved, spot).changes).toEqual([
+        whereOf(moved),
+      ]);
+    }
+  });
+
+  it("keeps it when others start at the same time", () => {
+    const spa = plan({ title: "Spa", start_time: lunch.start_time });
+    const kayaks = plan({ title: "Kayaks", start_time: "14:00" });
+    const moved = plan({ title: "Skating", start_time: "14:00" });
+    for (const next of [lunch, spa]) {
+      const { changes } = after([lunch, spa, kayaks, evening, moved], moved, {
+        to: "beside",
+        plan: next.id,
+        side: "after",
+      });
+      expect(changes).toEqual([whereOf(moved)]);
+    }
+  });
+
+  it("keeps it on another day too", () => {
+    const moved = plan({ title: "Skating", day: SUN, start_time: "14:00" });
+    const { titles, changes } = after([lunch, evening, moved], moved, {
+      to: "beside",
+      plan: lunch.id,
+      side: "after",
+    });
+    expect(titles).toEqual(["Lunch", "Skating", "Dinner"]);
+    expect(changes[0]).toMatchObject({ day: SAT, start_time: "14:00" });
   });
 });
 

@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { Newcomer } from "./newcomer";
 
-test("a look at what was just packed leaves it packed", async ({ page }) => {
+/** Someone new with a carry-on, on Packing, after adding these things. */
+async function packs(page: Page, things: string) {
   const eve = new Newcomer(page);
   await page.goto("/");
   await eve.tap("Start planning");
@@ -13,8 +14,13 @@ test("a look at what was just packed leaves it packed", async ({ page }) => {
   await eve.tap(page.getByRole("link", { name: /^Packing/ }));
   await expect(page.getByRole("heading", { name: "All bags" })).toBeVisible();
   await eve.openAddPanel();
-  await eve.type(eve.addPanel.getByLabel("Things to pack"), "ski jacket");
+  await eve.type(eve.addPanel.getByLabel("Things to pack"), things);
   await page.keyboard.press("Enter");
+  return eve;
+}
+
+test("a look at what was just packed leaves it packed", async ({ page }) => {
+  const eve = await packs(page, "ski jacket");
   const jacket = page.getByRole("button", { name: /^Ski jacket/ });
   await expect(jacket).toBeVisible();
   await page.keyboard.press("Escape");
@@ -25,12 +31,53 @@ test("a look at what was just packed leaves it packed", async ({ page }) => {
   await eve.tap("Edit");
   const panel = page.getByRole("dialog", { name: "Edit item" });
   await expect(
-    panel.getByRole("combobox", { name: "Bag" }).locator("option:checked"),
-  ).toHaveText(/^Carry-on/);
-  await eve.tap(panel.getByRole("button", { name: "Save" }));
+    panel.getByRole("button", { name: "In Carry-on" }),
+  ).toBeVisible();
+  await eve.tap(panel.getByRole("button", { name: "Close" }));
   await expect(panel).toBeHidden();
   await expect(page.getByText("All packed")).toBeVisible();
   await page.reload();
   await expect(page.getByText("All packed")).toBeVisible();
+  expect(eve.faults).toEqual([]);
+});
+
+test("a thing from far down the page can be carried to a bag", async ({
+  page,
+}) => {
+  const eve = await packs(
+    page,
+    "jeans, sweater, black dress, white shirt, pajamas, bras, socks, boots, heels, slippers, beanie, gloves, scarf, belt, hairbrush, shampoo, mascara, lipstick, perfume, sunscreen, toothbrush, floss, razor, passport, phone charger, headphones, camera, umbrella",
+  );
+  const camera = page.getByRole("button", { name: /^Camera/ });
+  await expect(camera).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(eve.addPanel).toBeHidden();
+
+  // At once, so that the places below are where things stay. Not with the
+  // wheel: a phone in the engine under Safari has none.
+  await camera.evaluate((thing) =>
+    thing.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(page.locator("[data-head][data-over]")).toBeVisible();
+  const names = await page.locator("[data-head]").boundingBox();
+  const from = await camera.boundingBox();
+  if (!names || !from) throw new Error("Nothing to carry");
+  await page.mouse.move(from.x + from.width / 2, from.y + 30);
+  await page.mouse.down();
+  // Held over the names of the groups, it brings the bags back by itself.
+  const held = { x: names.x + 190, y: names.y + names.height / 2 };
+  // In one go: a busy phone draws nothing of a quick hand's way there.
+  await page.mouse.move(held.x, held.y);
+  await expect(page.locator("[data-in-hand]")).toBeVisible();
+  // It goes by frames, and a busy machine draws few of them.
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY), { timeout: 60_000 })
+    .toBe(0);
+  const bag = page.getByRole("button", { name: /^Carry-on/ }).first();
+  const to = await bag.boundingBox();
+  if (!to) throw new Error("No bag in sight");
+  await page.mouse.move(to.x + to.width / 2, to.y + 50, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByText("Packed Camera in Carry-on")).toBeVisible();
   expect(eve.faults).toEqual([]);
 });

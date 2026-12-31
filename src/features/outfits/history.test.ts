@@ -201,6 +201,17 @@ describe("a renamed piece", () => {
     expect(slotFor(odd)).toBe("top");
     expect(odd.slot).toBe("top");
   });
+
+  it("needs its part written down only while its name leaves it open", () => {
+    const coat = { ...top, name: "White coat", slot: null, look: null };
+    const own = renamedPiece(coat, "The fluffy one");
+    expect(own.slot).toBe("layer");
+    const look = { is: "White coat" };
+    expect(renamedPiece({ ...own, look }, "White coat")).toEqual({
+      ...coat,
+      look,
+    });
+  });
 });
 
 describe("undo for the lock", () => {
