@@ -99,6 +99,8 @@ type Hand = {
   /** Finishes a landing that is under way. */
   land: (() => void) | null;
   edges: { x: boolean; y: boolean };
+  /** Where the page's upper edge was when it began to scroll up, else 0. */
+  head: number;
 };
 
 /** How long a piece takes to glide onto its place, in milliseconds. */
@@ -161,9 +163,24 @@ const sizeOf = (box: Box) => (box.right - box.left) * (box.bottom - box.top);
 /** How near an edge, in pixels, a carried piece makes things scroll. */
 const SCROLL_ZONE = 48;
 
+/**
+ * How far down the page is covered at its head. A sticky row marked with
+ * `data-head` stays there under the title bar: until it does, its `top` says
+ * where that ends, and from then on the row covers the page as well.
+ */
+function headOf(area: Element | null): number {
+  const row = area?.querySelector("[data-head]");
+  if (!row) return 0;
+  const stays = Number.parseFloat(getComputedStyle(row).top) || 0;
+  const { top, bottom } = boxOf(row);
+  return top > stays + 1 ? stays : bottom;
+}
+
 /** The nearest thing around a point on screen that scrolls sideways. */
 function sidewaysAt(at: Point): HTMLElement | null {
   let element = document.elementFromPoint(at.x, at.y)?.parentElement ?? null;
+  // Over the head of the page a piece is on its way up, not to a name there.
+  if (element?.closest("[data-head]")) return null;
   while (element && element !== document.body) {
     if (
       element.scrollWidth > element.clientWidth + 1 &&
@@ -186,13 +203,18 @@ const fits = (accepts: string[] | undefined, piece: Carried) =>
  * A piece held near an edge brings along what is past it: the page up and
  * down, and a sideways row of days left and right. An edge only counts once
  * the piece has been away from it, so lifting something out of a tray at the
- * bottom of the screen does not scroll at once. Says whether anything moved.
+ * bottom of the screen does not scroll at once. The page's upper edge is where
+ * it comes out from under its `head`. On the way up that row lets go of it, and
+ * the edge stays where it was, or the page would stop just short of its top.
+ * Says whether anything moved.
  */
-function scrollAlong(now: {
-  at: Point;
-  edges: { x: boolean; y: boolean };
-}): boolean {
-  const down = edgePush(now.at.y, 0, window.innerHeight, SCROLL_ZONE);
+function scrollAlong(
+  now: { at: Point; edges: { x: boolean; y: boolean }; head: number },
+  covered: number,
+): boolean {
+  const head = Math.max(now.head, covered);
+  const down = edgePush(now.at.y, head, window.innerHeight, SCROLL_ZONE);
+  now.head = down < 0 ? head : 0;
   const row = sidewaysAt(now.at);
   const box = row?.getBoundingClientRect();
   const along = box
@@ -250,6 +272,7 @@ export function DragArea({
   const [carrying, setCarrying] = useState<Carried | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const targets = useRef(new Map<string, Target>());
+  const page = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLDivElement>(null);
   const hand = useRef<Hand | null>(null);
   const dropped = useRef(onDrop);
@@ -407,6 +430,7 @@ export function DragArea({
           returning: false,
           land: null,
           edges: { x: false, y: false },
+          head: 0,
         };
         measure();
         setCarrying(piece);
@@ -438,7 +462,7 @@ export function DragArea({
             setOver(id);
           }
           grow(now, copy.current, id && targets.current.get(id)?.element);
-          const scrolled = scrollAlong(now);
+          const scrolled = scrollAlong(now, headOf(page.current));
           if (scrolled) measure();
           const swinging = swingAlong(now, copy.current, time);
           if (scrolled || swinging) now.frame = requestAnimationFrame(follow);
@@ -523,6 +547,7 @@ export function DragArea({
     <AreaContext value={area}>
       <div
         {...rest}
+        ref={page}
         className={cn(styles.dragArea, className)}
         data-carrying={carrying ? "" : undefined}
       >
