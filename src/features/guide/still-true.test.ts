@@ -73,6 +73,7 @@ const NAMES = [
   "Check my Gmail",
   "Match my plans",
   "Worn to",
+  "Not for",
   "Invite someone",
   "Send the link",
   "Copy the invite",

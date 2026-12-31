@@ -93,7 +93,7 @@ const Subject = ({ object }: { object: StaticImageData | null }) =>
  * nothing yet, and only an outline beside looks that are there.
  */
 const HangerPlus = ({ isFirst }: { isFirst: boolean }) => (
-  <span className={styles.plus} data-first={isFirst ? "" : undefined}>
+  <span className={styles.plus} data-loud={isFirst ? "" : undefined}>
     <Plus className="size-5" strokeWidth={2.4} aria-hidden />
   </span>
 );
