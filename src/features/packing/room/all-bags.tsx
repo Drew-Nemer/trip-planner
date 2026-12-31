@@ -81,6 +81,7 @@ export function AllBags({
   const { groups, piles } = layOnBed(
     items.filter((item) => !asItLay(item).packed),
     {
+      all,
       me,
       isNew: (item) => !known.has(item.id),
       open,
