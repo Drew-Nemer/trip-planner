@@ -8,6 +8,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useOptimistic,
   useRef,
   useState,
 } from "react";
@@ -128,6 +129,18 @@ export function planNear(event: MouseEvent): string | null {
   return near?.id ?? null;
 }
 
+/**
+ * Takes a plan off every view at once, while the server still deletes it: left
+ * in sight for two seconds more it would be deleted again. With it goes the
+ * row it has to itself, with its hour.
+ */
+const unseen = (id: string) => {
+  const plan = `[data-open-plan="${id}"]`;
+  // The path shows and hides its things by itself, hence the last word.
+  const alone = `:has(${plan}):not(:has([data-open-plan]:not(${plan})))`;
+  return `:is(${plan}, [data-row]${alone}, [data-plan]${alone}) { visibility: hidden !important }`;
+};
+
 /** Holds the page's one plan panel. See `PlanPanels`, which fills it. */
 export function PanelHost({
   plans,
@@ -142,7 +155,17 @@ export function PanelHost({
     time: number;
   } | null>(null);
   const times = useRef(0);
+  const [removing, remove] = useOptimistic(
+    [] as string[],
+    (now, id: string) => [...now, id],
+  );
+  const beingRemoved = useRef(removing);
+  useEffect(() => {
+    beingRemoved.current = removing;
+  }, [removing]);
   const open = useCallback<Open>((id, view = "plan", night) => {
+    // Whoever stood at it is still there for a moment.
+    if (beingRemoved.current.includes(id)) return;
     times.current += 1;
     setOpened({ id, view, night: night ?? null, time: times.current });
   }, []);
@@ -206,6 +229,9 @@ export function PanelHost({
     <OpenContext value={open}>
       <LooksHere looks={trip.looks} people={trip.people} plans={activities}>
         {children}
+        {removing.length > 0 && (
+          <style>{removing.map(unseen).join("\n")}</style>
+        )}
         {opened && plan && (
           // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
           <dialog
@@ -262,6 +288,7 @@ export function PanelHost({
                   },
                 });
               }}
+              onRemove={() => remove(opened.id)}
               onClose={close}
             />
           </dialog>

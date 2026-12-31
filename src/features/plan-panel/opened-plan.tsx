@@ -108,6 +108,7 @@ export function OpenedPlan({
   night,
   leaving,
   onLost,
+  onRemove,
   onClose,
 }: {
   plan: OpenablePlan;
@@ -121,6 +122,8 @@ export function OpenedPlan({
   leaving: RefObject<LeavePlan | null>;
   /** Words typed in this part of it could not be saved after they went on. */
   onLost: (view: PanelView, why: string | null) => void;
+  /** It is being deleted. Call it within what deletes it. */
+  onRemove: () => void;
   onClose: () => Promise<void>;
 }) {
   const { id, day, category } = plan.activity;
@@ -209,6 +212,7 @@ export function OpenedPlan({
         onPhoto={() => picker.current?.click()}
         isUnlocked={isUnlocked}
         onUnlock={() => setUnlocked(true)}
+        onRemove={onRemove}
         onClose={onClose}
       />
     );
@@ -330,6 +334,7 @@ function Front({
   onPhoto,
   isUnlocked,
   onUnlock,
+  onRemove,
   onClose,
 }: {
   plan: OpenablePlan;
@@ -345,6 +350,7 @@ function Front({
   /** It can be changed although it is over. */
   isUnlocked: boolean;
   onUnlock: () => void;
+  onRemove: () => void;
   onClose: () => Promise<void>;
 }) {
   const { activity, timing, readyAt } = plan;
@@ -430,17 +436,19 @@ function Front({
   const along = skipped || maybe ? null : howFar(activity, stops, now);
   const canReschedule = trip.days.some((day) => !now || day >= now.today);
 
-  const remove = () => {
-    onClose();
+  const remove = async () => {
+    await onClose();
     let removed: RemovedPlan | undefined;
     run(
       `Deleted ${activity.title}`,
       async () => {
+        onRemove();
         removed = await removePlan(trip.spaceKey, activity.id);
       },
       async () => {
         if (removed) await restorePlan(trip.spaceKey, removed);
       },
+      { now: true },
     );
   };
   const toIdeas = () => {
