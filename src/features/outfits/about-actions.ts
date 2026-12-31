@@ -71,11 +71,13 @@ export async function giveLook(
   outfitId: string,
   personId: string | null,
 ) {
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("outfits")
       .update({ person_id: id.nullable().parse(personId) })
-      .eq("id", id.parse(outfitId)),
+      .eq("id", id.parse(outfitId))
+      .select("id")
+      .single(),
   );
   refresh();
 }
@@ -87,11 +89,13 @@ export async function nameLook(
   input: string,
 ): Promise<string> {
   const name = z.string().max(80).parse(input).trim();
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("outfits")
       .update({ name: name || null })
-      .eq("id", id.parse(outfitId)),
+      .eq("id", id.parse(outfitId))
+      .select("id")
+      .single(),
   );
   refresh();
   return name;

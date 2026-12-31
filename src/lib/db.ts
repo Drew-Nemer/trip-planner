@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
+import { GONE } from "./gone";
 
 export function env(name: "SUPABASE_URL" | "SUPABASE_PUBLISHABLE_KEY"): string {
   const value = process.env[name];
@@ -26,6 +27,8 @@ export function db(spaceKey: string) {
 
 /** The code of the error when a new row's id is there already. */
 export const TAKEN = "23505";
+/** The code of the error when one row was asked for and there is none. */
+const NO_ROW = "PGRST116";
 
 /** Returns a query's rows, or throws its error so a failed read never renders as "nothing here". */
 export function unwrap<T>(result: {
@@ -54,12 +57,21 @@ export function unwrapOrNone<T>(
   return [];
 }
 
-/** Like `unwrap`, for a query that must return exactly one row. */
+/**
+ * Like `unwrap`, for a query that must return exactly one row. A change to one
+ * row goes through here with `.select("id").single()`: without that, a change
+ * to something the other phone deleted finds no row and looks saved.
+ */
 export function unwrapRow<T>(result: {
   data: T;
-  error: { message: string } | null;
+  error: { message: string; code?: string } | null;
 }): NonNullable<T> {
-  if (result.error) throw new Error(result.error.message);
+  if (result.error) {
+    throw Object.assign(
+      new Error(result.error.message),
+      result.error.code === NO_ROW && { digest: GONE },
+    );
+  }
   if (result.data === null || result.data === undefined) {
     throw new Error("Expected one row");
   }

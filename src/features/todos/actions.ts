@@ -104,11 +104,13 @@ export async function setTodoDone(
   todoId: string,
   done: boolean,
 ) {
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("todos")
       .update({ done, done_at: done ? new Date().toISOString() : null })
-      .eq("id", id.parse(todoId)),
+      .eq("id", id.parse(todoId))
+      .select("id")
+      .single(),
   );
   refresh();
 }

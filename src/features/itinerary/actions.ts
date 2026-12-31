@@ -324,11 +324,13 @@ export async function setEntryReady(
   activityId: string,
   ready: boolean,
 ) {
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("activities")
       .update({ entry_ready: z.boolean().parse(ready) })
-      .eq("id", id.parse(activityId)),
+      .eq("id", id.parse(activityId))
+      .select("id")
+      .single(),
   );
   refresh();
 }

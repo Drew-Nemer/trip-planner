@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Asked, fakeApi } from "./fake-api";
+import { GONE } from "./gone";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({
@@ -667,6 +668,110 @@ describe("two people editing at once", () => {
     const { details: _d, ...sent } = asked.find((one) => one.did === did)
       ?.body as Record<string, unknown>;
     expect(Object.keys(sent)).toEqual([changed]);
+  });
+});
+
+describe("a change to what the other phone just deleted", () => {
+  const changes: [string, () => Promise<unknown>][] = [
+    [
+      "a to-do ticked",
+      async () =>
+        (await import("@/features/todos/actions")).setTodoDone(
+          "key",
+          COAT,
+          true,
+        ),
+    ],
+    [
+      "a to-do edited",
+      async () =>
+        (await import("@/features/todos/actions")).changeTodo("key", COAT, {
+          title: "Buy socks",
+        }),
+    ],
+    [
+      "tickets marked as ready",
+      async () =>
+        (await import("@/features/itinerary/actions")).setEntryReady(
+          "key",
+          DINNER,
+          true,
+        ),
+    ],
+    [
+      "a look's name",
+      async () =>
+        (await import("@/features/outfits/about-actions")).nameLook(
+          "key",
+          LOOK,
+          "Après",
+        ),
+    ],
+    [
+      "a look given to someone",
+      async () =>
+        (await import("@/features/outfits/about-actions")).giveLook(
+          "key",
+          LOOK,
+          PERSON,
+        ),
+    ],
+    [
+      "how a look is worn",
+      async () =>
+        (await import("@/features/outfits/actions")).setStyling(
+          "key",
+          LOOK,
+          "Hair up",
+        ),
+    ],
+    [
+      "a look locked",
+      async () =>
+        (await import("@/features/outfits/actions")).setLocked(
+          "key",
+          LOOK,
+          true,
+        ),
+    ],
+    [
+      "a look put on a day",
+      async () =>
+        (await import("@/features/outfits/actions")).placeOutfit(
+          "key",
+          LOOK,
+          "2027-01-02",
+          1,
+        ),
+    ],
+    [
+      "a pet's thing renamed",
+      async () =>
+        (await import("@/features/pets/actions")).renamePetThing(
+          "key",
+          COAT,
+          "Leash",
+        ),
+    ],
+    [
+      "an idea put on a day",
+      async () =>
+        (await import("@/features/shelf/actions")).placePlan("key", DINNER, {
+          to: "shelf",
+        }),
+    ],
+  ];
+
+  it.each(changes)("is not called saved: %s", async (_, change) => {
+    fakeApi(() => []);
+    await expect(change()).rejects.toMatchObject({ digest: GONE });
+  });
+
+  it("is told apart from a save that failed", async () => {
+    fakeApi(() => broken);
+    for (const [, change] of changes) {
+      await expect(change()).rejects.not.toHaveProperty("digest");
+    }
   });
 });
 

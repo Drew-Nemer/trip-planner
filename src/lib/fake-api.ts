@@ -27,7 +27,13 @@ export function fakeApi(answer: (asked: Asked) => unknown) {
     const wantsOne = new Headers(init.headers)
       .get("Accept")
       ?.includes("vnd.pgrst.object");
-    return Response.json(wantsOne && Array.isArray(rows) ? rows[0] : rows);
+    if (!wantsOne || !Array.isArray(rows)) return Response.json(rows);
+    // Asked for one row and there is none: an error, like the real one.
+    if (rows.length === 0) {
+      const none = { message: "0 rows", code: "PGRST116" };
+      return Response.json(none, { status: 406 });
+    }
+    return Response.json(rows[0]);
   });
   return asked;
 }

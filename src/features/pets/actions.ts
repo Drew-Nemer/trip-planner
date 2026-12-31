@@ -256,11 +256,13 @@ export async function renamePetThing(
   itemId: string,
   name: string,
 ) {
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("pet_items")
       .update({ name: text(120).parse(name) })
-      .eq("id", id.parse(itemId)),
+      .eq("id", id.parse(itemId))
+      .select("id")
+      .single(),
   );
   refresh();
 }

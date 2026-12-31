@@ -53,11 +53,15 @@ const wheres: z.ZodType<Where[]> = z
 /** What was done, in words, and what puts it back. */
 export type Placed = { words: string; undo: Where[] };
 
-async function write(spaceKey: string, changes: Where[]) {
-  const table = db(spaceKey);
+async function write(
+  spaceKey: string,
+  [{ id: planId, ...where }, ...others]: Where[],
+) {
+  const plans = () => db(spaceKey).from("activities");
   // One after the other: the first is the plan itself, the rest only order.
-  for (const { id: planId, ...where } of changes) {
-    unwrap(await table.from("activities").update(where).eq("id", planId));
+  unwrapRow(await plans().update(where).eq("id", planId).select("id").single());
+  for (const { id: other, ...order } of others) {
+    unwrap(await plans().update(order).eq("id", other));
   }
 }
 
