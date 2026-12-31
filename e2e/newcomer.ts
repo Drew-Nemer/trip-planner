@@ -25,6 +25,13 @@ const LEFT_BEFORE_THE_ANSWER =
   /^\/localhost:\d+\/\S* due to access control checks\.$/;
 
 /**
+ * The same for the store on the phone: each page looks there whether it was
+ * opened by a tapped reminder (`useTapped`), and was left before that came.
+ * The app catches it, but Safari's engine reports it all the same.
+ */
+const LEFT_BEFORE_THE_STORE = "Cache API operation failed: Context is stopped";
+
+/**
  * How React reports a style sheet that never came: the bare event of the link,
  * as a promise nobody waits for. Safari's engine also does it when somebody
  * leaves while the sheet is on its way, and only that is no fault.
@@ -43,8 +50,10 @@ export class Newcomer {
   private readonly lostSheets: string[] = [];
 
   constructor(readonly page: Page) {
-    page.on("pageerror", ({ message }) => {
-      if (!LEFT_BEFORE_THE_ANSWER.test(message)) this.broken.push(message);
+    page.on("pageerror", ({ name, message }) => {
+      if (LEFT_BEFORE_THE_ANSWER.test(message)) return;
+      if (`${name}: ${message}` === LEFT_BEFORE_THE_STORE) return;
+      this.broken.push(message);
     });
     page.on("response", (answer) => {
       if (answer.status() >= 500)

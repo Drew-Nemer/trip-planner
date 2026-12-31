@@ -55,8 +55,11 @@ for (const isLate of [false, true]) {
     await expect(
       page.getByRole("heading", { name: "This is you" }),
     ).toBeVisible();
-    // Whole now, so it stays.
-    expect(await openedAgain(page)).toBe(1);
+    // Whole now, so it stays. How often it took is up to the engine: with
+    // Safari's, the file is still missing the first time it opens again.
+    const times = await openedAgain(page);
+    await page.waitForTimeout(3000);
+    expect(await openedAgain(page)).toBe(times);
   });
 }
 
