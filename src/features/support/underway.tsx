@@ -40,8 +40,14 @@ type ForWorker =
   | { type: "slow" }
   /** The next page is wanted from the app, and may take a while. */
   | { type: "newest" }
-  /** Save what is out of date, the open page first. */
-  | { type: "keep"; open: string; pages: string[]; when: KeepWhen }
+  /** Save what is out of date, the open page first, then those just `left`. */
+  | {
+      type: "keep";
+      open: string;
+      left: string[];
+      pages: string[];
+      when: KeepWhen;
+    }
   /** Throw away what is kept of one household. */
   | { type: "forget"; household: string };
 
@@ -74,6 +80,12 @@ export const isOutline = () =>
  * Loading a page in full would cut it off, and nobody would hear of it.
  */
 export const isSaving = () => underway.saves > 0;
+
+// A page that broke opens again by itself, see `whole-page.ts`. It asks first.
+// On the server nobody listens.
+globalThis.addEventListener?.("open-again", (event) => {
+  if (isSaving()) event.preventDefault();
+});
 
 /** Hears of everything that begins or ends. Gives back what stops that. */
 export function followUnderway(notify: () => void) {

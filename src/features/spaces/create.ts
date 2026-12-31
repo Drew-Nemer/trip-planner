@@ -1,12 +1,9 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { addOnce, db, TAKEN, unwrap } from "@/lib/db";
 import { figureOf, freshHair } from "./avatar";
 import { holdMe } from "./me";
 import { getSpace, listPeople } from "./queries";
-
-/** What Postgres answers when a row with that id is already there. */
-const TAKEN = "23505";
 
 /**
  * Makes a household with its people and returns its private key, or null
@@ -33,11 +30,11 @@ export async function openSpace(
   return spaceKey;
 }
 
-/** Adds someone to a household and returns their id, one of its own or `id`. */
+/** Adds someone to a household, once under `as`, and returns their id. */
 export async function insertPerson(
   spaceKey: string,
   name: string,
-  id?: string,
+  as?: string,
 ): Promise<string> {
   const [space, people] = await Promise.all([
     getSpace(spaceKey),
@@ -45,12 +42,15 @@ export async function insertPerson(
   ]);
   // Two people who look the same can't be told apart until one is changed.
   const hair = freshHair(people.map(({ avatar }) => figureOf(avatar).hair));
-  const added = unwrapRow(
-    await db(spaceKey)
-      .from("people")
-      .insert({ id, space_id: space.id, name, avatar: { hair } })
-      .select("id")
-      .single(),
+  const client = db(spaceKey);
+  const added = await addOnce(
+    as,
+    (id) =>
+      client
+        .from("people")
+        .insert({ id, space_id: space.id, name, avatar: { hair } }),
+    (id) =>
+      client.from("people").select("id").match({ id, name }).maybeSingle(),
   );
   return added.id;
 }

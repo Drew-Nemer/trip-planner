@@ -46,7 +46,8 @@ export type SentDeed = Deed & { as?: string };
 /** One thing to save. `carry-out.ts` has what saves each, and its undo. */
 export type Deed =
   | { do: "plan"; plan: NewPlan }
-  | { do: "change"; id: string; change: PlanChange }
+  /** `noteWas` is the note that `change.notes` was made from. */
+  | { do: "change"; id: string; change: PlanChange; noteWas?: string }
   | { do: "drop"; id: string }
   | ({ do: "pack"; isPacked: boolean } & ToPack)
   /** Got on the trip, so only on the list for going home. */
@@ -167,7 +168,14 @@ export function deedsFor(
   for (const step of steps) {
     switch (step.do) {
       case "change":
-        deeds.push({ do: "change", id: step.was.id, change: step.change });
+        deeds.push({
+          do: "change",
+          id: step.was.id,
+          change: step.change,
+          ...(step.change.notes !== undefined && {
+            noteWas: step.was.notes ?? "",
+          }),
+        });
         break;
       case "drop":
         deeds.push({ do: "drop", id: step.plan.id });

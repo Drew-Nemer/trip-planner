@@ -16,13 +16,20 @@ wants to read a whole plan again to remember one hotel.
   what you did, what you wore. One page, no forms, nothing to fill in.
 - **One or two things to keep, if you like:** a favorite, a photo, "would go
   again". Never asked for more than once.
-- **Start the next trip from this one** (B6): pick what comes along, such as the
-  place to stay, the packing list or the looks. Dates and booking numbers never
-  do, and nothing arrives already ticked.
+- **Start the next trip from this one** (B6): built, see below. Whole looks don't
+  come along yet, only the clothes in them.
 - **What was packed and never used**, as a quiet hint for the next list.
 
 ## What exists already
 
+- `src/features/trips/from-old/`: "Or start from an old trip" on "Where to?".
+  Things and bags come along until somebody says no; what was used up, left
+  home, left behind or given away does not, and hotels and places are asked
+  for. All but the first hotel wait as ideas, and the new trip says so.
+  Nothing arrives ticked. Old dates, times, booking numbers and costs never
+  come along. The old trip is only read.
+- `src/features/packing/pick/`: the panel things are picked in. It saves nothing,
+  so other lists can use it.
 - `src/features/profile/past-trips.tsx`: the list on the profile.
 - A page that tells a whole trip on one screen (C41) was built and taken out again,
   because it repeated the calendar. It stands in the history of
@@ -49,4 +56,4 @@ everything that asks for something. Try it on the first real trip.
 ## Done when
 
 Someone finds the name of a hotel from an earlier trip in two taps from the
-profile, and starts a new trip with it.
+profile. Starting a new trip with it works from "Where to?".

@@ -8,12 +8,13 @@ import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import type {
   Bag,
+  Database,
   OutfitItem,
   PackingItem,
   TripBag,
 } from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { addOnce, db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -41,7 +42,6 @@ import { withWhom } from "./gift";
 import type { LeftIn } from "./left-home";
 import { gotOnTrip, LEGS, type Leg, notComing, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
-import { renamed } from "./rename";
 import { basicsFor } from "./starters";
 import { nameKey } from "./words";
 
@@ -252,7 +252,11 @@ async function add(
 
 const places = z
   .array(
-    z.object({ bagId: id.nullable(), things: z.string().max(LONGEST_LINE) }),
+    z.object({
+      bagId: id.nullable(),
+      things: z.string().max(LONGEST_LINE),
+      shared: z.boolean().optional(),
+    }),
   )
   .max(50);
 
@@ -260,7 +264,7 @@ const places = z
  * Adds what was typed or tapped, each part to the bag it goes in, and gives
  * back the ids of what is new so it can be undone. `who` is a person, nobody
  * (shared), or `EACH_PERSON` to give everyone their own: one line of "wallet,
- * ID" becomes a wallet and an ID each.
+ * ID" becomes a wallet and an ID each. A part can be shared whoever it is for.
  *
  * On the way home it was got on the trip, such as a souvenir, and goes only
  * on the list for going home.
@@ -269,16 +273,17 @@ export async function addThings(
   spaceKey: string,
   tripId: string,
   who: string | null,
-  to: { bagId: string | null; things: string }[],
+  to: { bagId: string | null; things: string; shared?: boolean }[],
   on: Leg = "out",
 ): Promise<string[]> {
   const trip = await getTrip(spaceKey, tripId);
   const onTrip = leg.parse(on) === "home";
   const added: string[] = [];
   // One after another, so a thing named twice is not listed twice.
-  for (const { bagId, things } of places.parse(to)) {
+  for (const { bagId, things, shared } of places.parse(to)) {
     const where = bagId ? await placeIn(spaceKey, trip, { bagId }) : null;
-    added.push(...(await add(spaceKey, tripId, who, things, where, onTrip)));
+    const whose = shared ? null : who;
+    added.push(...(await add(spaceKey, tripId, whose, things, where, onTrip)));
   }
   return added;
 }
@@ -425,7 +430,6 @@ export async function updatePackingItem(
 
 const change = z
   .strictObject({
-    name: item.shape.name,
     quantity: item.shape.quantity,
     category: item.shape.category,
     person_id: id.nullable(),
@@ -444,27 +448,24 @@ export async function changeThing(
   itemId: string,
   to: ThingChange,
 ) {
-  const { name, quantity, category, person_id, ...facts } = change.parse(to);
+  const { quantity, category, person_id, ...facts } = change.parse(to);
   const client = db(spaceKey);
   const before = unwrapRow(
     await client
       .from("packing_items")
-      .select("name, category, slot, look, details")
+      .select("category, details")
       .eq("id", id.parse(itemId))
       .single(),
   );
-  const called = name ? renamed(before, name) : {};
-  const kind = category ?? called.category;
   unwrap(
     await client
       .from("packing_items")
       .update({
         quantity,
         person_id,
-        ...called,
-        category: kind,
-        ...((kind || Object.keys(facts).length > 0) && {
-          details: withFacts(before, kind ?? before.category, facts),
+        category,
+        ...((category || Object.keys(facts).length > 0) && {
+          details: withFacts(before, category ?? before.category, facts),
         }),
       })
       .eq("id", itemId),
@@ -707,22 +708,18 @@ const bagForm = z.object({
   pockets: z.string().max(600).default(""),
 });
 
-async function insertBag(
-  spaceKey: string,
-  spaceId: string,
-  bag: z.infer<typeof bagForm>,
-) {
-  return unwrapRow(
-    await db(spaceKey)
-      .from("bags")
-      .insert({
-        ...bag,
-        pockets: parsePockets(bag.pockets),
-        space_id: spaceId,
-      })
-      .select("id")
-      .single(),
+type NewBag = Database["public"]["Tables"]["bags"]["Insert"];
+
+/** Puts a new bag in, once under `as`, and returns its id. */
+async function insertBag(spaceKey: string, bag: NewBag, as?: string) {
+  const { name, kind } = bag;
+  const bags = () => db(spaceKey).from("bags");
+  const added = await addOnce(
+    as,
+    (id) => bags().insert({ ...bag, id }),
+    (id) => bags().select("id").match({ id, name, kind }).maybeSingle(),
   );
+  return added.id;
 }
 
 /** Saves a new bag to the household, ready for any trip. */
@@ -733,7 +730,12 @@ export async function saveBag(
   const parsed = parseForm(bagForm, formData);
   if ("failure" in parsed) return parsed.failure;
   const space = await getSpace(spaceKey);
-  await insertBag(spaceKey, space.id, parsed.data);
+  const pockets = parsePockets(parsed.data.pockets);
+  await insertBag(
+    spaceKey,
+    { ...parsed.data, pockets, space_id: space.id },
+    parsed.as,
+  );
   refresh();
   return ok;
 }
@@ -804,7 +806,8 @@ export async function changeBag(
 /**
  * Makes a bag with one tap, named after its kind. With a trip it comes along:
  * on its own, or in a bag that is coming. It belongs to whoever holds this
- * device, unless an owner is given.
+ * device, unless an owner is given. `as` is the id it gets, made on the phone:
+ * see `sendOnce`.
  */
 export async function makeBag(
   spaceKey: string,
@@ -813,7 +816,8 @@ export async function makeBag(
   {
     inside = null,
     owner,
-  }: { inside?: string | null; owner?: string | null } = {},
+    as,
+  }: { inside?: string | null; owner?: string | null; as?: string } = {},
 ): Promise<Pick<Bag, "id" | "name">> {
   const client = db(spaceKey);
   const [space, trip, me, people, saved] = await Promise.all([
@@ -821,34 +825,35 @@ export async function makeBag(
     tripId ? getTrip(spaceKey, tripId) : null,
     getMe(spaceKey),
     listPeople(spaceKey),
-    client.from("bags").select("name, kind, color").then(unwrap),
+    client.from("bags").select("id, name, kind, color").then(unwrap),
   ]);
   const holder = me ?? (people.length === 1 ? people[0] : null);
-  const bag = unwrapRow(
-    await client
-      .from("bags")
-      .insert({
-        ...newBag(z.enum(BAG_KIND_VALUES).parse(kind), saved),
-        person_id: id
-          .nullable()
-          .parse(owner === undefined ? (holder?.id ?? null) : owner),
-        space_id: space.id,
-      })
-      .select("id, name")
-      .single(),
+  // Sent again, it is among them already, and is no reason for a "Tote 2".
+  const others = saved.filter((bag) => bag.id !== as);
+  const bag = newBag(z.enum(BAG_KIND_VALUES).parse(kind), others);
+  const person_id = id
+    .nullable()
+    .parse(owner === undefined ? (holder?.id ?? null) : owner);
+  const bagId = await insertBag(
+    spaceKey,
+    { ...bag, person_id, space_id: space.id },
+    id.optional().parse(as),
   );
   if (trip) {
     unwrap(
-      await client.from("trip_bags").insert({
-        trip_id: trip.id,
-        bag_id: bag.id,
-        space_id: trip.space_id,
-        inside: await bagAround(spaceKey, trip.id, inside),
-      }),
+      await client.from("trip_bags").upsert(
+        {
+          trip_id: trip.id,
+          bag_id: bagId,
+          space_id: trip.space_id,
+          inside: await bagAround(spaceKey, trip.id, inside),
+        },
+        { ignoreDuplicates: true },
+      ),
     );
   }
   refresh();
-  return bag;
+  return { id: bagId, name: bag.name };
 }
 
 /** The bag small ones can go in: a big one that is coming on this trip. */

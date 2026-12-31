@@ -462,12 +462,18 @@ describe("the pile", () => {
 
 describe("the cards before her", () => {
   const card = (id: string) => ({ ...needsOf(facts(SAT, [12]))[0], id });
-  const round = (pile: string, begun: readonly string[], aside = {}) => {
+  const round = (
+    pile: string,
+    begun: readonly string[],
+    aside = {},
+    undone: readonly string[] = [],
+  ) => {
     const { cards, begun: next } = roundOf(
       pile.split("").map((id) => ({ ...card(id), follows: id !== "x" })),
       begun,
       aside,
       SAT,
+      undone,
     );
     return [cards.map(({ id }) => id).join(""), next.join("")];
   };
@@ -489,6 +495,17 @@ describe("the cards before her", () => {
     const aside = setAside({}, "b", { today: SAT, gone: false });
     expect(round("cdeb", ["a", "b", "c"], aside)).toEqual(["c", "abc"]);
     expect(round("b", ["a", "b", "c"], aside)).toEqual(["b", "b"]);
+  });
+
+  it("brings back what is taken back, also once the next have come up", () => {
+    // The last two of three were packed, "2 packed", and then: Undo.
+    expect(round("def", ["a", "b", "c"])).toEqual(["def", "def"]);
+    const was = ["a", "b", "c"];
+    expect(round("bcdef", ["d", "e", "f"], {}, was)).toEqual(["bc", "abc"]);
+    // Not there again yet, so the others stay for now.
+    expect(round("def", ["d", "e", "f"], {}, was)).toEqual(["def", "def"]);
+    // One for later than all that came up since.
+    expect(round("defc", ["d", "e", "f"], {}, was)).toEqual(["c", "abc"]);
   });
 });
 

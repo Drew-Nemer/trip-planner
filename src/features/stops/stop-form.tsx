@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Field } from "@/components/field";
 import { toast } from "@/components/kit/toast-store";
-import { saved } from "@/components/save-failed";
+import { undone } from "@/components/undone";
 import type { Stop } from "@/lib/database.types";
 import { type StopSaved, undoStop } from "./actions";
 import { longerWords } from "./route";
@@ -39,7 +39,7 @@ export function StopForm({
       action: {
         label: "Undo",
         onClick: () =>
-          saved(() => undoStop(spaceKey, tripId, { longer, stop: changed })),
+          undone(() => undoStop(spaceKey, tripId, { longer, stop: changed })),
       },
     });
     return result;

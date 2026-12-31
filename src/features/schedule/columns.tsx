@@ -33,18 +33,36 @@ import {
 } from "./hours";
 import { MissingStay } from "./missing";
 import { type Landing, slotAt, withMoves } from "./moving";
-import { isAnyTime, placeDay, type Scale } from "./placing";
+import { isAnyTime, opensAt, placeDay, type Scale } from "./placing";
 import { MomentLine, PlanBlock } from "./plan-block";
 import { useDragPlan } from "./use-drag-plan";
 import { useWindowSize } from "./use-screen";
+import { useSlideDays } from "./use-slide-days";
 
 /**
  * The same measures as in the styles, for what is worked out here. On a phone
- * the shortest plan has room for three small lines: its hour and its name.
+ * the shortest plan has room for three small lines: its hour and its name. In a
+ * tall one two lines of its name end at `named`, under its picture and its hour.
  */
 const SIZES = {
-  phone: { gutter: 38, day: 107, head: 214, hour: 43, least: 39, figure: 62 },
-  wide: { gutter: 58, day: 100, head: 251, hour: 34, least: 33, figure: 78 },
+  phone: {
+    gutter: 38,
+    day: 107,
+    head: 214,
+    hour: 43,
+    least: 39,
+    named: 78,
+    figure: 62,
+  },
+  wide: {
+    gutter: 58,
+    day: 100,
+    head: 251,
+    hour: 34,
+    least: 33,
+    named: 87,
+    figure: 78,
+  },
 };
 
 /** How many days fit side by side with their names whole. */
@@ -212,6 +230,7 @@ export function Columns({
   );
 
   const slides = across < days.length;
+  const last = days.length - across;
   const column = Math.max((width - size.gutter) / across, size.day);
   const scrollTo = (at: number, top?: number) => {
     const box = scroller.current;
@@ -232,7 +251,6 @@ export function Columns({
   };
   useImperativeHandle(ref, () => ({
     turn: (way) => {
-      const last = days.length - across;
       scrollTo(Math.min(Math.max(atLeft() + way * across, 0), last));
     },
   }));
@@ -253,7 +271,8 @@ export function Columns({
     );
   };
 
-  // It opens at 8, or at what is on earlier in the days in view, or at now.
+  // It opens at 8, or at what is on earlier in the days in view, or at now,
+  // and further down if a day would look empty.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when it opens; after that the finger decides
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -265,17 +284,30 @@ export function Columns({
     );
     const early = Math.min(8 * 60, ...starts);
     const isToday = now && seen.some(({ day }) => day === now.today);
-    const room = box.clientHeight - size.head;
+    // The menu at the foot of a phone lies over the hours.
+    const menu = Number.parseFloat(getComputedStyle(box).scrollPaddingBottom);
+    const room = box.clientHeight - size.head - (menu || 0);
     const line = isToday ? toY(now.minutes) - room * 0.4 : 0;
     const top = Math.max(early > from * 60 ? toY(early) - 14 : 0, line);
     // The rows above the hours are all there, or not at all: never cut.
     const whole = band > room / 3 ? band : 0;
+    const inView = placed.slice(first, first + across);
     box.scrollTo({
       left: first * column.getBoundingClientRect().width,
-      top: top < band ? whole : top,
+      top: opensAt(top < band ? whole : top, inView, {
+        strip: band,
+        room,
+        least: size.least,
+        named: size.named,
+        now: isToday ? band + toY(now.minutes) : null,
+      }),
       behavior: "instant",
     });
+    // An empty day's "+ Plan" stands at noon, or lower if that is out of sight.
+    box.style.setProperty("--opened", `${box.scrollTop}px`);
   }, []);
+
+  useSlideDays({ scroller, slides, first, last, width: column });
 
   // The day at the left goes with her to the other pages.
   useEffect(() => {
@@ -574,7 +606,10 @@ function Column({
       }}
     >
       {isEmpty && (
-        <span className={styles.addHere} style={{ top: noon }}>
+        <span
+          className={styles.addHere}
+          style={{ top: `max(${noon}px, var(--opened, 0px) + 8px)` }}
+        >
           <Plus aria-hidden /> Plan
         </span>
       )}

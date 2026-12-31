@@ -12,8 +12,8 @@ import { db, unwrap, unwrapRow } from "@/lib/db";
 import { day, id, text } from "@/lib/forms";
 import type { LeavingDay } from "./check";
 import { PLACE_KEYS } from "./places";
-import { AGAIN } from "./save-taps";
 import { KINDS } from "./taps";
+import { AGAIN } from "./tick-again";
 
 const leavingDay = z.object({ day, kind: z.enum(KINDS) });
 

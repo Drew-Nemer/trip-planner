@@ -18,7 +18,7 @@ export async function saveTold(
   leg: Leg,
 ): Promise<
   | {
-      undo: () => Promise<void>;
+      undo: () => Promise<unknown>;
       /** The first booked stay of them. */
       stay: StayToFill | null;
     }
@@ -58,8 +58,10 @@ export async function saveTold(
   return {
     stay: stays[0] ?? null,
     undo: async () => {
-      if (did.done.length > 0) await takeAllBack(spaceKey, tripId, did.done);
+      const back =
+        did.done.length > 0 && (await takeAllBack(spaceKey, tripId, did.done));
       send(false);
+      return back;
     },
   };
 }

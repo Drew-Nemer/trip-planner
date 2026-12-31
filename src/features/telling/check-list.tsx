@@ -120,6 +120,7 @@ export function CheckList({
   around,
   people,
   bags,
+  onSending,
   onSaved,
   onAsOne,
   onLeave,
@@ -129,6 +130,8 @@ export function CheckList({
   around: Around;
   people: Named[];
   bags: Named[];
+  /** For a slow line: the panel may be closed before this is saved. */
+  onSending: () => (worked: boolean) => void;
   /** With what was not understood, which stays in the line. */
   onSaved: (did: Saved, left: string, last: Before | null) => void;
   /** It was one plan after all, which is saved as it was said. */
@@ -169,9 +172,11 @@ export function CheckList({
       const made: { did: Awaited<ReturnType<typeof saveTold>> | null } = {
         did: null,
       };
+      const end = onSending();
       const worked = await saved(async () => {
         made.did = await saveTold({ spaceKey, tripId }, steps, leg);
       });
+      end(worked);
       if (!worked || !made.did) return setUnsure(!worked);
       if ("error" in made.did) return setProblem(made.did.error);
       const words = savedWords(steps, people);

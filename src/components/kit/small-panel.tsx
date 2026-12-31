@@ -4,6 +4,7 @@ import { ArrowLeft, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
+import { areaUnder } from "@/features/navigation/area-under";
 import { cn } from "@/lib/utils";
 import { useKeyboardUp } from "../use-keyboard-up";
 import { useKeysFirst } from "../use-keys-first";
@@ -113,7 +114,10 @@ export function SmallPanel({
       onClick={(event) => {
         // A click on the dialog element itself is a click on the backdrop.
         if (event.target !== dialog.current || keys.wereUp()) return;
-        void leave();
+        const area = areaUnder(event);
+        const panel = event.currentTarget;
+        // What can't be saved holds the panel open, and her with it.
+        void leave().then(() => !panel.open && area?.click());
       }}
     >
       <div ref={measure} className="px-3.5 pt-3.5 pb-3">

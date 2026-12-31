@@ -49,6 +49,20 @@ test("only then the page is read again, so there is something to look at", async
   expect(read).toHaveBeenCalledOnce();
 });
 
+test("what the other phone deleted can't be saved to, and the page is read again", async () => {
+  const gone = Object.assign(new Error("in production"), { digest: "GONE" });
+  const page = new EventTarget();
+  const read = vi.fn();
+  page.addEventListener(MAYBE_SAVED, read);
+  vi.stubGlobal("window", page);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  expect(await said(() => Promise.reject(gone))).toMatch(
+    /deleted on another device/,
+  );
+  await saved(() => Promise.reject(gone));
+  expect(read).toHaveBeenCalledOnce();
+});
+
 test("after an update it asks to refresh, since trying again never helps", async () => {
   const old = () => Promise.reject(new UnrecognizedActionError("gone"));
   expect(await said(old)).toMatch(/Refresh/);

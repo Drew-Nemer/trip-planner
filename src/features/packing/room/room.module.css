@@ -704,8 +704,10 @@ html[data-keyboard] .sortLink {
 /* ---- All the bags, and what is in none ----------------------------------- */
 
 .bed {
+  /* Below, room for what was done to be said, in up to three lines, clear of
+     the last things. */
   padding: calc(var(--frame-top) + 3.5rem) 1.25rem
-    calc(var(--frame-bottom) + 3.5rem);
+    calc(var(--frame-bottom) + 5.25rem);
 }
 /* With no bag to stand there, what lies on the bed starts below its edge. */
 .bed:not(:has(> .bags)) {
@@ -713,7 +715,7 @@ html[data-keyboard] .sortLink {
 }
 /* A trip without things: two lines under the window, the way on above the
    menu, and a suitcase waiting between them. */
-:is(.bed, .list):has(> .nothing) {
+:is(.bed, .list):has(> .nothing, > .under > .nothing) {
   --edge: max(var(--frame-top) + 3.5rem, 24dvh);
   padding: var(--edge) 1.25rem calc(var(--frame-bottom) + 1.25rem);
 }
@@ -724,7 +726,7 @@ html[data-keyboard] .sortLink {
   min-height: calc(100dvh - var(--edge) - var(--frame-bottom) - 1.25rem);
   padding-top: 1.25rem;
 }
-.bed > .bags + .nothing {
+.bed:has(> .bags) > .under > .nothing {
   min-height: 0;
   gap: 2rem;
 }
@@ -748,7 +750,7 @@ html[data-keyboard] .sortLink {
   /* The plus stands under the one in the strip, and leaves the bags room. */
   margin-right: -0.75rem;
 }
-.bags > :last-child {
+.bags > button {
   margin-top: 2.5rem;
 }
 /* The bags stand on the edge of the bed, three by three on a phone. */
@@ -789,6 +791,13 @@ html[data-keyboard] .sortLink {
   outline: 3px solid #fffdf8;
   outline-offset: 4px;
   box-shadow: 0 0 1.5rem 0.75rem rgb(255 253 248 / 0.7);
+}
+/* Another bag is looked into. One that a thing is carried to is there again. */
+.standingBag {
+  transition: opacity 200ms ease-out;
+}
+.standingBag[data-aside]:not([data-armed] > *) {
+  opacity: 0.45;
 }
 .standingName {
   display: grid;
@@ -876,14 +885,14 @@ html[data-keyboard] .sortLink {
   font-weight: 700;
 }
 /* "All", and beside it the names of the groups in a row to swipe. It stays
-   under the strip while the things go by below. Once they do it gets a surface
-   that reaches up behind the strip and the clock, so that nothing shows there
-   in pieces. */
+   under the strip while the things go by below. */
+.bed {
+  --stays: calc(var(--frame-top) + 0.25rem);
+}
 .names {
   position: sticky;
   z-index: 8;
   top: var(--stays);
-  --stays: calc(var(--frame-top) + 0.25rem);
   display: flex;
   align-items: start;
   margin: 1.125rem -1.25rem 0;
@@ -897,8 +906,8 @@ html[data-keyboard] .sortLink {
   gap: 0.125rem;
   min-width: 0;
   /* Room for the ring of the one the keyboard is on. */
-  margin-block: -0.25rem;
-  padding: 0.25rem 1.25rem 0.25rem 0.25rem;
+  margin: -0.25rem 0 -0.25rem -0.375rem;
+  padding: 0.25rem 1.25rem 0.25rem 0.625rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
@@ -910,6 +919,8 @@ html[data-keyboard] .sortLink {
 .names > ul > li {
   flex: none;
 }
+/* Once things go by below the row it has a surface that reaches up behind the
+   strip and the clock, so that nothing shows there in pieces. */
 .names::before {
   content: "";
   position: absolute;
@@ -922,8 +933,45 @@ html[data-keyboard] .sortLink {
 .names[data-over]::before {
   visibility: visible;
 }
+.under {
+  position: relative;
+}
+.cover {
+  display: none;
+}
+/* On a phone a flick is drawn before the page hears of it, and that surface
+   would come and go late. There it is a sheet of its own: it waits right above
+   the things, where it is cut off, and shows as far as they are under it.
+   Safari does both by itself only when each has a layer, or what cuts it off
+   would move along, and when a bit of the sheet is always in sight, or it is
+   not drawn yet. So a clear edge of it sticks out. */
+@media (width < 64rem) {
+  .names::before {
+    background: none;
+  }
+  .cover {
+    position: absolute;
+    z-index: 7;
+    inset: 0 calc(50% - 50vw);
+    display: block;
+    overflow-y: clip;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .cover > div {
+    --height: calc(var(--stays) + 3.25rem);
+    position: sticky;
+    top: 0;
+    height: calc(var(--height) + 3px);
+    margin-top: calc(-1 * var(--height));
+    padding-bottom: 3px;
+    background: #fbf6eb content-box;
+    will-change: transform;
+  }
+}
 /* As far above the row as it stays from the top, so it leaves the screen just
-   when the row begins to stay. Scrolled to, it is a pixel past that. */
+   when the row begins to stay. Scrolled to, it is a pixel past that. It has no
+   height: half in sight it would be neither here nor there. */
 .namesStart {
   position: relative;
 }
@@ -932,7 +980,6 @@ html[data-keyboard] .sortLink {
   top: calc(1.125rem - var(--frame-top) - 0.25rem);
   scroll-margin-top: -1px;
   width: 1px;
-  height: 1px;
 }
 .name {
   flex: none;
@@ -1001,6 +1048,123 @@ html[data-keyboard] .sortLink {
     grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
   }
 }
+/* The bag that was tapped, open among the things: its edge and its lining. */
+.tray {
+  --u: 1px;
+  margin: 0.25rem -0.375rem 0;
+  border: 6px solid #2a2a2d;
+  border-radius: 1.5rem;
+  background: #fbefd8;
+  box-shadow:
+    inset 0 0 0 1.5px #b98b3d,
+    inset 0 6px 14px rgb(96 72 44 / 0.28),
+    0 8px 16px -8px rgb(60 40 20 / 0.5);
+}
+/* With nothing left there are no names between it and the bags. */
+.bags + .under > * > .tray {
+  margin-top: 1.5rem;
+}
+.trayName {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  max-width: 100%;
+  min-height: 2.75rem;
+  margin-bottom: -0.375rem;
+  padding: 0 0.875rem;
+  cursor: pointer;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.trayName > svg {
+  flex: none;
+  color: var(--muted-foreground);
+}
+/* Its rows are as high with a short name in them as with a long one: what is
+   below stays where it is while things go in. Four side by side on a phone,
+   and more are swiped to: piles in one row, things in two. */
+.inTray {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* Room for the ring of the one the keyboard is on. */
+  padding: 0.25rem 0.5rem 0.5rem;
+  margin-inline: 1.5px;
+}
+.inTray[data-of="piles"] {
+  grid-auto-rows: 4.375rem;
+}
+.inTray[data-of="things"] {
+  grid-auto-rows: 6rem;
+}
+.inTray[data-swiped] {
+  grid-template-columns: none;
+  grid-template-rows: 4.375rem;
+  grid-auto-flow: column;
+  /* The fifth looks in at the edge. */
+  grid-auto-columns: 22.75%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.inTray[data-swiped][data-of="things"] {
+  grid-template-rows: repeat(2, 6rem);
+}
+.inTray::-webkit-scrollbar {
+  display: none;
+}
+.inTray > li {
+  min-width: 0;
+}
+.trayEmpty {
+  grid-column: 1 / -1;
+  align-self: center;
+  padding: 0 0.375rem 0.75rem;
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
+}
+.inTray .looseName {
+  padding-inline: 0;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.trayPile {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  cursor: pointer;
+}
+.trayFan {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 50px;
+}
+.trayLabel {
+  display: flex;
+  justify-content: center;
+  gap: 0.1875rem;
+  max-width: 100%;
+  font-size: 0.71875rem;
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+@media (min-width: 40rem) {
+  /* All of it is in sight. A mouse has no way to swipe. */
+  .inTray,
+  .inTray[data-swiped] {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-flow: row;
+    overflow: visible;
+  }
+}
 .foot {
   position: fixed;
   z-index: 10;
@@ -1047,7 +1211,7 @@ html[data-keyboard] .sortLink {
   .bed:not(:has(> .bags)) {
     padding-top: 42dvh;
   }
-  :is(.bed, .list):has(> .nothing) {
+  :is(.bed, .list):has(> .nothing, > .under > .nothing) {
     --edge: 42dvh;
     max-width: 60rem;
     margin-inline: auto;

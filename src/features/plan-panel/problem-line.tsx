@@ -6,6 +6,7 @@ import { toast } from "@/components/kit/toast-store";
 import {
   setCheckQuiet,
   setPlanTimes,
+  undoPlanTimes,
 } from "@/features/itinerary/check-actions";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { useOpenPlan } from "./panel-host";
@@ -69,7 +70,7 @@ export function ProblemLine({
           }
           return moved;
         },
-        () => setPlanTimes(spaceKey, planId, to, from),
+        () => undoPlanTimes(spaceKey, planId, from, to),
       );
     } else if (fix?.do === "open" && fix.planId !== planId) {
       openPlan(fix.planId, partFor(problem));

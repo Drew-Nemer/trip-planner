@@ -107,3 +107,12 @@ export function isWearing(
     worn.has(item.id) && item.quantity === 1 && !item.packed && !item.bag_id
   );
 }
+
+/** Marks each thing that someone has on when they leave. */
+export const withWearing = <Item extends Parameters<typeof isWearing>[0]>(
+  items: Item[],
+  worn: ReadonlySet<string>,
+): (Item & { wearing?: true })[] =>
+  items.map((item) =>
+    isWearing(item, worn) ? { ...item, wearing: true } : item,
+  );

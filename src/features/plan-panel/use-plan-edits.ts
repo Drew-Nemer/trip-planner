@@ -12,15 +12,16 @@ import {
   useTransition,
 } from "react";
 import { saved } from "@/components/save-failed";
+import { tookBack } from "@/components/undone";
 import { changePlan, putBackPlans } from "@/features/itinerary/change-actions";
 import {
   changedWords,
   clashWith,
-  firstOf,
   type PlanBefore,
   type PlanChange,
   type PlanFields,
   settle,
+  takingBack,
 } from "@/features/itinerary/change-plan";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { otherStay } from "@/features/itinerary/trip-problems";
@@ -42,6 +43,11 @@ export function whereTyped(part: string) {
 /** False when it could not be taken back. */
 export type TakeBack = () => Promise<boolean>;
 
+type SaveNote = (
+  note: string | null,
+  was: string,
+) => Promise<boolean | { now: string }>;
+
 /** Saves what is typed so far. False when that did not work. */
 type Commit = () => Promise<boolean>;
 
@@ -58,9 +64,17 @@ export type PlanEdits = {
    * just that one back, or null when it could not be made.
    */
   changeWithUndo: (change: PlanChange) => Promise<TakeBack | null>;
+  /**
+   * Saves the note. `was` is what it said when the typing began: what someone
+   * else wrote there since then stays, and `now` is the note with both.
+   */
+  keepNote: SaveNote;
   /** Registers a field being typed in. Returns how to take it off again. */
   addDraft: (commit: Commit) => () => void;
 };
+
+/** Words that could not be saved, with the reason if it is not the signal. */
+type Lost = (why: string | null) => void;
 
 /** The changes made since the plan was opened, or since the last notice. */
 type Round = {
@@ -69,7 +83,12 @@ type Round = {
   before: PlanBefore[];
   /** Names of the stays that now end sooner. */
   ended: string[];
+  /** Someone else wrote in the note as well, and both are kept. */
+  bothNotes: boolean;
 };
+
+/** How a change went: what the plans were before, and the note with both. */
+type Made = { before: PlanBefore; note?: string };
 
 /** With where in the plan they are made: see `typedIn`. */
 type EditsHere = PlanEdits & { here: string };
@@ -116,34 +135,74 @@ export function usePlanEdits(
     now.current = shown;
   }, [shown]);
 
+  /** Why the server did not take the last change, in words to show. */
+  const refusal = useRef<string | null>(null);
+
   const { spaceKey, start_date, end_date, people } = trip;
-  /** What the plans were before, or null when it could not be saved. */
+  /** Null when it could not be saved. */
   const make = useCallback(
-    (wanted: PlanChange, at?: Point): Promise<PlanBefore | null> => {
+    (
+      wanted: PlanChange,
+      { at, noteWas }: { at?: Point; noteWas?: string } = {},
+    ): Promise<Made | null> => {
       const settled = settle(now.current, wanted, { start_date, end_date });
       if (!settled.ok) {
         setProblem(settled.error);
         return Promise.resolve(null);
       }
       setProblem(null);
-      if (Object.keys(settled.set).length === 0) return Promise.resolve([]);
+      refusal.current = null;
+      if (Object.keys(settled.set).length === 0) {
+        return Promise.resolve({ before: [] });
+      }
       // A save that ends after the round does still belongs to it.
-      round.current ??= { was: now.current, before: [], ended: [] };
+      round.current ??= {
+        was: now.current,
+        before: [],
+        ended: [],
+        bothNotes: false,
+      };
       const mine = round.current;
+      const was = now.current;
       // The next change may come before this one has been drawn.
-      now.current = { ...now.current, ...settled.set };
-      const saving = new Promise<PlanBefore | null>((resolve) => {
+      now.current = { ...was, ...settled.set };
+      /**
+       * React shows a failed change until every save under way is done. Tried
+       * again before that it would seem to be made, and what they typed lost.
+       */
+      const takeBack = () => {
+        const back = takingBack(now.current, settled.set, was);
+        now.current = { ...now.current, ...back };
+        startTransition(() => show(back));
+      };
+      const saving = new Promise<Made | null>((resolve) => {
         startTransition(async () => {
           show(settled.set);
-          let kept: PlanBefore | null = null;
+          let kept: Made | null = null;
           await saved(async () => {
-            const result = await changePlan(spaceKey, activity.id, wanted, at);
+            const result = await changePlan(
+              spaceKey,
+              activity.id,
+              wanted,
+              at,
+              noteWas,
+            );
             if (result.ok) {
               mine.before.push(result.before);
               mine.ended.push(...result.ended);
-              kept = result.before;
-            } else setProblem(result.error);
+              kept = result;
+              const notes = result.note;
+              if (notes !== undefined) {
+                mine.bothNotes = true;
+                now.current = { ...now.current, notes };
+                startTransition(() => show({ notes }));
+              }
+            } else {
+              refusal.current = result.error;
+              setProblem(result.error);
+            }
           });
+          if (!kept) takeBack();
           resolve(kept);
         });
       });
@@ -155,14 +214,25 @@ export function usePlanEdits(
   );
 
   const change = useCallback(
-    async (wanted: PlanChange, at?: Point) => (await make(wanted, at)) !== null,
+    async (wanted: PlanChange, at?: Point) =>
+      (await make(wanted, { at })) !== null,
+    [make],
+  );
+
+  const keepNote = useCallback<SaveNote>(
+    async (notes, noteWas) => {
+      const made = await make({ notes }, { noteWas });
+      if (!made) return false;
+      return made.note === undefined || { now: made.note };
+    },
     [make],
   );
 
   const changeWithUndo = useCallback(
     async (wanted: PlanChange): Promise<TakeBack | null> => {
-      const before = await make(wanted);
-      if (!before) return null;
+      const made = await make(wanted);
+      if (!made) return null;
+      const { before } = made;
       const mine = round.current;
       return () =>
         new Promise((resolve) => {
@@ -170,7 +240,7 @@ export function usePlanEdits(
           now.current = { ...now.current, ...was };
           startTransition(async () => {
             show(was);
-            const worked = await saved(() => putBackPlans(spaceKey, before));
+            const worked = await tookBack(() => putBackPlans(spaceKey, before));
             // Nothing is left to say about it at the end.
             if (worked && mine) {
               mine.before = mine.before.filter((one) => one !== before);
@@ -192,7 +262,7 @@ export function usePlanEdits(
     };
   }, []);
 
-  /** Saves whatever is still being typed. False when it could not be kept. */
+  /** Saves whatever is still being typed. False when that did not work. */
   const flush = useCallback(async () => {
     const kept = await Promise.all([...drafts.current].map((save) => save()));
     return kept.every(Boolean);
@@ -209,8 +279,8 @@ export function usePlanEdits(
 
   const undo = useCallback(
     (changes: PlanBefore[]) => async () => {
-      const all = firstOf(changes);
-      if (all.length > 0) await putBackPlans(spaceKey, all);
+      const all = changes.flat();
+      if (all.length > 0) return putBackPlans(spaceKey, all);
     },
     [spaceKey],
   );
@@ -236,6 +306,7 @@ export function usePlanEdits(
         changedWords(over.was, is, {
           clash: clash?.title ?? null,
           ended: over.ended,
+          bothNotes: over.bothNotes,
         }),
       async () => {
         await Promise.all(waiting);
@@ -267,9 +338,26 @@ export function usePlanEdits(
   );
 
   const edits = useMemo<PlanEdits>(
-    () => ({ problem, change, changeWithUndo, addDraft }),
-    [problem, change, changeWithUndo, addDraft],
+    () => ({ problem, change, changeWithUndo, keepNote, addDraft }),
+    [problem, change, changeWithUndo, keepNote, addDraft],
   );
   const forget = useCallback(() => setProblem(null), []);
-  return { shown, edits, flush, finish, act, forget };
+
+  /**
+   * They go on, and what is still being typed is saved behind them: nobody
+   * waits for a slow line, and no signal holds them here. Then it is said what
+   * changed, unless they are not `done` yet, or that the words wait.
+   */
+  const goOn = useCallback(
+    async ({ done, lost }: { done: boolean; lost: Lost }) => {
+      if (await flush()) {
+        if (done) finish();
+        return;
+      }
+      forget();
+      lost(refusal.current);
+    },
+    [flush, finish, forget],
+  );
+  return { shown, edits, goOn, act, forget };
 }

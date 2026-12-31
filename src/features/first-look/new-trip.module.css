@@ -51,6 +51,16 @@
 .aside {
   translate: 24% 0;
 }
+/* Start comes up with a phone's keyboard and stands 10px above it, also where
+   the page is longer than the screen. The rest of the page stays where it is,
+   so nothing moves under the line typed in. Without a keyboard this is far
+   below the screen, and Start stands at the page's end. */
+.foot {
+  position: sticky;
+  bottom: min(var(--keyboard, 0px) - 4px, var(--keyboard, 0px) * 100 - 100vh);
+  z-index: 1;
+  transition: bottom 200ms ease-out;
+}
 @keyframes settle {
   from {
     opacity: 0;
@@ -61,7 +71,8 @@
   .house {
     animation: none;
   }
-  .traveler {
+  .traveler,
+  .foot {
     transition: none;
   }
 }

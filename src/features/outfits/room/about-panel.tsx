@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CalendarMinus,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -8,11 +9,17 @@ import {
   Layers2,
   Plus,
   Trash2,
-  X,
 } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
-import { useRouter } from "next/navigation";
-import { type ReactNode, useOptimistic, useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  type ReactNode,
+  useEffect,
+  useOptimistic,
+  useState,
+  useTransition,
+} from "react";
 import {
   type Kept,
   PanelName,
@@ -27,6 +34,7 @@ import {
 } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { sendOnce } from "@/components/send-once";
 import { undone } from "@/components/undone";
 import { routes } from "@/lib/routes";
 import {
@@ -42,6 +50,7 @@ import {
 import { placeOutfit, setOutfitWorn } from "../actions";
 import { CHOICE_LETTERS } from "../choices";
 import { linksIn } from "../links-in";
+import { openOverLook } from "./plan-over-look";
 
 /** The button that opens the panel, for the View menu to press. */
 export const ABOUT_ID = "about-look";
@@ -119,6 +128,18 @@ export function AboutPanel({
         : now.filter(({ id }) => id !== plan.id),
   );
   const typed = useKept(isOpen);
+  // One plan at a time: with one of them open, this makes room for it.
+  const opened = useSearchParams().get("plan");
+  const [before, setBefore] = useState(opened);
+  if (opened !== before) {
+    setBefore(opened);
+    if (opened) setOpen(false);
+  }
+  useOwnPage(
+    spaceKey,
+    tripId,
+    worn.find(({ id }) => id === opened),
+  );
 
   /** Off its last plan it stays on that day, or it would be hard to find. */
   const wear = (plan: WornTo, on: boolean) => {
@@ -174,10 +195,11 @@ export function AboutPanel({
     startTransition(async () => {
       let id = "";
       const isSaved = await saved(async () => {
-        id = await copyLook(
-          spaceKey,
-          look.id,
-          plans[0] ? { day: plans[0].day, place: plans[0].place } : null,
+        const spot = plans[0]
+          ? { day: plans[0].day, place: plans[0].place }
+          : null;
+        id = await sendOnce(tripId, [{ copyOf: look.id }], ([as]) =>
+          copyLook(spaceKey, look.id, spot, as),
         );
       });
       if (!isSaved) return;
@@ -256,6 +278,17 @@ export function AboutPanel({
   };
 
   const acts: PanelAct[] = [
+    ...plans.map((plan) => {
+      const isOnly = plans.every(
+        ({ id, title }) => id === plan.id || title !== plan.title,
+      );
+      return {
+        // "Dinner" on two days needs its day.
+        label: `Not for ${plan.title}${isOnly ? "" : `, ${plan.line}`}`,
+        icon: CalendarMinus,
+        onChoose: () => wear(plan, false),
+      };
+    }),
     ...(canCopy ? [{ label: "Copy", icon: Copy, onChoose: copy }] : []),
     ...(beside
       ? [
@@ -334,16 +367,29 @@ export function AboutPanel({
             <h3 className="mt-3 pl-1.5 text-sm font-extrabold">Worn to</h3>
             <ul className="mt-1">
               {plans.map((plan) => (
-                <li key={plan.id} className={ROW}>
-                  <PlanWords {...plan} />
-                  <button
-                    type="button"
-                    aria-label={`Not for ${plan.title}`}
-                    className="press grid size-11 shrink-0 cursor-pointer place-items-center rounded-[14px] text-muted-foreground hover:bg-foreground/6"
-                    onClick={() => wear(plan, false)}
+                <li key={plan.id}>
+                  {/* In place of this panel, so that Back lands on the look. */}
+                  <Link
+                    href={routes.outfitsPlan(spaceKey, tripId, {
+                      outfitId: look.id,
+                      planId: plan.id,
+                    })}
+                    replace
+                    scroll={false}
+                    aria-haspopup="dialog"
+                    className={`${ROW} press rounded-2xl pr-2`}
+                    onNavigate={() => {
+                      void typed.keep();
+                      if (openOverLook(plan.id)) setOpen(false);
+                    }}
                   >
-                    <X className="size-4.5" strokeWidth={2.2} aria-hidden />
-                  </button>
+                    <PlanWords {...plan} />
+                    <ChevronRight
+                      className="size-5 shrink-0 text-muted-foreground"
+                      strokeWidth={2.2}
+                      aria-hidden
+                    />
+                  </Link>
                 </li>
               ))}
               {plans.length === 0 && noPlan && (
@@ -377,6 +423,21 @@ export function AboutPanel({
       </SmallPanel>
     </>
   );
+}
+
+/**
+ * With no signal the copy of this page is of the look alone. A plan asked for
+ * over it opens on the day list then, which is kept with every plan.
+ */
+function useOwnPage(spaceKey: string, tripId: string, plan?: WornTo) {
+  const href =
+    plan && `${routes.trip(spaceKey, tripId)}?day=${plan.day}#plan-${plan.id}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only as it loads
+  useEffect(() => {
+    if (href && document.documentElement.dataset.kept) {
+      window.location.replace(href);
+    }
+  }, []);
 }
 
 /** "choice B", or "choices B and C" for a look that has two of its own. */

@@ -1,6 +1,8 @@
+import { takenOut } from "@/features/outfits/both-notes";
 import type { Activity, ActivityStatus, Trip } from "@/lib/database.types";
 import { addDays, daysBetween, formatTime, formatWeekday } from "@/lib/dates";
 import { apart } from "./goers";
+import { partOfDay } from "./loose-time";
 
 /** Everything about a plan that a person can change. */
 export type PlanFields = Pick<
@@ -30,13 +32,27 @@ export type PlanFields = Pick<
   | "goers"
   | "place_at"
   | "skipped_from"
+  | "on_shelf"
 >;
 
-/** One change, as a person makes it: only what they touched. */
-export type PlanChange = Partial<Omit<PlanFields, "skipped_from">>;
+/**
+ * One change, as a person makes it: only what they touched. A plan goes to
+ * the ideas and back with `placePlan`.
+ */
+export type PlanChange = Partial<Omit<PlanFields, "skipped_from" | "on_shelf">>;
 
-/** What plans were before a change, for putting them back. */
-export type PlanBefore = { id: string; was: Partial<PlanFields> }[];
+/**
+ * What changes made of plans, the first one first, for putting them back:
+ * what each field `was` and what it `is` since. A phone that still has the app
+ * from before sends no `is`.
+ */
+export type PlanBefore = {
+  id: string;
+  was: Partial<PlanFields>;
+  is?: Partial<PlanFields>;
+  /** It only made room for another plan, so nothing is said when it stays. */
+  quiet?: boolean;
+}[];
 
 type Settled =
   | { ok: true; set: Partial<PlanFields> }
@@ -210,6 +226,9 @@ const plain = (value: unknown) =>
     ? value.slice(0, 5)
     : value;
 
+const isSame = (one: unknown, other: unknown) =>
+  JSON.stringify(plain(one)) === JSON.stringify(plain(other));
+
 /** Leaves out whatever the plan already says. */
 function onlyNew(
   plan: PlanFields,
@@ -218,9 +237,7 @@ function onlyNew(
   return Object.fromEntries(
     Object.entries(set).filter(
       ([field, value]) =>
-        value !== undefined &&
-        JSON.stringify(plain(value)) !==
-          JSON.stringify(plain(plan[field as keyof PlanFields])),
+        value !== undefined && !isSame(value, plan[field as keyof PlanFields]),
     ),
   );
 }
@@ -235,13 +252,87 @@ export function wasBefore(
   );
 }
 
-/** Several changes put together: the oldest answer for each field stands. */
-export function firstOf(changes: PlanBefore[]): PlanBefore {
-  const plans = new Map<string, Partial<PlanFields>>();
-  for (const { id, was } of changes.flat()) {
-    plans.set(id, { ...was, ...plans.get(id) });
+/** A change as its Undo needs it, or none when the plan says all of it. */
+export function toUndo(
+  plan: PlanFields & Pick<Activity, "id">,
+  set: Partial<PlanFields>,
+): PlanBefore {
+  const is = onlyNew(plan, set);
+  if (Object.keys(is).length === 0) return [];
+  return [{ id: plan.id, was: wasBefore(plan, is), is }];
+}
+
+/**
+ * What takes back a change that was not saved. Whatever was changed once more
+ * since then stays.
+ */
+export function takingBack(
+  now: PlanFields,
+  set: Partial<PlanFields>,
+  was: PlanFields,
+): Partial<PlanFields> {
+  const still = Object.entries(set).filter(
+    ([field, value]) => now[field as keyof PlanFields] === value,
+  );
+  return wasBefore(was, Object.fromEntries(still));
+}
+
+/**
+ * What a plan gets back when changes to it are undone, the last one first.
+ * Whatever somebody changed since then stays as it is, and is named in
+ * `stays`. What one change did belongs together, so it goes back as a whole
+ * or not at all: only of a note can a part be taken out.
+ */
+export function puttingBack(
+  plan: PlanFields,
+  changes: PlanBefore,
+): { set: Partial<PlanFields>; stays: "note" | "plan" | null } {
+  const oldest = Object.assign(
+    {},
+    ...changes.toReversed().map((one) => one.was),
+  );
+  // Undone already: the answer that said so got lost.
+  if (Object.keys(onlyNew(plan, oldest)).length === 0) {
+    return { set: {}, stays: null };
   }
-  return [...plans].map(([id, was]) => ({ id, was }));
+  let now = plan;
+  const left = new Set<"note" | "plan">();
+  for (const { was, is } of changes.toReversed()) {
+    if (!is) {
+      now = { ...now, ...was };
+      continue;
+    }
+    const { notes, ...others } = was;
+    const before = { ...now, ...others };
+    const isStill = Object.keys(others).every((field) =>
+      isSame(now[field as keyof PlanFields], is[field as keyof PlanFields]),
+    );
+    // Its nights may have been given another end meanwhile.
+    if (isStill && (!before.end_day || before.end_day >= before.day)) {
+      now = before;
+    } else left.add("plan");
+    if (notes === undefined) continue;
+    const note = takenOut(notes ?? "", is.notes ?? "", now.notes ?? "");
+    if (note === null) left.add("note");
+    else now = { ...now, notes: note || null };
+  }
+  return {
+    set: onlyNew(plan, now),
+    stays: left.has("plan") ? "plan" : left.has("note") ? "note" : null,
+  };
+}
+
+/** Says what an Undo left as it is. */
+export function staysWords(
+  title: string,
+  stays: "note" | "plan",
+  /** Whether it put something else back. */
+  isPartly: boolean,
+): string {
+  const what = stays === "note" ? `the note of ${title}` : title;
+  return isPartly
+    ? `Put back, but ${what} has changed since, so that part stays as it is now`
+    : `${what[0].toUpperCase()}${what.slice(1)} has changed since, so it stays as it is now`;
 }
 
 /**
@@ -380,13 +471,21 @@ export function changedWords(
     clash: string | null;
     /** Names of the stays that now end when this one starts. */
     ended: string[];
+    /** Someone else wrote in its note at the same time. */
+    bothNotes?: boolean;
   },
 ): string {
   const at = now.start_time?.slice(0, 5) ?? null;
   const before = was.start_time?.slice(0, 5) ?? null;
-  const moved = now.day !== was.day || at !== before;
+  const part = partOfDay(now)?.toLowerCase() ?? null;
+  const moved =
+    now.day !== was.day ||
+    at !== before ||
+    part !== (partOfDay(was)?.toLowerCase() ?? null);
   const said = [
-    moved ? movedWords(was.day, before, now.day, at) : changedThing(was, now),
+    moved
+      ? movedWords(was.day, before, now.day, at, part)
+      : changedThing(was, now),
     // Only the app's copy moved. Whoever took the booking doesn't know.
     moved &&
       (was.skipped_from ?? was.status) === "booked" &&
@@ -394,6 +493,7 @@ export function changedWords(
     more.clash && `Overlaps ${more.clash}`,
     more.ended.length > 0 &&
       `${more.ended.join(" and ")} now ends ${formatWeekday(now.day)}`,
+    more.bothNotes && "Both of your notes are kept",
   ].filter(Boolean);
   return said.join(". ");
 }
@@ -404,10 +504,16 @@ function movedWords(
   wasAt: string | null,
   day: string,
   at: string | null,
+  /** "evening", for a plan with no more than that. */
+  part: string | null,
 ): string {
+  const isMeal = part === "lunch" || part === "dinner";
   if (day !== wasOn) {
-    return `Moved to ${formatWeekday(day)}${at ? `, ${formatTime(at)}` : ""}`;
+    const on = `Moved to ${formatWeekday(day)}`;
+    if (at) return `${on}, ${formatTime(at)}`;
+    return part ? `${on}${isMeal ? ", around" : ""} ${part}` : on;
   }
+  if (!at && part) return isMeal ? `Now around ${part}` : `Now in the ${part}`;
   if (!at) return "No set time now";
   return `${wasAt ? "Moved to" : "Now at"} ${formatTime(at)}`;
 }

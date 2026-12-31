@@ -3,7 +3,8 @@ import { calledNow, partSaid } from "@/features/outfits/croquis/restyle";
 import { renamedPiece, slotFor } from "@/features/outfits/garments";
 import type { PackingItem } from "@/lib/database.types";
 import { guessCategory } from "./categories";
-import { whatItIs } from "./details";
+import { whatItIs, withFacts } from "./details";
+import type { NewName } from "./kept-names";
 import { objectNamed } from "./room/objects";
 
 type Called = Pick<PackingItem, "name" | "category" | "slot" | "look">;
@@ -36,4 +37,34 @@ export function renamed(item: Called, typed: string): Partial<Called> {
     slot: isPicked ? item.slot : isElsewhere ? null : slot,
     ...(category !== item.category && { category }),
   };
+}
+
+/**
+ * All that changes about a thing with its name. As something else, such as a
+ * hair dryer that was a phone charger, it keeps the facts that still fit.
+ */
+export function underName(
+  item: Called & Pick<PackingItem, "details">,
+  typed: string,
+): Partial<PackingItem> {
+  const called = renamed(item, typed);
+  const { category } = called;
+  return category
+    ? { ...called, details: withFacts(item, category, {}) }
+    : called;
+}
+
+/** Things as they were called on this phone, over what the page calls them. */
+export function withNames(
+  items: PackingItem[],
+  names: NewName[],
+): PackingItem[] {
+  if (names.length === 0) return items;
+  const byItem = new Map(names.map((named) => [named.itemId, named]));
+  return items.map((item) => {
+    const named = byItem.get(item.id);
+    return named?.from.includes(item.name)
+      ? { ...item, ...underName(item, named.name) }
+      : item;
+  });
 }

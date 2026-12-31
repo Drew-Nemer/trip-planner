@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
+  useRef,
   useSyncExternalStore,
 } from "react";
 import { countWaiting, followOutboxes } from "@/features/offline/outboxes";
@@ -145,7 +146,9 @@ export function OfflineCopy() {
   if (copy && (isCopy || lacksASave)) {
     return (
       <Note icon={History}>
-        Saved copy, {savedTime(copy)}
+        {lacksASave
+          ? "Without your last change"
+          : `Saved copy, ${savedTime(copy)}`}
         {!outdated && <span className="font-medium">Getting the latest</span>}
       </Note>
     );
@@ -173,33 +176,47 @@ function useKeeping({
   // The open page first, then its trip, before any other trip. The worker
   // finds the rest by their links, but some of these are linked only from
   // panels that are still closed.
+  const left = useRef(new Set<string>());
   const keep = useEffectEvent((when: KeepWhen) => {
     const pages = tripId
       ? TRIP_PAGES.map((page) => page(spaceKey, tripId))
       : [];
     navigator.serviceWorker?.ready
-      .then(({ active }) =>
+      .then(({ active }) => {
         tellWorker(
-          { type: "keep", open, pages: [...pages, ...inTheMenu()], when },
+          {
+            type: "keep",
+            open,
+            left: [...left.current],
+            pages: [...pages, ...inTheMenu()],
+            when,
+          },
           active,
-        ),
-      )
+        );
+        left.current.clear();
+      })
       // A page left while it waits has nothing to keep any more. The next one
       // asks again.
       .catch(() => {});
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each page anew
   useEffect(() => {
     if (!mayKeep) return;
     let soon = setTimeout(() => keep("opened"), AFTER_OPENING_MS);
+    let isBehind = false;
     const changed = () => {
+      isBehind = true;
       clearTimeout(soon);
-      soon = setTimeout(() => keep("saved"), AFTER_A_SAVE_MS);
+      soon = setTimeout(() => {
+        isBehind = false;
+        keep("saved");
+      }, AFTER_A_SAVE_MS);
     };
     window.addEventListener(SAVED, changed);
     window.addEventListener(CAUGHT_UP, changed);
     return () => {
+      // Its copy may be from before anything was on the page.
+      if (isBehind) left.current.add(open);
       clearTimeout(soon);
       window.removeEventListener(SAVED, changed);
       window.removeEventListener(CAUGHT_UP, changed);

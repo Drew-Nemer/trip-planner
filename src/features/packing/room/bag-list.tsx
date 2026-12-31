@@ -579,7 +579,7 @@ function Row({
       name={name}
       detail={[forLooks, details].filter(Boolean).join(" · ")}
     >
-      <li>
+      <li inert={isDraft(item.id)}>
         <SwipeRow
           right={isIn ? undefined : { ...SWIPES.pack, onSwipe: pack }}
           left={

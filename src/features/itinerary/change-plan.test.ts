@@ -4,10 +4,11 @@ import {
   changedWords,
   clashWith,
   endedBy,
-  firstOf,
   type PlanChange,
   type PlanFields,
+  puttingBack,
   settle,
+  takingBack,
   wasBefore,
 } from "./change-plan";
 
@@ -39,6 +40,7 @@ const dinner: PlanFields = {
   goers: null,
   place_at: null,
   skipped_from: null,
+  on_shelf: false,
 };
 const stay: PlanFields = {
   ...dinner,
@@ -272,20 +274,89 @@ describe("putting back", () => {
       end_time: "21:30:00",
     });
   });
+});
+
+describe("puttingBack", () => {
+  const { title, start_time } = dinner;
+  const renamed = { id: "a", was: { title }, is: { title: "Supper" } };
+  const later = {
+    id: "a",
+    was: { start_time, end_time: "21:30:00" },
+    is: { start_time: "20:00", end_time: "22:00" },
+  };
+  const now = {
+    ...dinner,
+    title: "Supper",
+    start_time: "20:00:00",
+    end_time: "22:00:00",
+  };
 
   it("goes back to before the first of several changes", () => {
+    const again = { id: "a", was: { title: "Supper" }, is: { title: "Tapas" } };
     expect(
-      firstOf([
-        [{ id: "a", was: { title: "One" } }],
-        [
-          { id: "a", was: { title: "Two", notes: null } },
-          { id: "b", was: { end_day: "2027-01-03" } },
-        ],
-      ]),
-    ).toEqual([
-      { id: "a", was: { title: "One", notes: null } },
-      { id: "b", was: { end_day: "2027-01-03" } },
-    ]);
+      puttingBack({ ...now, title: "Tapas" }, [renamed, later, again]),
+    ).toEqual({
+      set: { title, start_time, end_time: "21:30:00" },
+      stays: null,
+    });
+  });
+
+  it("leaves what somebody changed since, with all that goes with it", () => {
+    const moved = { ...now, start_time: "18:00:00" };
+    expect(puttingBack(moved, [renamed, later])).toEqual({
+      set: { title },
+      stays: "plan",
+    });
+  });
+
+  it("goes back to what somebody else said between two changes", () => {
+    const after = { id: "a", was: { title: "Pizza" }, is: { title: "Pasta" } };
+    expect(
+      puttingBack({ ...dinner, title: "Pasta" }, [renamed, after]),
+    ).toEqual({ set: { title: "Pizza" }, stays: "plan" });
+  });
+
+  it("never ends a stay before it begins", () => {
+    const inn = { ...dinner, category: "lodging", day: "2027-01-01" } as const;
+    const moved = {
+      id: "a",
+      was: { day: "2027-01-03" },
+      is: { day: "2027-01-01" },
+    };
+    expect(puttingBack({ ...inn, end_day: "2027-01-02" }, [moved])).toEqual({
+      set: {},
+      stays: "plan",
+    });
+  });
+
+  it("is done when it was undone already", () => {
+    expect(
+      puttingBack({ ...dinner, end_time: "21:30:00" }, [renamed, later]),
+    ).toEqual({ set: {}, stays: null });
+  });
+
+  it("puts everything back for an app from before", () => {
+    const old = [{ id: "a", was: { title: "Brunch" } }];
+    expect(puttingBack(now, old)).toEqual({
+      set: { title: "Brunch" },
+      stays: null,
+    });
+  });
+});
+
+describe("takingBack", () => {
+  const set = { confirmation: "AB12", status: "booked" } as const;
+
+  it("puts back what was there before", () => {
+    expect(takingBack({ ...dinner, ...set }, set, dinner)).toEqual({
+      confirmation: null,
+      status: "planned",
+    });
+  });
+
+  it("leaves what was changed once more since then", () => {
+    const now = { ...dinner, ...set, confirmation: "CD34", notes: "Window" };
+    expect(takingBack(now, set, dinner)).toEqual({ status: "planned" });
   });
 });
 
@@ -378,6 +449,20 @@ describe("changedWords", () => {
     expect(changedWords(dinner, loose, none)).toBe("No set time now");
     expect(changedWords(dinner, { ...dinner, start_time: "20:00" }, none)).toBe(
       "Moved to 8 PM",
+    );
+  });
+
+  it("says the part of the day where there is no more than that", () => {
+    const evening = { ...dinner, start_time: null, place_at: 20.5 * 60 };
+    const lunch = { ...evening, place_at: 12.5 * 60 };
+    const sunday = { day: "2027-01-03" };
+    expect(changedWords(dinner, evening, none)).toBe("Now in the evening");
+    expect(changedWords(evening, lunch, none)).toBe("Now around lunch");
+    expect(changedWords(dinner, { ...evening, ...sunday }, none)).toBe(
+      "Moved to Sunday evening",
+    );
+    expect(changedWords(dinner, { ...lunch, ...sunday }, none)).toBe(
+      "Moved to Sunday, around lunch",
     );
   });
 

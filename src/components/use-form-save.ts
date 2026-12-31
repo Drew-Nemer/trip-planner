@@ -13,6 +13,7 @@ import { CHANGED_FIELDS, differing } from "@/lib/changed-fields";
 import type { ActionResult } from "@/lib/forms";
 import { dropForm, keepForm, refillForm } from "./kept-form";
 import { announceSaved, whyNotSaved, withSignal } from "./save-failed";
+import { sendForm } from "./send-form";
 
 /**
  * What every form here does with a save: it is `pending` while it runs, and
@@ -68,7 +69,7 @@ export function useFormSave(
     startTransition(async () => {
       let result: ActionResult;
       try {
-        result = await withSignal(() => action(formData));
+        result = await withSignal(() => sendForm(action, formData));
       } catch (failure) {
         // Some saves finish by moving to another page; let those through.
         try {

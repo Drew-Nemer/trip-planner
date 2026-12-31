@@ -1,7 +1,8 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic, useRef, useTransition } from "react";
+import { savedOrBack } from "@/components/bring-back";
 import {
   type Kept,
   PanelName,
@@ -52,10 +53,22 @@ export function TodoPanel({
   const typed = useKept(isOpen);
   const today = useToday();
 
+  /** What was changed since the other phone deleted it: more than one field. */
+  const missed = useRef<Partial<Todo>>({});
+  const keep = (to: Partial<Todo>, save: () => Promise<unknown>) =>
+    savedOrBack(
+      () =>
+        save().catch((failure) => {
+          missed.current = { ...missed.current, ...to };
+          throw failure;
+        }),
+      () => restoreTodo(spaceKey, { ...savedTodo, ...missed.current }),
+    );
+
   const change = (to: TodoChanges) =>
     startTransition(async () => {
       show(to);
-      await saved(() => changeTodo(spaceKey, todo.id, to));
+      await keep(to, () => changeTodo(spaceKey, todo.id, to));
     });
 
   const remove = () =>
@@ -77,7 +90,7 @@ export function TodoPanel({
   /** With what the other person wrote in it meanwhile. */
   const keepNote: SaveWords = async (note, was) => {
     let now = note.trim();
-    const isKept = await saved(async () => {
+    const isKept = await keep({ notes: now || null }, async () => {
       now = await noteTodo(spaceKey, todo.id, note, was);
     });
     if (!isKept) return false;
@@ -103,7 +116,7 @@ export function TodoPanel({
           onSave={async (title) =>
             // There is always something to do: nothing typed leaves it as it was.
             !title.trim() ||
-            saved(() => changeTodo(spaceKey, todo.id, { title }))
+            keep({ title }, () => changeTodo(spaceKey, todo.id, { title }))
           }
         />
       }

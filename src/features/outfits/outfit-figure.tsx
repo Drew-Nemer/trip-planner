@@ -48,13 +48,15 @@ export function OutfitFigure({
       return look ? [{ look, faded: piece.faded }] : [];
     });
 
+  // The sketch lies in its box without giving it a width: Safari would make
+  // whatever holds the box 300 wide, as wide as a drawing without a size is.
   return (
     <div className="relative aspect-[240/560] h-full">
       <CroquisFigure
         looks={looks.map(({ look }) => look)}
         faded={looks.flatMap(({ faded }, place) => (faded ? [place] : []))}
         label={label}
-        className="h-full w-full"
+        className="absolute inset-0 h-full w-full"
         skin={figure?.skin}
         build={figure?.build}
         {...stylingFor(styling ?? "", figure?.hair)}
