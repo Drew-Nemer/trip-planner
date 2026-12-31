@@ -23,6 +23,8 @@ export function FirstPlan({
   from,
   until,
   gmailFor,
+  ideas,
+  ideasHref,
 }: {
   who: Traveller;
   looks: Record<string, Look>;
@@ -30,6 +32,9 @@ export function FirstPlan({
   /** The first and the last day of the trip. */
   from: string;
   until: string;
+  /** Places that wait without a day, and where they lie. */
+  ideas: number;
+  ideasHref: string;
 } & Pick<ComponentProps<typeof FirstSteps>, "gmailFor">) {
   const look = Object.values(looks).find(({ pieces }) => pieces.length > 0);
   return (
@@ -41,7 +46,20 @@ export function FirstPlan({
           Where does it start?
         </h1>
         <p className="mt-2 text-base/[1.375rem] font-semibold md:mt-3">
-          Pick one. The rest can wait.
+          {ideas === 0 ? (
+            "Pick one. The rest can wait."
+          ) : (
+            <>
+              Pick one, or start with{" "}
+              {/* As tall as a finger, without moving the line. */}
+              <Link
+                href={ideasHref}
+                className="-my-3 inline-block py-3 underline underline-offset-4"
+              >
+                {ideas === 1 ? "your idea" : `your ${ideas} ideas`}
+              </Link>
+            </>
+          )}
         </p>
       </div>
       <div className={styles.ground}>

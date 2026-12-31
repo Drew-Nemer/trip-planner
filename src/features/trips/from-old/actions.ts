@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { asTripForm } from "@/features/first-look/place";
 import { tripHome } from "@/features/navigation/trip-home";
+import { sayingIdeas } from "@/features/shelf/came-as-ideas";
 import { getSpace } from "@/features/spaces/queries";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { insertTrip } from "@/features/trips/create";
@@ -36,7 +37,7 @@ const ONCE = { ignoreDuplicates: true };
 /**
  * A new trip with what was picked from an old one: its things on the list and
  * none of them ticked. It opens on that list, or as any new trip does when
- * only places came along.
+ * only places came along, and says which of those are waiting as ideas.
  */
 export async function startFromOld(
   spaceKey: string,
@@ -63,9 +64,11 @@ export async function startFromOld(
   if (things.length > 0) {
     unwrap(await client.from("packing_items").upsert(things, ONCE));
   }
-  redirect(
-    things.length > 0
-      ? routes.packing(spaceKey, trip.id)
-      : await tripHome(spaceKey, trip),
-  );
+  const ideas = plans.filter(({ on_shelf }) => on_shelf).length;
+  if (things.length > 0) {
+    redirect(sayingIdeas(routes.packing(spaceKey, trip.id), ideas));
+  }
+  const home = await tripHome(spaceKey, trip);
+  // A trip with nothing planned points to its ideas by itself.
+  redirect(ideas < plans.length ? sayingIdeas(home, ideas) : home);
 }

@@ -6,6 +6,7 @@ import { AddPanelFor } from "@/features/add-plan/add-panel-for";
 import { ChecksPanel } from "@/features/itinerary/checks-panel";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
+import { SayIdeas } from "@/features/shelf/say-ideas";
 import { getMe } from "@/features/spaces/me";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
@@ -58,6 +59,7 @@ export async function TripFrame({
           end_date={trip.end_date}
         />
         <TripNav trip={trip} things={things} leg={leg} {...menu} />
+        <SayIdeas spaceKey={spaceKey} tripId={tripId} />
         <Suspense fallback={null}>
           <RememberPage spaceKey={spaceKey} tripId={tripId} />
         </Suspense>

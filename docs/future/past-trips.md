@@ -25,7 +25,8 @@ wants to read a whole plan again to remember one hotel.
 - `src/features/trips/from-old/`: "Or start from an old trip" on "Where to?".
   Things and bags come along until somebody says no; what was used up, left
   home, left behind or given away does not, and hotels and places are asked
-  for. Nothing arrives ticked. Old dates, times, booking numbers and costs never
+  for. All but the first hotel wait as ideas, and the new trip says so.
+  Nothing arrives ticked. Old dates, times, booking numbers and costs never
   come along. The old trip is only read.
 - `src/features/packing/pick/`: the panel things are picked in. It saves nothing,
   so other lists can use it.
