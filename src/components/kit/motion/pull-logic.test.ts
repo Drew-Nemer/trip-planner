@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pullDone, pullStart } from "./pull-logic";
+import { isSlip, pullDone, pullStart } from "./pull-logic";
 
 describe("what a finger on a panel is doing", () => {
   it("waits while the finger only trembles, as in a tap", () => {
@@ -45,5 +45,21 @@ describe("letting go of a panel", () => {
   it("lets someone think better of it", () => {
     expect(pullDone({ dy: 200, most: 210, speed: -0.5 }, 600)).toBe(false);
     expect(pullDone(slow(200, 260), 600)).toBe(false);
+  });
+});
+
+describe("a tap that slips", () => {
+  it("is still a tap when it slips a little", () => {
+    expect(isSlip({ dx: 0, most: 8, ms: 90 })).toBe(true);
+    expect(isSlip({ dx: 3, most: 11, ms: 250 })).toBe(true);
+  });
+
+  it("is none when it goes on, down or to the side", () => {
+    expect(isSlip({ dx: 0, most: 13, ms: 90 })).toBe(false);
+    expect(isSlip({ dx: 40, most: 8, ms: 90 })).toBe(false);
+  });
+
+  it("is none when the finger stays", () => {
+    expect(isSlip({ dx: 0, most: 8, ms: 900 })).toBe(false);
   });
 });
