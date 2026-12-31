@@ -207,7 +207,8 @@ function isAtHand({ action, more }: ToastItem) {
  */
 function useGoes(item: ToastItem) {
   useEffect(() => {
-    if (item.isWaiting) return;
+    // A browser takes a time without end as none: it would be gone at once.
+    if (item.isWaiting || !Number.isFinite(item.duration)) return;
     let timer: ReturnType<typeof setTimeout>;
     const wait = () => {
       clearTimeout(timer);
