@@ -29,8 +29,10 @@ import {
   removePlan,
   restorePlan,
 } from "@/features/itinerary/actions";
+import { putBackPlans } from "@/features/itinerary/change-actions";
 import {
   cameBackAs,
+  type PlanBefore,
   type PlanChange,
   settle,
 } from "@/features/itinerary/change-plan";
@@ -41,9 +43,8 @@ import { OutfitFigure } from "@/features/outfits/outfit-figure";
 import { PhotoPicker } from "@/features/photos/photo-picker";
 import { usePhoto } from "@/features/photos/use-photo";
 import { type KnownPlace, knownPlaces } from "@/features/places/known";
-import { placePlan, putBack } from "@/features/shelf/actions";
+import { placePlan } from "@/features/shelf/actions";
 import { canLeaveItsTime, LooseTimes } from "@/features/shelf/loose-times";
-import { whereOf } from "@/features/shelf/place";
 import { withLostTime } from "@/features/shelf/words";
 import { figureOf } from "@/features/spaces/avatar";
 import { WhoGoes } from "@/features/who-goes/faces";
@@ -452,14 +453,18 @@ function Front({
     );
   };
   const toIdeas = () => {
+    let before: PlanBefore = [];
     onClose();
     run(
       withLostTime(`${activity.title} is with your ideas now`, activity, {
         // An idea keeps no time.
         start_time: null,
       }),
-      () => placePlan(trip.spaceKey, activity.id, { to: "shelf" }),
-      () => putBack(trip.spaceKey, activity.trip_id, [whereOf(activity)]),
+      async () => {
+        const spot = { to: "shelf" } as const;
+        before = (await placePlan(trip.spaceKey, activity.id, spot)).undo;
+      },
+      () => putBackPlans(trip.spaceKey, before),
     );
   };
   const choices: MenuChoice[] = [

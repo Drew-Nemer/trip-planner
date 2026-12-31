@@ -3,15 +3,15 @@
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
-import { ACTIVITY_STATUS_VALUES } from "@/features/itinerary/categories";
+import { type PlanBefore, toUndo } from "@/features/itinerary/change-plan";
 import { getTripTimes } from "@/features/itinerary/check-queries";
 import { dayContext } from "@/features/itinerary/day-problems";
 import { parseQuickActivity } from "@/features/itinerary/quick-add";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import { addOnce, db, unwrap, unwrapRow } from "@/lib/db";
-import { day, id, time } from "@/lib/forms";
-import { put, type Spot, type Where, whereOf } from "./place";
+import { day, id } from "@/lib/forms";
+import { put, type Spot } from "./place";
 import { saysWhere, withLostTime } from "./words";
 
 const minute = z.number().int().min(0).max(1439);
@@ -34,36 +34,8 @@ const spots: z.ZodType<Spot> = z.discriminatedUnion("to", [
   }),
 ]);
 
-const wheres: z.ZodType<Where[]> = z
-  .array(
-    z.object({
-      id,
-      day,
-      status: z.enum(ACTIVITY_STATUS_VALUES),
-      start_time: time.nullable(),
-      end_time: time.nullable(),
-      leave_at: time.nullable(),
-      place_at: minute.nullable(),
-      on_shelf: z.boolean(),
-    }),
-  )
-  .min(1)
-  .max(100);
-
-/** What was done, in words, and what puts it back. */
-export type Placed = { words: string; undo: Where[] };
-
-async function write(
-  spaceKey: string,
-  [{ id: planId, ...where }, ...others]: Where[],
-) {
-  const plans = () => db(spaceKey).from("activities");
-  // One after the other: the first is the plan itself, the rest only order.
-  unwrapRow(await plans().update(where).eq("id", planId).select("id").single());
-  for (const { id: other, ...order } of others) {
-    unwrap(await plans().update(order).eq("id", other));
-  }
-}
+/** What was done, in words, and what to hand to `putBackPlans` to undo it. */
+export type Placed = { words: string; undo: PlanBefore };
 
 /** Puts an idea or a plan on a day, in an order, or back on the shelf. */
 export async function placePlan(
@@ -82,7 +54,20 @@ export async function placePlan(
   const { activities, known } = await getTripTimes(spaceKey, plan.trip_id);
   const changes = put(plan, spot, activities, dayContext(activities, known));
   const byId = new Map([...activities, plan].map((each) => [each.id, each]));
-  await write(spaceKey, changes);
+  const undo: PlanBefore = [];
+  // One after the other: the first is the plan itself, the rest only order.
+  for (const { id: one, ...where } of changes) {
+    const [change] = toUndo(byId.get(one) ?? plan, where);
+    if (!change?.is) continue;
+    const save = db(spaceKey)
+      .from("activities")
+      .update(change.is)
+      .eq("id", one)
+      .select("id");
+    if (one === plan.id) unwrapRow(await save.single());
+    else unwrap(await save);
+    undo.push(one === plan.id ? change : { ...change, quiet: true });
+  }
   // It is reached from another plan now, and so is the one after it.
   after(() => locateTrip(spaceKey, plan.trip_id));
   refresh();
@@ -92,18 +77,8 @@ export async function placePlan(
       plan,
       changes[0],
     ),
-    undo: changes.flatMap(({ id }) => {
-      const was = byId.get(id);
-      return was ? [whereOf(was)] : [];
-    }),
+    undo,
   };
-}
-
-/** Undo for `placePlan`: everything back where it was. */
-export async function putBack(spaceKey: string, tripId: string, was: Where[]) {
-  await write(spaceKey, wheres.parse(was));
-  after(() => locateTrip(spaceKey, id.parse(tripId)));
-  refresh();
 }
 
 /** Writes down things to do, one on each line, without asking when. */

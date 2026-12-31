@@ -40,6 +40,7 @@ const dinner: PlanFields = {
   goers: null,
   place_at: null,
   skipped_from: null,
+  on_shelf: false,
 };
 const stay: PlanFields = {
   ...dinner,

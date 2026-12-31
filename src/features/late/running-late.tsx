@@ -136,7 +136,7 @@ function HowLate({
         skip && `${skip.title} waits with your ideas.`,
         moves.length > 0 && movedWords(moves, moved),
       ];
-      const undo = () => undoLateDay(spaceKey, tripId, back, was);
+      const undo = () => undoLateDay(spaceKey, back, was);
       toast(
         says.filter(Boolean).join(" "),
         back.length + was.length > 0

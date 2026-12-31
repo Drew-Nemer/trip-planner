@@ -264,7 +264,8 @@ export async function putBackPlans(
   let tripId: string | null = null;
   for (const [planId, changes] of plans) {
     const back = await putBackOne(spaceKey, planId, changes);
-    if (back.stays) stays.push(back.stays);
+    const isQuiet = changes.every(({ quiet }) => quiet);
+    if (back.stays && !isQuiet) stays.push(back.stays);
     tripId = back.tripId ?? tripId;
   }
   const moved = tripId;

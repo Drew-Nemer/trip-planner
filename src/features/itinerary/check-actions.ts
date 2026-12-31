@@ -7,6 +7,7 @@ import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap } from "@/lib/db";
 import { day, id, time } from "@/lib/forms";
+import type { PutBack } from "@/lib/stays";
 import type { PlanSlot } from "./slots";
 
 const slot: z.ZodType<PlanSlot> = z.object({
@@ -60,7 +61,7 @@ async function retime(
 /**
  * Gives a plan other times, as long as it still has the ones the suggestion
  * was made for. Returns false, and changes nothing, when somebody has moved
- * it since. Undo is the same call with the two the other way round.
+ * it since.
  */
 export async function setPlanTimes(
   spaceKey: string,
@@ -73,6 +74,18 @@ export async function setPlanTimes(
   if (tripId) after(() => locateTrip(spaceKey, tripId));
   refresh();
   return tripId !== null;
+}
+
+/** Undo for `setPlanTimes`, with the same times. Says so when it can't. */
+export async function undoPlanTimes(
+  spaceKey: string,
+  planId: string,
+  from: PlanSlot,
+  to: PlanSlot,
+): Promise<PutBack> {
+  const isBack = await setPlanTimes(spaceKey, planId, to, from);
+  const stays = "That plan has changed since, so it stays as it is now";
+  return { stays: isBack ? null : stays };
 }
 
 /** The most plans that move together: more than a day ever holds. */
