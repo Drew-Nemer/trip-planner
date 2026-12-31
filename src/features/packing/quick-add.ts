@@ -13,6 +13,7 @@ import {
   partSpoken,
   withoutTalk,
 } from "./dictated";
+import { eachOne } from "./each-one";
 import { isKnownName, isKnownThing, plain } from "./words";
 
 export type QuickItem = { name: string; quantity: number };
@@ -174,7 +175,7 @@ function partAtAnd(line: string, stillTyping: boolean): string[] {
 
 /** Every thing on a line with its brands held together, commas between them. */
 function parted(line: string, stillTyping = false): string {
-  const pieces = partSpoken(line).split(/([,;\n]+)/);
+  const pieces = partSpoken(eachOne(line)).split(/([,;\n]+)/);
   return pieces
     .map((piece, at) =>
       partAtAnd(piece, stillTyping && at === pieces.length - 1).join(", "),

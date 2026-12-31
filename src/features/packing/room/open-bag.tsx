@@ -191,7 +191,11 @@ export function OpenBag({
       : items
           .filter((item) => waitsFor(bag, [lay(item)], bags).length > 0)
           .filter((item) => !pile || pile.kinds.includes(pileOf(item)))
-          .sort(byWhatItIs);
+          // What is ticked already only needs a bag, so it comes last.
+          .sort(
+            (a, b) =>
+              Number(lay(a).packed) - Number(lay(b).packed) || byWhatItIs(a, b),
+          );
   const loose = looseOf((item) => item);
   // One that is ticked already is no more to pack. It only has no bag.
   const toPack = loose.filter((item) => !item.packed);
@@ -221,6 +225,8 @@ export function OpenBag({
         "max-lg:w-17!",
         LONG_WORD.test(item.name) &&
           "tracking-tight hyphens-auto max-lg:text-[11px]!",
+        // As on the page of all bags: packed, and only its bag is open.
+        item.packed && "line-through *:first:opacity-40",
       )}
     >
       <Drawn item={item} />
@@ -252,6 +258,7 @@ export function OpenBag({
           }
         >
           {shelfFace(item, goesIn)}
+          {item.packed && <span className="sr-only">packed, no bag yet</span>}
           {leftBehind.has(item.id) && (
             <span className="block max-w-17 text-center text-[11px] leading-3.5 text-muted-foreground lg:max-w-none">
               Left at home?
