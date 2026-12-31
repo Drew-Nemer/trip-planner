@@ -230,6 +230,11 @@ export type PackingItem = {
   /** Got on the trip: only on the list for going home. */
   home_only: boolean;
   created_at: string;
+  /**
+   * Not saved: they have it on when they leave, so nobody packs it. Read
+   * through `isToPack`. `listPackingItems` says it, from the outfits.
+   */
+  wearing?: true;
 };
 
 /** A bag the household owns. It lives on between trips. */

@@ -49,6 +49,9 @@ export function WornTiles({
     room.wearing.filter((piece) => piece.slot === slot),
   );
   const words = kindNames(pieces);
+  const wornThere = new Set(
+    room.closet.flatMap(({ id, wearing }) => (wearing ? [id] : [])),
+  );
 
   return (
     <section
@@ -76,7 +79,10 @@ export function WornTiles({
       </PieceTile>
       {pieces.map((piece) => {
         const Icon = iconFor(piece.name, SLOT_ICONS[piece.slot]);
-        const packed = room.packed.includes(piece.id);
+        // Of what is on her when they leave there is nothing to say.
+        const packed = wornThere.has(piece.id)
+          ? undefined
+          : room.packed.includes(piece.id);
         const label = pieceLabel(piece.name, packed);
         return (
           <DragPiece
@@ -85,7 +91,7 @@ export function WornTiles({
             type={tileKind(piece.id)}
             axis="y"
             // Locked, all that is left to do with a piece is to pack it.
-            onTug={room.locked && packed ? room.refuse : undefined}
+            onTug={room.locked && packed !== false ? room.refuse : undefined}
             aria-label={room.locked ? label : `${label}. Change it`}
             aria-pressed={piece.id === room.chosen?.id}
             onActivate={() => room.pick(piece.id)}

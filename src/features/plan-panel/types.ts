@@ -62,7 +62,7 @@ export type OpenablePlan = {
 };
 
 export type LookPiece = WornPiece &
-  Pick<PackingItem, "packed" | "packed_at"> & {
+  Pick<PackingItem, "packed" | "packed_at" | "wearing"> & {
     /** Only for one in no bag: all of it, to put it in one when it is packed. */
     loose?: PackingItem;
   };

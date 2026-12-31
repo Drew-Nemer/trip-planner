@@ -1,5 +1,7 @@
 /** What she says of things: to pack, packed, taken out, left at home, bought. */
+
 import { forWhom } from "@/features/packing/gift";
+import { isToPack } from "@/features/packing/leg";
 import { parseQuickAdd, withCommas } from "@/features/packing/quick-add";
 import { guessBag } from "@/features/packing/room/where";
 import { nameKey } from "@/features/packing/words";
@@ -137,7 +139,7 @@ function allPacked(
   said: string,
   { things }: Facts,
 ) {
-  const open = items.filter(({ packed }) => !packed);
+  const open = items.filter(isToPack);
   if (!bag) return open.length > 0 ? open : "Everything is packed already.";
   const isInside = ({ bag_id }: PackingItem) => bag_id === bag.id;
   const inside = open.filter(isInside);

@@ -15,6 +15,7 @@ import { RunningLateFor } from "@/features/late/running-late-for";
 import { tripMenu } from "@/features/navigation/queries";
 import { NextLineFor } from "@/features/next-step/next-line-for";
 import { buildOutfitViews, getOutfitLinks } from "@/features/outfits/queries";
+import { isToPack } from "@/features/packing/leg";
 import { listPackingItems } from "@/features/packing/queries";
 import { landOn, landsOf } from "@/features/pictures/lands";
 import { problemOf, rowWords } from "@/features/plan-panel/problems";
@@ -163,7 +164,7 @@ export async function DayList({
     const away = today ? daysBetween(today, plan.day) : null;
     if (away === null || away < 0 || away > PACK_WITHIN) return [];
     return pickedFor(plan).flatMap(
-      (id) => looks[id]?.bag.filter(({ packed }) => !packed) ?? [],
+      (id) => looks[id]?.bag.filter(isToPack) ?? [],
     );
   };
   const goersOf = goersIn(people, outfits);
