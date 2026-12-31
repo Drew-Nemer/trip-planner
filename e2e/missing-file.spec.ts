@@ -5,9 +5,9 @@ import { Newcomer } from "./newcomer";
 test.use({ serviceWorkers: "block" });
 
 test("a page that misses a script opens again by itself", async ({ page }) => {
-  const ivy = new Newcomer(page);
-  await ivy.startTrip("Lisbon");
-  const script = await page.locator("script#_R_").getAttribute("src");
+  // The very first page: Safari doesn't ask twice for a script it has had.
+  const start = await (await page.request.get("/")).text();
+  const script = /src="([^"]+)" id="_R_"/.exec(start)?.[1];
   let asked = 0;
   await page.route(
     (url) => url.pathname === script,
@@ -16,7 +16,10 @@ test("a page that misses a script opens again by itself", async ({ page }) => {
       return asked === 1 ? route.abort() : route.continue();
     },
   );
-  await page.goto(page.url(), { waitUntil: "commit" });
+  await page.goto("/", { waitUntil: "commit" });
   await expect.poll(() => asked).toBeGreaterThan(1);
-  await ivy.openAddPanel();
+  await new Newcomer(page).tap("Start planning");
+  await expect(
+    page.getByRole("heading", { name: "This is you" }),
+  ).toBeVisible();
 });
