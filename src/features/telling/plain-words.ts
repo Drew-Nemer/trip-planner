@@ -26,10 +26,43 @@ function withDressed(text: string): Turned {
   return { plain, turns };
 }
 
+/** What is said of all of it, right before what stays out. */
+const ALL_IS =
+  "\\b(?:everything|all(?: of it)?|the rest|packed(?: up)?|packing|done|ready|in|already|now|bag|(?:suit)?case|carry[- ]?on|backpack|tote|purse|duffel|trunk)";
+/** Words that say when or where: "all packed, bar at nine" is a bar. */
+const NO_THING =
+  "(?:at|with|for|in|on|by|near|and|or|then|is|was|opens?|tonight|today|tomorrow|later|after|before|this|that|crawl|hop|hopping|tour|food|\\w+day|\\d\\S*)\\b";
+const BAR = new RegExp(
+  `(${ALL_IS})(?:([.,;]?) bar(?:ring)?(?= (?:the|my|our|his|her|their|these|those)\\s)|(,?) bar(?:ring)?(?= (?!${NO_THING})\\S+(?: (?!${NO_THING})\\S+)?(?:\\s*(?:[.,;!]|$)| (?:and|but|so) (?:we|i|let['’]s)\\b)))`,
+  "gi",
+);
+const OF_ALL =
+  /\b(?:everything|all|the rest|packing|(?:i|we)(?:['’](?:m|re)| am| are) packed)\b/i;
+
+/** "Everything's packed bar the kite": no reader knows that word for it. */
+function withExcept(text: string): Turned {
+  const turns: Turn[] = [];
+  const plain = text.replace(
+    BAR,
+    (all: string, before: string, stop = "", comma = "", ...at: unknown[]) => {
+      const from = at.find((one) => typeof one === "number") ?? 0;
+      if (!OF_ALL.test(text.slice(0, from + before.length))) return all;
+      const to = `${before}${stop || comma} except`;
+      turns.push({ from: all, to });
+      return to;
+    },
+  );
+  return { plain, turns };
+}
+
 export function inPlainWords(spoken: string, isOn?: IsOn): Turned {
+  const but = withExcept(spoken);
   // "Finish packing but leave the kite out" is heard as a whole.
-  const packed = withNotPacked(asAllPacked(spoken));
+  const packed = withNotPacked(asAllPacked(but.plain));
   const swapped = withSwaps(packed.plain, isOn);
   const { plain, turns } = withDressed(swapped.plain);
-  return { plain, turns: [...packed.turns, ...swapped.turns, ...turns] };
+  return {
+    plain,
+    turns: [...but.turns, ...packed.turns, ...swapped.turns, ...turns],
+  };
 }

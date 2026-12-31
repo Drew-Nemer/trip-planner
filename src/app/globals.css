@@ -910,6 +910,12 @@
   }
 }
 
+/* The frame a popover is placed with is as big as the popover, and would catch
+   the taps that one lets through. */
+[data-radix-popper-content-wrapper]:has(> [data-goes-through]) {
+  pointer-events: none;
+}
+
 /* A panel: a card that floats clear of the edges, over the page it belongs to.
    At the bottom of a phone, in the middle of a tablet, and under the right end
    of the bar on a computer, where the page stays in plain sight beside it. */

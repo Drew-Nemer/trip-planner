@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearOf, reachOf } from "./toast-place";
+import { clearOf, reachOf, under } from "./toast-place";
 
 // On a phone the head of the page is 76 down, and the notice 58 high.
 const notice = { top: 76, height: 58 };
@@ -27,5 +27,17 @@ describe("reachOf", () => {
 
   it("goes by the highest of the parts above the menu", () => {
     expect(reachOf([600, 512, 600], 844)).toBe(332);
+  });
+});
+
+describe("under", () => {
+  it("stands below the line to type in at the top of a list", () => {
+    expect(under({ top: 87, bottom: 147 }, notice)).toBe(153);
+    expect(under({ top: 60, bottom: 120 }, notice)).toBe(126);
+  });
+
+  it("stays at the head once that line is scrolled away", () => {
+    expect(under({ top: -40, bottom: 20 }, notice)).toBeNull();
+    expect(under({ top: 180, bottom: 240 }, notice)).toBeNull();
   });
 });

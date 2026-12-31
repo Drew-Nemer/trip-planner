@@ -206,8 +206,20 @@ describe("which day several plans are on", () => {
     ["Friday drive up Saturday ski", false],
     ["Breakfast at 9 lunch at 12:30 and dinner at 7 on Saturday", false],
     ["Move dinner to 8 and cancel the spa", false],
+    ["Pottery at 10 Saturday and lunch at 1", false],
+    ["Pottery at 10 this Saturday and lunch at 1", false],
+    ["Our train leaves at 9 AM Saturday morning and lunch is at 1", false],
+    ["Pottery at 10 and lunch at 1", true],
+    ["Pottery at 10 then on Saturday lunch at 1", true],
   ])("%s", (said, isOpen) => {
     expect(leavesDayOpen(said, around)).toBe(isOpen);
+  });
+
+  it("is the day that was said behind the hour, for both", () => {
+    expect(plans("Pottery at 10 AM Saturday and lunch at 1 PM")).toEqual([
+      "Sat 10 AM Pottery",
+      "Sat 1 PM Lunch",
+    ]);
   });
 
   it("asks when breakfast is told after dinner, once for all after it", () => {

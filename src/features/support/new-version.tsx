@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useConnected, useOutdated } from "@/components/connection";
 import { frost } from "@/components/kit/day";
+import { currentToast, subscribeToasts } from "@/components/kit/toast-store";
 import { cn } from "@/lib/utils";
 import { ticket } from "./objects";
 import { isSavedCopy, latestHref } from "./saved-copy";
@@ -12,13 +13,14 @@ import { useSaving } from "./use-saving";
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
 /**
- * Whether anything is being saved, open or half typed, which a reload would
- * lose. The fields can't tell this themselves: React also moves a field's
+ * Whether anything is being saved, open, half typed or can still be undone,
+ * which a reload would lose. The fields can't tell this themselves: React also moves a field's
  * starting value along while someone types.
  */
 function busy(typedIn: Set<Field>): boolean {
   if (isSaving()) return true;
   if (document.querySelector("dialog[open]")) return true;
+  if (currentToast()?.action) return true;
   return [...typedIn].some(
     (field) => field.isConnected && field.offsetParent && field.value !== "",
   );
@@ -39,6 +41,7 @@ function loadNewest() {
  * Says that a newer version of the app is ready, and waits for a tap. The
  * page never reloads under her fingers. Only when the app comes back from
  * the background, with nothing half typed, does it take the new one quietly.
+ * It lies where Undo comes up, so it lets the notice with that go first.
  */
 export function NewVersion() {
   const outdated = useOutdated();
@@ -46,6 +49,11 @@ export function NewVersion() {
   const [later, setLater] = useState(false);
   const [loading, setLoading] = useState(false);
   const saving = useSaving();
+  const isTold = useSyncExternalStore(
+    subscribeToasts,
+    () => currentToast() !== null,
+    () => false,
+  );
 
   const typedIn = useRef(new Set<Field>());
 
@@ -72,7 +80,7 @@ export function NewVersion() {
     return () => document.removeEventListener("visibilitychange", returned);
   }, [outdated]);
 
-  if (!outdated || !online || later) return null;
+  if (!outdated || !online || later || isTold) return null;
   return (
     <output
       className={cn(

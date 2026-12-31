@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { freeOfNotice } from "@/components/kit/toast-place";
 import {
   Popover,
   PopoverAnchor,
@@ -50,6 +51,8 @@ function Question({ asking, people }: { asking: Asking; people: Person[] }) {
   const { answer, edit, selecting } = usePacking();
   const tap = useTap();
   const [goesThrough, setGoesThrough] = useState(true);
+  // What was packed just before may still be said, with its Undo.
+  const [edges] = useState(() => freeOfNotice(10));
   useEffect(() => {
     const stop = setTimeout(() => setGoesThrough(false), GOES_THROUGH_MS);
     return () => clearTimeout(stop);
@@ -75,9 +78,10 @@ function Question({ asking, people }: { asking: Asking; people: Person[] }) {
       <PopoverContent
         aria-label={question}
         sideOffset={8}
-        collisionPadding={10}
+        collisionPadding={edges}
         // Tapping things in does not put a phone's keyboard away.
         data-adding
+        data-goes-through={goesThrough ? "" : undefined}
         style={goesThrough ? { pointerEvents: "none" } : undefined}
         className="max-h-(--radix-popover-content-available-height) w-74 max-w-[calc(100vw-1.25rem)] overflow-y-auto rounded-[22px] p-3"
         onOpenAutoFocus={(event) => {

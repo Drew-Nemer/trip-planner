@@ -23,6 +23,13 @@ describe("toast", () => {
     expect(currentToast()?.text).toBe("Socks packed");
   });
 
+  it("moves in only when none is up, and else changes its words", () => {
+    toast("Passport packed");
+    expect(currentToast()?.takesOver).toBe(false);
+    toast("Socks packed");
+    expect(currentToast()?.takesOver).toBe(true);
+  });
+
   it("stays as long as it takes to read, or as long as it is told", () => {
     toast("Link copied");
     expect(currentToast()?.duration).toBe(TOAST_MS);
