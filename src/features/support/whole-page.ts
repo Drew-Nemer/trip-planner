@@ -8,7 +8,10 @@ type Page = Pick<
   | "location"
   | "document"
   | "navigator"
+  | "performance"
 > & {
+  /** What the server sent for the app, until the app has read it. */
+  __next_f?: unknown[];
   navigation?: Pick<EventTarget, "addEventListener">;
   MutationObserver: typeof MutationObserver;
 };
@@ -71,6 +74,12 @@ export function openWhole(page: Page) {
     }
   };
 
+  const PARTS = "script[async][src], link[rel=stylesheet]";
+  const lacksAPart = () => {
+    if (hasFailed) return;
+    hasFailed = true;
+    page.setTimeout(() => openAgain(() => !isLeaving, "slow"), 1000);
+  };
   page.addEventListener(
     "error",
     ({ target }) => {
@@ -78,15 +87,30 @@ export function openWhole(page: Page) {
       // ways to do without, and somebody may be typing by then.
       const isPart =
         page.document.readyState !== "complete" &&
-        (target as Partial<Element> | null)?.matches?.(
-          "script[async][src], link[rel=stylesheet]",
-        );
-      if (!isPart || hasFailed) return;
-      hasFailed = true;
-      page.setTimeout(() => openAgain(() => !isLeaving, "slow"), 1000);
+        (target as Partial<Element> | null)?.matches?.(PARTS);
+      if (isPart) lacksAPart();
     },
     true,
   );
+  // On a slow phone a file may have failed before anybody listened here. Now
+  // that each has come or failed, what was sent for the app still lies there
+  // if the app never started, and some browsers know how each file went. One
+  // that gives no file a 200 doesn't know.
+  page.addEventListener("load", () => {
+    const parts = [...page.document.querySelectorAll(PARTS)];
+    const answers = parts.map((part) => {
+      const { src, href } = part as Partial<
+        HTMLScriptElement & HTMLLinkElement
+      >;
+      const tries = page.performance.getEntriesByName(src ?? href ?? "");
+      return (tries as PerformanceResourceTiming[]).at(-1)?.responseStatus;
+    });
+    const isLost = (answer = 200) => answer === 0 || answer >= 400;
+    const knows = answers.includes(200);
+    if (page.__next_f?.length || (knows && answers.some(isLost))) {
+      lacksAPart();
+    }
+  });
 
   // The server may send the same mark on a page that is still empty, and that
   // one the app fills in itself.

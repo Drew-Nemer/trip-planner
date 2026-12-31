@@ -17,10 +17,13 @@ function tab() {
     const listen = (name: string, then: (event: unknown) => void) =>
       heard.set(name, then);
     let isBroken = wasBroken;
+    let answers: (number | undefined)[] = [];
     const document = {
       readyState: "loading",
       querySelector: () => (isBroken ? {} : null),
+      querySelectorAll: () => answers.map((_, at) => ({ src: String(at) })),
     };
+    const unread: unknown[] = ["for the app"];
     let changed = () => {};
     openWhole({
       addEventListener: listen,
@@ -32,6 +35,11 @@ function tab() {
       },
       location: { reload },
       document,
+      __next_f: unread,
+      performance: {
+        getEntriesByName: (at: string) =>
+          at in answers ? [{ responseStatus: answers[Number(at)] }] : [],
+      },
       navigator: { serviceWorker: { controller: { postMessage: told } } },
       navigation: { addEventListener: listen },
       MutationObserver: class {
@@ -51,7 +59,13 @@ function tab() {
       changed();
     };
     const hears = (name: string) => heard.get(name);
-    return { document, fails, breaks, hears };
+    /** Everything has come or failed. Says what each file was answered with. */
+    const loads = (said: typeof answers, hasStarted = true) => {
+      answers = said;
+      if (hasStarted) unread.length = 0;
+      heard.get("load")?.({});
+    };
+    return { document, fails, breaks, hears, loads };
   };
   return { open, reload, told, sending };
 }
@@ -64,6 +78,20 @@ test("a page that misses a script opens again, once for all of them", () => {
   vi.advanceTimersByTime(5000);
   expect(reload).toHaveBeenCalledTimes(1);
   expect(told).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["cut off", [200, 0, 200], true, 1],
+  ["not found", [200, 404, 200], true, 1],
+  ["the app never started, and the browser tells nothing", [], false, 1],
+  ["all of it came", [200, 200, 200], true, 0],
+  ["a browser that doesn't tell", [undefined, undefined], true, 0],
+  ["a browser that calls everything nothing", [0, 0, 0], true, 0],
+])("a file that failed before anybody listened: %s", (_, answers, hasStarted, times) => {
+  const { open, reload } = tab();
+  open().loads(answers, hasStarted);
+  vi.advanceTimersByTime(5000);
+  expect(reload).toHaveBeenCalledTimes(times);
 });
 
 test("the second time it asks for the copy, and then it stops", () => {

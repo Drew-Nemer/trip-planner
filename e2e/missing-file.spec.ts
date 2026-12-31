@@ -1,28 +1,50 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { Newcomer } from "./newcomer";
 
 // The offline helper asks for files itself, out of sight of the test.
 test.use({ serviceWorkers: "block" });
 
-test("a page that misses a script opens again by itself", async ({ page }) => {
-  // The very first page: Safari doesn't ask twice for a script it has had.
-  const start = await (await page.request.get("/")).text();
-  const script = /src="([^"]+)" id="_R_"/.exec(start)?.[1];
-  let asked = 0;
-  await page.route(
-    (url) => url.pathname === script,
-    (route) => {
-      asked += 1;
-      return asked === 1 ? route.abort() : route.continue();
-    },
+/** How often a page of this tab opened again by itself. */
+const openedAgain = (page: Page) =>
+  page.evaluate(
+    () => JSON.parse(sessionStorage.getItem("opened-again") ?? "[]").length,
   );
-  await page.goto("/", { waitUntil: "commit" });
-  await expect.poll(() => asked).toBeGreaterThan(1);
-  await new Newcomer(page).tap("Start planning");
-  await expect(
-    page.getByRole("heading", { name: "This is you" }),
-  ).toBeVisible();
-});
+
+for (const isLate of [false, true]) {
+  test(`a page that misses a script opens again by itself${isLate ? ", also when it failed before anybody listened" : ""}`, async ({
+    page,
+  }) => {
+    if (isLate) {
+      await page.addInitScript(() => {
+        const listen = window.addEventListener.bind(window) as (
+          ...how: unknown[]
+        ) => void;
+        window.addEventListener = (...how: unknown[]) => {
+          if (how[0] !== "error") listen(...how);
+        };
+      });
+    }
+    // The very first page: Safari doesn't ask twice for a script it has had.
+    const start = await (await page.request.get("/")).text();
+    const script = /src="([^"]+)" id="_R_"/.exec(start)?.[1];
+    let asked = 0;
+    await page.route(
+      (url) => url.pathname === script,
+      (route) => {
+        asked += 1;
+        return asked === 1 ? route.abort() : route.continue();
+      },
+    );
+    await page.goto("/", { waitUntil: "commit" });
+    await expect.poll(() => asked).toBeGreaterThan(1);
+    await new Newcomer(page).tap("Start planning");
+    await expect(
+      page.getByRole("heading", { name: "This is you" }),
+    ).toBeVisible();
+    // Whole now, so it stays.
+    expect(await openedAgain(page)).toBe(1);
+  });
+}
 
 test("a page that broke opens again by itself", async ({ page }) => {
   // Next writes the address down as soon as a page is there. When that goes
