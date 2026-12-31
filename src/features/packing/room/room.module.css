@@ -876,8 +876,9 @@ html[data-keyboard] .sortLink {
   font-weight: 700;
 }
 /* "All", and beside it the names of the groups in a row to swipe. It stays
-   under the strip while the things go by below, and gets a surface once they
-   do. */
+   under the strip while the things go by below. Once they do it gets a surface
+   that reaches up behind the strip and the clock, so that nothing shows there
+   in pieces. */
 .names {
   position: sticky;
   z-index: 8;
@@ -909,18 +910,27 @@ html[data-keyboard] .sortLink {
 .names > ul > li {
   flex: none;
 }
-.names[data-over] {
+.names::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--stays)) calc(50% - 50vw) 0;
   background: #fbf6eb;
   box-shadow: 0 0.375rem 0.75rem -0.5rem rgb(60 40 20 / 0.35);
+  visibility: hidden;
+}
+.names[data-over]::before {
+  visibility: visible;
 }
 /* As far above the row as it stays from the top, so it leaves the screen just
-   when the row begins to stay. */
+   when the row begins to stay. Scrolled to, it is a pixel past that. */
 .namesStart {
   position: relative;
 }
 .namesStart > span {
   position: absolute;
   top: calc(1.125rem - var(--frame-top) - 0.25rem);
+  scroll-margin-top: -1px;
   width: 1px;
   height: 1px;
 }
