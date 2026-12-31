@@ -17,7 +17,7 @@ import { LEFT } from "../drop";
 import { filterByWho, inNoBag, layOnBed, type Pile, progress } from "../group";
 import type { HeadingKey } from "../headings";
 import { usePacking } from "../selection";
-import { withAmount } from "../typing";
+import { isDraft, withAmount } from "../typing";
 import { WORN } from "../wearing";
 import { useAdding } from "./adding";
 import { GroupNames, toFirst } from "./group-names";
@@ -294,7 +294,10 @@ function Loose({
   const by = Math.min(1, LARGEST.w / w, LARGEST.h / h);
   const name = withAmount(item);
   return (
-    <HoldToEdit onEdit={onEdit} className={styles.loose}>
+    <HoldToEdit
+      onEdit={onEdit}
+      className={cn(styles.loose, isDraft(item.id) && "pointer-events-none")}
+    >
       <DragPiece
         id={item.id}
         type={LEFT}

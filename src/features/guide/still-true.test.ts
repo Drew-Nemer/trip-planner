@@ -62,6 +62,7 @@ const NAMES = [
   "Mark them packed too",
   "Add a bag",
   "Left to pack",
+  "Wearing it there",
   "Pack to go home",
   "Pack up",
   "The rest is packed",

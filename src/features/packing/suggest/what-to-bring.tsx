@@ -63,6 +63,7 @@ function Opened({ facts: reading, people, typing, onClose }: Props) {
   return (
     <SheetPanel
       title={facts ? headingFor(facts) : "What to bring"}
+      isLong
       onClose={onClose}
     >
       <div className="-mt-2 mb-4 grid gap-3">
@@ -90,11 +91,11 @@ function Opened({ facts: reading, people, typing, onClose }: Props) {
           turnedDown={turnedDown}
           onAdd={(one) => typing.add(one.typed, { shared: one.shared })}
           onAddMany={addMany}
-          onAddRest={async (some) => {
-            const worked = await addMany(some);
-            if (worked) onClose();
-            return worked;
+          onAddRest={(some) => {
+            onClose();
+            return addMany(some);
           }}
+          onDone={onClose}
           onTurn={turn}
         />
       ) : (

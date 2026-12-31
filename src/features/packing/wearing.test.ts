@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { isWearing, wornThere } from "./wearing";
+import { describe, expect, it, vi } from "vitest";
+import { leftToPack, looksOf } from "@/features/board/stops";
+import { packingState } from "@/features/outfits/looks";
+import type { OutfitView } from "@/features/outfits/queries";
+import type { PackingItem } from "@/lib/database.types";
+import { isToPack } from "./leg";
+import { isWearing, withWearing, wornThere } from "./wearing";
+
+vi.mock("server-only", () => ({}));
 
 type Args = Parameters<typeof wornThere>;
 type Plan = Args[1][number];
@@ -145,5 +152,54 @@ describe("isWearing", () => {
 
   it("leaves two of a thing to pack: nobody wears both", () => {
     expect(isWearing({ ...parka, quantity: 2 }, worn)).toBe(false);
+  });
+});
+
+describe("what is left to pack", () => {
+  const thing = (id: string, over: Partial<PackingItem> = {}) =>
+    ({
+      id,
+      name: id,
+      category: "clothing",
+      quantity: 1,
+      packed: false,
+      packed_at: null,
+      bag_id: null,
+      slot: null,
+      look: null,
+      ...over,
+    }) as PackingItem;
+  const outfit = (pieces: PackingItem[]) =>
+    ({
+      id: "look",
+      name: "Look",
+      pieces,
+      looks: [pieces],
+      chosen_choice: null,
+      choice_count: 1,
+      styling: null,
+    }) as unknown as OutfitView;
+  /** As the list, the path and Outfits each count it. */
+  const counts = (pieces: PackingItem[]) => {
+    const look = outfit(pieces);
+    return [
+      pieces.filter(isToPack).length,
+      leftToPack(looksOf([look], () => "").look, 0),
+      packingState(look).left,
+    ];
+  };
+
+  it("is the same number everywhere, without what is worn there", () => {
+    const [coat, scarf] = [thing("Parka"), thing("Scarf")];
+    expect(counts([coat, scarf])).toEqual([2, 2, 2]);
+    const marked = withWearing([coat, scarf], new Set(["Parka"]));
+    expect(counts(marked)).toEqual([1, 1, 1]);
+  });
+
+  it("says so of a look that is worn there, and Packed of one in the bag", () => {
+    const worn = withWearing([thing("Parka")], new Set(["Parka"]));
+    expect(packingState(outfit(worn)).text).toBe("Wearing it there");
+    const packed = [thing("Parka", { packed: true })];
+    expect(packingState(outfit(packed)).text).toBe("Packed");
   });
 });

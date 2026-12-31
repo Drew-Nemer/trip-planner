@@ -1,5 +1,5 @@
 import { forgetSpaces, WAYS_BACK } from "@/components/resume-link";
-import { outboxesWaiting, sendOutboxes } from "./outboxes";
+import { outboxesWaiting, sendOutboxes, staysWaiting } from "./outboxes";
 import { householdsWithTicks, sendTicks, ticksAt, ticksOf } from "./tick-store";
 import { waitingIn } from "./ticks";
 
@@ -31,11 +31,11 @@ const whatStays = (names: string[]) => [
   ...names.filter((name) => name.startsWith("reminders:")),
   ...WAYS_BACK,
   // Ticks the app never got. They name nothing, and go out once these trips
-  // are opened here again.
+  // are opened here again. A new name for a thing does, so it doesn't stay.
   ...householdsWithTicks()
     .filter((spaceKey) => waitingIn(ticksOf(spaceKey)).length > 0)
     .map(ticksAt),
-  ...outboxesWaiting().map(({ storedAt }) => storedAt),
+  ...staysWaiting(),
 ];
 
 /**
