@@ -23,3 +23,23 @@ test("a page that misses a script opens again by itself", async ({ page }) => {
     page.getByRole("heading", { name: "This is you" }),
   ).toBeVisible();
 });
+
+test("a page that broke opens again by itself", async ({ page }) => {
+  // Next writes the address down as soon as a page is there. When that goes
+  // wrong, nothing is left to catch it but Next's own last page.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("broke")) return;
+    history.replaceState = () => {
+      sessionStorage.setItem("broke", "yes");
+      throw new Error("Only this once");
+    };
+  });
+  const broken = page.getByText("This page couldn’t load");
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(broken).toBeVisible();
+  await expect(broken).toBeHidden();
+  await new Newcomer(page).tap("Start planning");
+  await expect(
+    page.getByRole("heading", { name: "This is you" }),
+  ).toBeVisible();
+});

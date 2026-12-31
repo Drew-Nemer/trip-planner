@@ -1301,7 +1301,11 @@ export function TripPath({
                         </div>
                       ),
                   )}
-                  <div ref={keep(`plate-${index}`)} className={styles.at}>
+                  <div
+                    ref={keep(`plate-${index}`)}
+                    data-open-plan={stop.plan.id}
+                    className={styles.at}
+                  >
                     {/* The picture says the same to a keyboard or a reader. */}
                     <button
                       type="button"
@@ -1463,6 +1467,7 @@ export function TripPath({
                 const image = (spot?.ride ?? spot?.building)?.image;
                 return {
                   id: stop.id,
+                  planId: stop.plan.id,
                   name: stop.name,
                   hour: stop.time
                     ? formatTime(stop.time)

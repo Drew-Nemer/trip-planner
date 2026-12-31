@@ -14,6 +14,8 @@ import { PANEL_TITLE } from "@/components/kit/small-panel";
 import { dismissToast, toast } from "@/components/kit/toast-store";
 import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
+import { areaUnder } from "@/features/navigation/area-under";
+import { cn } from "@/lib/utils";
 import { watchTyping } from "./unsaved";
 import { useKeysFirst } from "./use-keys-first";
 import { hasClosed, useModal } from "./use-modal";
@@ -130,10 +132,13 @@ export function Sheet({
 export function SheetPanel({
   title,
   isOpen,
+  isLong = false,
   onClose,
   children,
 }: {
   title: string;
+  /** Goes on for several screens, so its title and cross stay in sight. */
+  isLong?: boolean;
   /** From `usePanel`: out of sight while false, with everything in it kept. */
   isOpen?: boolean;
   /** Told whether something typed is waiting in it to be saved. */
@@ -187,11 +192,20 @@ export function SheetPanel({
       onClick={(event) => {
         // A click on the dialog element itself is a click on the backdrop.
         if (event.target !== dialog.current || keys.wereUp()) return;
+        const area = areaUnder(event);
         leave();
+        // Not while it asks about what was typed.
+        if (!event.currentTarget.open) area?.click();
       }}
     >
       <div className="p-5 sm:p-6">
-        <header className="mb-4 flex items-center justify-between gap-4">
+        <header
+          className={cn(
+            "mb-4 flex items-center justify-between gap-4",
+            isLong &&
+              "sticky top-0 z-10 -mx-5 -mt-5 bg-card px-5 pt-5 pb-2 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6",
+          )}
+        >
           <h2 id={name} className={PANEL_TITLE}>
             {title}
           </h2>

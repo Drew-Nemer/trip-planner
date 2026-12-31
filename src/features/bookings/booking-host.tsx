@@ -9,6 +9,7 @@ import {
 } from "react";
 import { hasClosed, useModal } from "@/components/use-modal";
 import type { Now } from "@/components/use-now";
+import { areaUnder } from "@/features/navigation/area-under";
 import { useOpenPlan } from "@/features/plan-panel/panel-host";
 import type { Ticket } from "./booking-ticket";
 import { isBooking } from "./bookings";
@@ -138,8 +139,10 @@ export function BookingHost({
             // A click on the dialog element itself is a click on the backdrop.
             if (event.target !== dialog.current) return;
             const other = bookingUnder(event.clientX, event.clientY);
-            if (other) host.open(other);
-            else close();
+            if (other) return host.open(other);
+            const area = areaUnder(event);
+            close();
+            area?.click();
           }}
         >
           <OpenedBooking

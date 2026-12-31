@@ -55,6 +55,11 @@ describe("a journey whose only time is when it gets in", () => {
       "Bus gets in to Dorset",
       "Flight lands in Denver",
       "Flight lands",
+      "Coach pulls in",
+      "Coach is due in Dorset",
+      "Coach gets back to Dorset",
+      "Train gets us home",
+      "Flight touches down",
     ]) {
       expect(at(title), title).toBe(true);
     }
@@ -65,6 +70,9 @@ describe("a journey whose only time is when it gets in", () => {
       "Shuttle from arrivals",
       "Ferry to Lands End",
       "Bus upon our arrival",
+      "Taxi once the flight lands",
+      "Shuttle after the bus gets in",
+      "Get back to the lodge",
     ]) {
       expect(at(title), title).toBe(false);
     }

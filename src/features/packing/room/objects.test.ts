@@ -104,4 +104,6 @@ describe("clothes keep their own drawing", () => {
 test("what a name says nothing about is drawn as its kind", () => {
   expect(objectOf("health")).toBeDefined();
   expect(objectOf("clothing")).toBeUndefined();
+  // An ice scraper is no headlamp.
+  expect(objectOf("gear")).toBeUndefined();
 });

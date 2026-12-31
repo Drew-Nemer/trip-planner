@@ -8,16 +8,19 @@ import type { Activity } from "@/lib/database.types";
 type Timed = Pick<Activity, "category" | "title" | "start_time" | "end_time">;
 
 const ARRIVES =
-  /\b(?:arriv(?:es?|ing|al)|gets in(?:to)?|lands(?= (?:in|at)\b|$))\b/i;
+  /\b(?:arriv(?:es?|ing|al)|gets(?: us| me)? (?:in(?:to)?|back|home|there|to)|pulls in(?:to)?|due (?:in(?:to)?|back)|touches down|lands(?= (?:in|at)\b|$))\b/i;
 /** "Taxi on arrival" and "Bus after we arrive" leave at their time. */
-const AFTER_ARRIVING =
-  /\b(?:(?:after|once|when|until|before)\b.*|(?:on|upon|from|for|at|to)\s+(?:(?:the|our|my|your|their)\s+)?)arriv/i;
+const AFTER_IT =
+  /\b(?:after|once|when|until|before)\b|\b(?:on|upon|from|for|at|to)\s+(?:(?:the|our|my|your|their)\s+)?$/i;
+
+function isNamedAfterArrival(title: string): boolean {
+  const found = title.match(ARRIVES);
+  return found !== null && !AFTER_IT.test(title.slice(0, found.index));
+}
 
 /** Whether a journey is named after where it gets in, whatever its times. */
 export const saysItArrives = (plan: Pick<Timed, "category" | "title">) =>
-  plan.category === "travel" &&
-  ARRIVES.test(plan.title) &&
-  !AFTER_ARRIVING.test(plan.title);
+  plan.category === "travel" && isNamedAfterArrival(plan.title);
 
 /**
  * True for a journey that was given one time, and its name says that it is

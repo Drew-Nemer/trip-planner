@@ -9,15 +9,19 @@ import { withTicks } from "@/features/offline/ticks";
 import { useTicks } from "@/features/offline/use-ticks";
 import { PiecePicture } from "@/features/outfits/croquis/piece-picture";
 import type { BagOnTrip } from "@/features/packing/bags";
+import { isToPack } from "@/features/packing/leg";
 import { rowOf } from "./clothes-row";
 import { leavePlan } from "./come-back";
 import type { LookPiece } from "./types";
 
 type TakeOut = (() => Promise<unknown>) | null;
 
+const stateOf = (piece: LookPiece) =>
+  piece.packed ? "packed" : piece.wearing ? "on them on the way" : "to pack";
+
 /**
- * What is worn, as small pictures. A piece that is packed is simply there. One
- * that is not has a dashed edge, and shortly before leaving a red one that
+ * What is worn, as small pictures. A piece that is packed is simply there, and
+ * so is one that is on them when they leave. One that is still to pack has a dashed edge, and shortly before leaving a red one that
  * says so. A tap packs it, in its bag if that is clear, and another tap takes
  * it out again. Each says which piece that was, for a tap meant for another.
  */
@@ -79,7 +83,7 @@ export function Clothes({
       undo: () => pack({ ...piece, packed: !packed }),
     });
   };
-  const labelled = isUrgent && row.some((piece) => !piece.packed);
+  const labelled = isUrgent && row.some(isToPack);
   return (
     <ul
       aria-label="What to wear"
@@ -90,10 +94,10 @@ export function Clothes({
           <button
             type="button"
             aria-pressed={piece.packed}
-            aria-label={`${piece.name}, ${piece.packed ? "packed" : "to pack"}`}
+            aria-label={`${piece.name}, ${stateOf(piece)}`}
             title={piece.name}
             className={`press grid h-14 w-full cursor-pointer place-items-center rounded-[15px] bg-white ${
-              piece.packed
+              !isToPack(piece)
                 ? "ring-1 ring-[#111114]/10"
                 : isUrgent
                   ? "ring-[2.5px] ring-[#c22e18]"
@@ -103,7 +107,7 @@ export function Clothes({
           >
             <Pictured piece={piece} />
           </button>
-          {isUrgent && !piece.packed && (
+          {isUrgent && isToPack(piece) && (
             <span
               aria-hidden
               className="pointer-events-none absolute -bottom-[11px] left-1/2 h-5 -translate-x-1/2 rounded-[7px] bg-[#c22e18] px-[7px] text-[11.5px] leading-5 font-extrabold whitespace-nowrap text-white"

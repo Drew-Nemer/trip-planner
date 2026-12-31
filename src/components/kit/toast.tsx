@@ -4,9 +4,9 @@ import { CircleAlert } from "lucide-react";
 import { Toast } from "radix-ui";
 import {
   type RefObject,
-  useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -49,39 +49,42 @@ const lift = (list: HTMLElement | null) => {
   if (!list.matches(":popover-open")) list.showPopover();
 };
 
+/** Holds the list of notices, and is carried about the page with it. */
+function makeHolder() {
+  if (typeof document === "undefined") return null;
+  const holder = document.createElement("div");
+  holder.style.display = "contents";
+  return holder;
+}
+const never = () => () => {};
+
 /**
  * Where the notice stands: see `toast-place.ts`. An open panel covers the page
  * and mutes all that is behind it, so the notice joins the panel in front, and
  * goes back to the page when that one closes. As a popover it is lifted over
  * the panel and keeps to the screen, whatever the panel looks like.
+ *
+ * The list is made once and then carried along, also while there is no notice.
+ * Radix takes in a new list only within a transition, and React holds that one
+ * back while anything is being saved: on a slow line the notice of what was
+ * just done came seconds late.
  */
-function Stand({ side, className }: { side: Side; className?: string }) {
-  const place = useSyncExternalStore(onStage, inFront, () => null);
-  const stand = useCallback(
-    (list: HTMLElement | null) => {
-      if (!list) return;
-      lift(list);
-      return keepClear(list, side);
-    },
-    [side],
+function useStand(isUp: boolean, side: Side) {
+  const [holder] = useState(makeHolder);
+  const list = useRef<HTMLOListElement>(null);
+  const place = useSyncExternalStore(
+    isUp ? onStage : never,
+    () => (isUp ? inFront() : null),
+    () => null,
   );
-  return (
-    place &&
-    createPortal(
-      <Toast.Viewport
-        popover="manual"
-        ref={stand}
-        className={cn(
-          "pointer-events-none fixed inset-x-2.5 z-[60] m-0 mx-auto flex w-auto max-w-md list-none flex-col overflow-visible border-0 bg-transparent p-0 outline-none",
-          side === "foot"
-            ? "top-auto bottom-[calc(max(var(--frame-bottom),var(--covered,0px),var(--row-top,0px))+0.625rem)] lg:bottom-[calc(var(--tray,0rem)+1.5rem)]"
-            : "top-[calc(var(--frame-top)+var(--pushed,0px)+0.625rem)] bottom-auto",
-          className,
-        )}
-      />,
-      place,
-    )
-  );
+  useLayoutEffect(() => {
+    if (!holder || !list.current) return;
+    if (!place) return holder.remove();
+    if (holder.parentNode !== place) place.append(holder);
+    lift(list.current);
+    return keepClear(list.current, side);
+  }, [holder, place, side]);
+  return { holder, list };
 }
 
 /**
@@ -256,19 +259,6 @@ function Strip({ item, side }: { item: ToastItem; side: Side }) {
   );
 }
 
-function Notice({ item, className }: { item: ToastItem; className?: string }) {
-  const side = useSyncExternalStore(onStage, sideNow, () => "foot" as const);
-  return (
-    <Toast.Provider
-      swipeDirection={side === "foot" ? "down" : "up"}
-      label="Notice"
-    >
-      <Strip key={item.id} item={item} side={side} />
-      <Stand side={side} className={className} />
-    </Toast.Provider>
-  );
-}
-
 /**
  * Draws the app's notices. Mounted once, near the root of the page. There is
  * one place and one look for all of them: a dark strip just above the menu,
@@ -283,6 +273,41 @@ function Notice({ item, className }: { item: ToastItem; className?: string }) {
  */
 export function Toaster({ className }: { className?: string }) {
   const item = useSyncExternalStore(subscribeToasts, currentToast, () => null);
+  const isUp = item !== null;
+  const side = useSyncExternalStore(
+    isUp ? onStage : never,
+    () => (isUp ? sideNow() : "foot"),
+    () => "foot" as const,
+  );
+  const { holder, list } = useStand(isUp, side);
+  // The server knows of no notices, so the first look at the page has none.
+  const isLive = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
   useWatchKeys();
-  return item && <Notice item={item} className={className} />;
+  if (!isLive || !holder) return null;
+  return (
+    <Toast.Provider
+      swipeDirection={side === "foot" ? "down" : "up"}
+      label="Notice"
+    >
+      {item && <Strip key={item.id} item={item} side={side} />}
+      {createPortal(
+        <Toast.Viewport
+          popover="manual"
+          ref={list}
+          className={cn(
+            "pointer-events-none fixed inset-x-2.5 z-[60] m-0 mx-auto flex w-auto max-w-md list-none flex-col overflow-visible border-0 bg-transparent p-0 outline-none",
+            side === "foot"
+              ? "top-auto bottom-[calc(max(var(--frame-bottom),var(--covered,0px),var(--row-top,0px))+0.625rem)] lg:bottom-[calc(var(--tray,0rem)+1.5rem)]"
+              : "top-[calc(var(--frame-top)+var(--pushed,0px)+0.625rem)] bottom-auto",
+            className,
+          )}
+        />,
+        holder,
+      )}
+    </Toast.Provider>
+  );
 }

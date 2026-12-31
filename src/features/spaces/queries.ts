@@ -15,5 +15,12 @@ export const getSpace = cache(async (spaceKey: string): Promise<Space> => {
 
 export const listPeople = cache(
   async (spaceKey: string): Promise<Person[]> =>
-    unwrap(await db(spaceKey).from("people").select("*").order("created_at")),
+    unwrap(
+      await db(spaceKey)
+        .from("people")
+        .select("*")
+        // Two who were added in one go share a time, and must not change places.
+        .order("created_at")
+        .order("id"),
+    ),
 );

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { FRI, MON, SAT, SUN } from "@/features/itinerary/test-plans";
-import { isAsking, isInOwnWords, isTelling, readTold } from "./by-rules";
+import {
+  isAsking,
+  isInOwnWords,
+  isLetter,
+  isTelling,
+  readTold,
+} from "./by-rules";
 
 const around = { days: [FRI, SAT, SUN, MON], near: FRI, today: null };
 /** Each thing as "do: words", which reads quicker than objects. */
@@ -612,6 +618,30 @@ describe("a paragraph as a dictation app pastes it", () => {
     ]) {
       expect(isInOwnWords(letter)).toBe(false);
     }
+  });
+});
+
+describe("a letter that was copied whole", () => {
+  const table =
+    "Your table is booked\nDoc Ponds\nFriday 7:00 PM\nParty of 2\nMain Street\nReservation 4411\nWe hold it for 15 minutes";
+
+  it.each([
+    "Dear Ann, we look forward to welcoming you to Pine Lodge on Friday.",
+    "Thanks for your message about the coffee machine. We will get back to you on Monday at 9 with an answer.",
+    "Your ride leaves Friday at 9. Questions? Write to rides@example.com",
+    "Pine Lodge, check-in Friday at 4 PM, check-out Sunday. See https://example.com/stay",
+    table,
+  ])("stays out of the model: %s", (letter) => {
+    expect(isLetter(letter)).toBe(true);
+  });
+
+  it.each([
+    "We're staying at Pine Lodge from Friday to Sunday and dinner is at 7, the reservation is under my name",
+    "Pack your red scarf and the charger, and on Saturday we go skating at 3",
+    "Socks\nCharger\nToothbrush\nHat\nGloves\nScarf\nBook\nSnacks",
+    "Move dinner to 8 and add the confirmation number 4411",
+  ])("is not what was said or listed: %s", (said) => {
+    expect(isLetter(said)).toBe(false);
   });
 });
 

@@ -1,4 +1,5 @@
 import { type RefObject, useEffect } from "react";
+import { cursorLast } from "@/components/kit/motion/tap-on";
 
 /** What brings a phone's keyboard up. A date or a tick has none. */
 const TYPED_IN =
@@ -52,7 +53,13 @@ export function useFieldInSight(
     // heard of it before the next one has the cursor.
     const focusStill = ({ relatedTarget: next }: FocusEvent) => {
       if (!(next instanceof HTMLElement) || !card.contains(next)) return;
-      if (next.matches(TYPED_IN)) next.focus({ preventScroll: true });
+      if (!next.matches(TYPED_IN)) return;
+      next.focus({ preventScroll: true });
+      // The browser now leaves out what the tap would have done, and in a note
+      // the cursor stood in front of all the words. The next tap moves it. A
+      // number that marks itself, to be typed over, stays marked.
+      const { selectionStart, selectionEnd } = next as HTMLTextAreaElement;
+      if (selectionStart === selectionEnd) cursorLast(next);
     };
     // With nothing focused, as after the tick above the keyboard, there is
     // nothing that lets go. So the panel has the cursor for that moment.

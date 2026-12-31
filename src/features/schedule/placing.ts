@@ -344,3 +344,33 @@ export function placeDay(
   }
   return placed;
 }
+
+/** What stays free above the first plan in sight, and below the last. */
+const AIR = 14;
+
+/**
+ * How far down the calendar opens, in pixels. Usually where it is told to, and
+ * further if a day in view would look empty because its first plan lies below
+ * the edge. Only if that hides neither the present hour nor what another day
+ * begins with, which for a day without hours is the strip above them. That
+ * strip is never cut.
+ */
+export function opensAt(
+  usual: number,
+  inView: Pick<PlacedDay, "plans" | "anyTime">[],
+  {
+    strip,
+    room,
+    least,
+    now,
+  }: { strip: number; room: number; least: number; now: number | null },
+): number {
+  const firsts = inView.flatMap(({ plans, anyTime }) => {
+    if (plans.length) return [strip + Math.min(...plans.map(({ top }) => top))];
+    return anyTime.length ? [0] : [];
+  });
+  const needed = Math.max(...firsts) + least + AIR - room;
+  const allowed = Math.min(...firsts, now ?? Number.POSITIVE_INFINITY) - AIR;
+  const top = Math.max(needed, strip);
+  return needed > usual && top <= allowed ? top : usual;
+}

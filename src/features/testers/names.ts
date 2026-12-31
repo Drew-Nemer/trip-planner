@@ -75,7 +75,7 @@ const LABELS: [RegExp, string][] = [
   [/^(Plan|Look|Outfit|To pack|To-do)$/, "what to add"],
   [/^(Meal|Activity|Travel|Stay)$/, "the kind of plan"],
   [/^Add a plan\b/, "add a plan"],
-  [/^Add all\b/, "add all"],
+  [/^Add (all|these)\b/, "add all"],
   [/^(Add a photo|Photo|Change the photo)\b/, "photo"],
   [/^(Ready-made lists|Suggestions)\b/, "ready lists"],
   [/^Read a screenshot\b/, "read a screenshot"],

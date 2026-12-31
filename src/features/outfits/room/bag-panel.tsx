@@ -13,7 +13,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { bagKind } from "@/features/packing/bags";
+import { isToPack } from "@/features/packing/leg";
 import { BagPicture } from "@/features/packing/room/bag-picture";
+import { WORN } from "@/features/packing/wearing";
 import type { Bag, PackingItem } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { CHOICE_LETTERS } from "../choices";
@@ -73,7 +75,7 @@ export function BagPanel({ children }: { children?: ReactNode }) {
   /** Another of the trip's bags, for a piece that is in it or meant for it. */
   const otherBag = (piece: PackingItem) =>
     room.bags.find((each) => each.id === piece.bag_id && each.id !== bag?.id);
-  const missing = inLook.filter((piece) => !piece.packed);
+  const missing = inLook.filter(isToPack);
   const packed = inLook.filter((piece) => piece.packed);
   const inside = packed.filter((piece) => !otherBag(piece));
   const elsewhere = packed.filter(otherBag);
@@ -94,9 +96,11 @@ export function BagPanel({ children }: { children?: ReactNode }) {
       className={styles.count}
       data-said={missing.length > 1 ? "" : undefined}
     >
-      {missing.length === 0
-        ? `All ${inLook.length} in`
-        : `${packed.length} of ${inLook.length} in`}
+      {packed.length + missing.length === 0
+        ? WORN
+        : missing.length === 0
+          ? `All ${packed.length} in`
+          : `${packed.length} of ${packed.length + missing.length} in`}
     </span>
   );
 
