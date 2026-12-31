@@ -31,17 +31,17 @@ async function openDinner(page: Page) {
   };
 }
 
-/** Every save takes this long to be answered. */
-const SLOW_MS = 2500;
-
 test("a deleted plan is gone at once on a slow line, and Undo brings it back", async ({
   page,
 }) => {
   const plan = await openDinner(page);
+  // However slow the machine is that runs this, no save is through before.
+  let letThrough = () => {};
+  const line = new Promise<void>((resolve) => {
+    letThrough = resolve;
+  });
   await page.route("**/*", async (route) => {
-    if (route.request().method() === "POST") {
-      await new Promise((resolve) => setTimeout(resolve, SLOW_MS));
-    }
+    if (route.request().method() === "POST") await line;
     await route.continue();
   });
   await plan.delete();
@@ -55,7 +55,9 @@ test("a deleted plan is gone at once on a slow line, and Undo brings it back", a
   // Also in a hurry, while it is still being deleted.
   await page.waitForTimeout(600);
   await plan.fay.tap("Undo");
-  await expect(plan.dinner.first()).toBeVisible({ timeout: 4 * SLOW_MS });
+  letThrough();
+  await expect(page.getByText("Put back", { exact: true })).toBeVisible();
+  await expect(plan.dinner.first()).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
   await page.reload();
   await expect(plan.dinner.first()).toBeVisible();
