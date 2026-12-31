@@ -116,78 +116,9 @@ export function openWhole(page: Page) {
   // one the app fills in itself.
   const isBroken = () =>
     !!page.document.querySelector("html#__next_error__ form");
-  // For one try on the simulated iPhone: writes down what went wrong, and
-  // shows it once the page has opened again.
-  // biome-ignore lint/suspicious/noExplicitAny: React's own insides
-  const all = page as any;
-  const said: string[] = [];
-  const now = () => Math.round(performance.now());
-  const inWords = (it: any) =>
-    it && typeof it === "object" && ("stack" in it || "message" in it)
-      ? `${it.name}: ${it.message}${it.digest ? ` #${it.digest}` : ""}\n${`${it.stack}`.split("\n").slice(0, 14).join("\n")}${it.cause ? `\nCAUSE ${it.cause} ${it.cause?.stack ?? ""}` : ""}`
-      : String(it);
-  const facts = (when: string) => {
-    try {
-      const { activation, currentEntry } = all.navigation ?? {};
-      return `${when} ${now()} ${page.document.readyState} state:${!!all.history.state?.__NA} same-entry:${activation?.entry?.key === currentEntry?.key} ${activation?.navigationType} n:${all.history.length} from:${!!page.document.referrer}`;
-    } catch (fault) {
-      return `${when} ${fault}`;
-    }
-  };
-  said.push(facts("start"));
-  const plain = console.error;
-  console.error = (...what: unknown[]) => {
-    said.push(`${now()} said ${what.map(inWords).join(" ")}`);
-    plain(...what);
-  };
-  all.addEventListener("error", (event: any) => {
-    if (event.message)
-      said.push(`${now()} error ${inWords(event.error ?? event.message)}`);
-  });
-  all.addEventListener("unhandledrejection", (event: any) =>
-    said.push(`${now()} rejected ${inWords(event.reason)}`),
-  );
-  const tell = () => {
-    const html: any = page.document.documentElement;
-    const key = Object.keys(html).find((it) => it.startsWith("__reactFiber$"));
-    let at = key && html[key];
-    while (at && !at.stateNode?.state?.error) at = at.return;
-    const thrown = at?.stateNode.state.error;
-    const text = [
-      `THROWN ${inWords(thrown?.thrownValue ?? thrown)}`,
-      facts("now"),
-      ...said,
-    ]
-      .join("\n")
-      .replace(/https?:\/\/[^/\s]+/g, "")
-      .replace(/\/s\/[^/"\s?]+/g, "/s/..")
-      .replace(/_next\/static\/(immutable\/)?chunks\//g, "");
-    try {
-      all.localStorage.setItem("what-broke", text);
-    } catch {}
-  };
-  // Shown on the page that comes next, or on this one if it stays.
-  const show = () => {
-    const text = all.localStorage.getItem("what-broke");
-    if (!text) return;
-    const note = page.document.createElement("pre");
-    note.style.cssText =
-      "position:fixed;inset:45% 6px 6px;z-index:99;margin:0;padding:6px;overflow:auto;font:10px/1.35 monospace;white-space:pre-wrap;word-break:break-all;background:#fff;color:#000;border:2px solid red";
-    note.textContent = `TAP HERE TO CLOSE. Opened again: ${page.sessionStorage.getItem(TRIED)}. ${facts("this page")}\n${text}`;
-    note.addEventListener("click", () => {
-      all.localStorage.removeItem("what-broke");
-      note.remove();
-    });
-    page.document.body.append(note);
-  };
-  page.addEventListener("load", () =>
-    page.setTimeout(() => !isBroken() && show(), 2500),
-  );
   const look = () => {
     if (!isBroken()) return;
     broken.disconnect();
-    tell();
-    page.setTimeout(show, 12_000);
     // Safari lets go of files as soon as a page is being left, which may break
     // it just before the next one is there. Then that one goes first.
     page.setTimeout(
