@@ -10,6 +10,7 @@ import { begin } from "@/features/support/underway";
 import { isGone } from "@/lib/gone";
 import { checkConnection, isConnected } from "./connection";
 import { currentToast, subscribeToasts } from "./kit/toast-store";
+import { letGoOfSaves, NoAnswer, NoSignal, watchLine } from "./save-requests";
 
 const SAVE_FAILED = "save-failed";
 /** Fired on the window after every save that worked. */
@@ -43,11 +44,6 @@ export function lastSave(): number {
 
 export const SAVE_FAILED_MESSAGE =
   "That didn’t save. Check your connection and try again.";
-
-/** There was no signal to send it with. */
-class NoSignal extends Error {}
-/** It was sent, and then the signal went. It may have arrived. */
-class NoAnswer extends Error {}
 
 /** A request that got no answer is a TypeError in every browser. */
 const mayBeSaved = (error: unknown) =>
@@ -83,11 +79,6 @@ let lastGivenUp = 0;
  */
 export const gaveUpSince = (at: number) => lastGivenUp >= at;
 
-/** How often a save that takes long is checked on. */
-const CHECK_MS = 6000;
-/** A photo on its way can fill a slow line, so one missed answer means little. */
-const MOST_MISSED = 3;
-
 /**
  * Runs a save, unless there is no signal to run it with, and stops waiting
  * for one whose signal went. Without this, a save on hotel Wi-Fi that answers
@@ -98,24 +89,19 @@ export async function withSignal<Result>(
 ): Promise<Result> {
   if (!isConnected() && !(await checkConnection())) throw new NoSignal();
   const end = begin("saves");
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopWatching = () => {};
   const signalGone = new Promise<never>((_, giveUp) => {
-    let missed = 0;
-    const check = async () => {
-      missed = (await checkConnection()) ? 0 : missed + 1;
-      if (missed === MOST_MISSED) {
-        lastGivenUp = Date.now();
-        giveUp(new NoAnswer());
-      } else if (timer) timer = setTimeout(check, CHECK_MS);
-    };
-    timer = setTimeout(check, CHECK_MS);
+    stopWatching = watchLine(() => {
+      lastGivenUp = Date.now();
+      giveUp(new NoAnswer());
+      letGoOfSaves();
+    });
   });
   try {
     return await Promise.race([save(), signalGone]);
   } finally {
     end();
-    clearTimeout(timer);
-    timer = undefined;
+    stopWatching();
   }
 }
 
