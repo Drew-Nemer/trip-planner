@@ -41,21 +41,48 @@ test("a look at what was just packed leaves it packed", async ({ page }) => {
   expect(eve.faults).toEqual([]);
 });
 
-test("a thing from far down the page can be carried to a bag", async ({
-  page,
-}) => {
-  const eve = await packs(
-    page,
-    "jeans, sweater, black dress, white shirt, pajamas, bras, socks, boots, heels, slippers, beanie, gloves, scarf, belt, hairbrush, shampoo, mascara, lipstick, perfume, sunscreen, toothbrush, floss, razor, passport, phone charger, headphones, camera, umbrella",
-  );
+/** More than one screen of things. */
+const MANY =
+  "jeans, sweater, black dress, white shirt, pajamas, bras, socks, boots, heels, slippers, beanie, gloves, scarf, belt, hairbrush, shampoo, mascara, lipstick, perfume, sunscreen, toothbrush, floss, razor, passport, phone charger, headphones, camera, umbrella";
+
+test("back at the top nothing covers the bags", async ({ page }) => {
+  const eve = await packs(page, MANY);
   const camera = page.getByRole("button", { name: /^Camera/ });
   await expect(camera).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(eve.addPanel).toBeHidden();
 
-  await camera.scrollIntoViewIfNeeded();
-  // Not the wheel: a phone in the browser under Safari has none.
-  await page.evaluate(() => window.scrollBy(0, 200));
+  await camera.evaluate((thing) =>
+    thing.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  const covered = page.locator("[data-head][data-over]");
+  await expect(covered).toBeVisible();
+  // Leads to the first thing, just where the names begin to stay in sight.
+  const far = await page.evaluate(() => window.scrollY);
+  await eve.tap("All");
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeLessThan(far);
+  await expect(covered).toBeVisible();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect(covered).toHaveCount(0);
+  expect(eve.faults).toEqual([]);
+});
+
+test("a thing from far down the page can be carried to a bag", async ({
+  page,
+}) => {
+  const eve = await packs(page, MANY);
+  const camera = page.getByRole("button", { name: /^Camera/ });
+  await expect(camera).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(eve.addPanel).toBeHidden();
+
+  // At once, so that the places below are where things stay. Not with the
+  // wheel: a phone in the engine under Safari has none.
+  await camera.evaluate((thing) =>
+    thing.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
   await expect(page.locator("[data-head][data-over]")).toBeVisible();
   const names = await page.locator("[data-head]").boundingBox();
   const from = await camera.boundingBox();
@@ -64,8 +91,13 @@ test("a thing from far down the page can be carried to a bag", async ({
   await page.mouse.down();
   // Held over the names of the groups, it brings the bags back by itself.
   const held = { x: names.x + 190, y: names.y + names.height / 2 };
-  await page.mouse.move(held.x, held.y, { steps: 12 });
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  // In one go: a busy phone draws nothing of a quick hand's way there.
+  await page.mouse.move(held.x, held.y);
+  await expect(page.locator("[data-in-hand]")).toBeVisible();
+  // It goes by frames, and a busy machine draws few of them.
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY), { timeout: 60_000 })
+    .toBe(0);
   const bag = page.getByRole("button", { name: /^Carry-on/ }).first();
   const to = await bag.boundingBox();
   if (!to) throw new Error("No bag in sight");

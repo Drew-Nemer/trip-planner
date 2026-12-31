@@ -21,6 +21,7 @@ import { useBackCloses } from "@/components/use-back-closes";
 import { useGoOn } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
 import { hasClosed, isPulledDown, useModal } from "@/components/use-modal";
+import { OpenerContext } from "@/features/add-plan/adding";
 import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { areaUnder } from "@/features/navigation/area-under";
@@ -33,6 +34,10 @@ import { whereTyped } from "./use-plan-edits";
 type Open = (planId: string, view?: PanelView, night?: string) => void;
 
 const OpenContext = createContext<Open | null>(null);
+const IsOpenContext = createContext(false);
+
+/** Whether the page's panel is open now, for what has to follow its closing. */
+export const usePlanIsOpen = () => useContext(IsOpenContext);
 
 /** For opening a plan from code, where the thing tapped does more than that. */
 export function useOpenPlan(): Open {
@@ -169,6 +174,9 @@ export function PanelHost({
     times.current += 1;
     setOpened({ id, view, night: night ?? null, time: times.current });
   }, []);
+  // The add panel is outside, for every page, and opens plans here as well.
+  const opensWith = useContext(OpenerContext);
+  useEffect(() => opensWith(open), [opensWith, open]);
   // Back from the outfit of a plan lands on that plan again.
   useEffect(() => {
     const id = planToReopen();
@@ -228,7 +236,7 @@ export function PanelHost({
   return (
     <OpenContext value={open}>
       <LooksHere looks={trip.looks} people={trip.people} plans={activities}>
-        {children}
+        <IsOpenContext value={Boolean(plan)}>{children}</IsOpenContext>
         {removing.length > 0 && (
           <style>{removing.map(unseen).join("\n")}</style>
         )}

@@ -3,7 +3,7 @@ import type { ToPack } from "@/features/board/stops";
 import {
   type ItineraryDay,
   standsAt,
-  stayPhrase,
+  stayInSentence,
   stayWord,
 } from "@/features/itinerary/days";
 import { type Glue, glueFor } from "@/features/itinerary/glue";
@@ -196,7 +196,7 @@ export function buildRows(
         href={packUp}
         aside={packUp && <PackUp />}
       >
-        <Name>Check out, {inSentence(stay)}</Name>
+        <Name>Check out, {stayInSentence(stay.title)}</Name>
       </SkyLine>,
     );
   };
@@ -501,10 +501,6 @@ export function buildRows(
   };
 }
 
-/** "the lodge" for "The lodge", and any other name as it is. */
-const inSentence = (stay: Activity) =>
-  stayPhrase(stay.title).replace(/^The /, "the ");
-
 /** A name that is too long for the line goes on below it. */
 function Name({ after, children }: { after?: ReactNode; children: ReactNode }) {
   return (
@@ -593,7 +589,11 @@ function Moment({
       }
     >
       <span className={skipped ? "opacity-70" : ""}>
-        {checkIn ? <Name>Check in, {inSentence(plan)}</Name> : plan.title}
+        {checkIn ? (
+          <Name>Check in, {stayInSentence(plan.title)}</Name>
+        ) : (
+          plan.title
+        )}
         {skipped && <span className="sr-only">, skipped</span>}
       </span>
     </SkyLine>

@@ -43,7 +43,7 @@ export const MARKERS = [
   "help",
   /** The plus in a day's free time, in the day list. */
   "plan-add",
-  /** The + on Trip. Bookings are pasted in its panel. */
+  /** The + on Trip: type, say or paste, or pick what to do. */
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
@@ -57,6 +57,8 @@ export const MARKERS = [
   "path-strip",
   /** The first ticket on Bookings. */
   "booking-ticket",
+  /** "Paste a confirmation" above the tickets. */
+  "bookings-paste",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** The + on Outfits. */
@@ -237,8 +239,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-paste",
         area: "trip",
-        title: "Copy it, then tap here and Paste",
-        body: "Copy the whole email or page for a train, flight, hotel or table. Only have a screenshot? The picture button beside Paste reads it, right on your phone.",
+        title: "Copy it, then tap here",
+        body: "Copy the whole email or page. Hold a finger in the line, then tap Paste. Only have a screenshot? The picture button in the line reads it, right on your phone.",
       },
       {
         area: "trip",
@@ -248,7 +250,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "trip",
         title: "Is it in your Gmail?",
-        body: "If you see Check my Gmail in the same panel, tap it. It finds this trip’s booking emails, and you look before anything is added.",
+        body: "If you see Check my Gmail in Bookings, tap it. It finds this trip’s booking emails, and you look before anything is added.",
       },
     ],
   },
@@ -263,6 +265,12 @@ export const HOW_TOS: Guide[] = [
         area: "trip",
         title: "A ticket with a question mark?",
         body: "That plan isn’t booked, or misses a time. Tap it, then Not booked yet, and add the email or a picture. No need takes the mark away.",
+      },
+      {
+        target: "plan-paste",
+        area: "trip",
+        title: "See all of them in one list",
+        body: "Tap here, then Settle what’s open. What’s missing altogether comes first, like a way home or a bed for the night.",
       },
     ],
   },
@@ -373,6 +381,12 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap the plan, then its day and time",
         body: "Pick the day, turn the wheel for the time, and tap Done. You can undo it.",
+      },
+      {
+        target: "plan-paste",
+        area: "trip",
+        title: "Or say what’s different",
+        body: "Tap here, then Change a plan, and pick it. Say only the new part, like “Sunday at 2” or “an hour later”.",
       },
     ],
   },
@@ -670,10 +684,10 @@ export const HOW_TOS: Guide[] = [
         body: "When, where and the way there. A tap on the booking number copies it. For a code to scan, tap Edit, then the booking, and Add a picture of the ticket.",
       },
       {
-        target: "plan-paste",
+        target: "bookings-paste",
         area: "bookings",
         title: "Tap here for a new one",
-        body: "Paste a confirmation there and it turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
+        body: "Copy the email first. Paste a confirmation turns it into a ticket. For a plan that’s already here, tap it, then Add the booking.",
       },
     ],
   },
@@ -807,7 +821,7 @@ export const HOW_TOS: Guide[] = [
     id: "change-outfit",
     title: "Change an outfit",
     summary: "Its pieces, name, plans and notes",
-    also: "look clothes color edit swap shoes remove delete rename piece garment",
+    also: "look clothes color edit swap shoes remove take off delete rename piece garment",
     group: "outfits",
     steps: [
       {
@@ -820,6 +834,11 @@ export const HOW_TOS: Guide[] = [
         area: "outfits",
         title: "Change one piece",
         body: "Tap it on the figure, then Change beside its name. There you change things like its color or length. The pencil gives it a name of its own.",
+      },
+      {
+        area: "outfits",
+        title: "Take it off one plan",
+        body: "Tap the outfit’s name at the top, then the three dots, then Not for that plan. The outfit stays, and you can undo it.",
       },
     ],
   },

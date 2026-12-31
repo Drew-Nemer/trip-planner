@@ -20,12 +20,13 @@ import { eachDay } from "@/lib/dates";
 import { day, id } from "@/lib/forms";
 import { withAnswers } from "./answers";
 import { readByModel } from "./by-model";
-import { isSure, readTold } from "./by-rules";
+import { isLetter, isSure, readTold } from "./by-rules";
 import { type DoneDeed, doAll, Refused, undoAll } from "./carry-out";
 import type { SentDeed } from "./deeds";
 import type { Facts } from "./facts";
 import type { Ways } from "./how-far";
 import { withWhatIsLost } from "./left-out";
+import { readOfOne } from "./of-one";
 import { inTheirGroups } from "./sort-things";
 import type { Told } from "./steps";
 import { workOut } from "./work-out";
@@ -38,6 +39,8 @@ const where = z.object({
   now: z.object({ today: day, minutes: z.number().int().min(0).max(1440) }),
   /** Whoever is being packed for. */
   who: z.union([id, z.literal(EACH_PERSON)]).nullable(),
+  /** The plan she picked first, which the words are about. */
+  about: id.optional(),
 });
 
 export type Hearing = Told & {
@@ -52,7 +55,7 @@ export async function hear(
   text: string,
   from: z.input<typeof where>,
 ): Promise<Hearing> {
-  const { near, now, who } = where.parse(from);
+  const { near, now, who, about } = where.parse(from);
   const [trip, plans, items, links, people, bags, space, me] =
     await Promise.all([
       getTrip(spaceKey, id.parse(tripId)),
@@ -72,6 +75,7 @@ export async function hear(
     now,
     around,
     plans,
+    about: plans.find((plan) => plan.id === about),
     things: forLeg(items, leg),
     gone: notComing(items, leg),
     looks: buildOutfitViews(links, items, plans),
@@ -104,15 +108,19 @@ export async function hear(
     },
   };
   // A question alone is answered from the trip, and goes no further.
-  const isKnown = isSure(words, around);
-  const meant = isKnown ? null : await readByModel(words, facts);
+  const ofIt = readOfOne(words, facts);
+  const isKnown = Boolean(ofIt) || isSure(words, around);
+  // A copied letter has other people's words in it, and stays here.
+  const isKept = isLetter(words);
+  const meant =
+    ofIt ?? (isKnown || isKept ? null : await readByModel(words, facts));
   // What the model leaves out it leaves out for a reason: the rules would make
   // a plan of it. They read only when it gave no answer.
   const all = workOut(meant ?? withWhatIsLost(readTold(words, around)), facts);
   const [answered, heard] = await Promise.all([
     withAnswers(all, facts, ways),
     // Where the model just gave no answer, nobody waits for it once more.
-    meant || isKnown ? inTheirGroups(all.heard) : all.heard,
+    !isKept && (meant || isKnown) ? inTheirGroups(all.heard) : all.heard,
   ]);
   return { ...answered, heard, leg };
 }

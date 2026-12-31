@@ -46,6 +46,7 @@ describe("searching Help", () => {
     ["shoes", "build-outfit"],
     ["clothes", "build-outfit"],
     ["change the color", "change-outfit"],
+    ["take an outfit off a plan", "change-outfit"],
     ["dog", "pets"],
     ["wifi", "no-signal"],
     ["wi-fi", "no-signal"],

@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { shownPart } from "@/features/navigation/shown-part";
@@ -14,6 +15,7 @@ import {
   type Asked,
   DraftContext,
   HostContext,
+  OpenerContext,
   type ShownDraft,
   type Start,
   StartContext,
@@ -49,7 +51,23 @@ export function AddHost({
     [tripId],
   );
   const close = useCallback(() => setAsked(null), []);
-  const hosting = useMemo(() => ({ asked, close, show }), [asked, close]);
+
+  // The page knows how to open a plan, and the panel stands beside the page.
+  const opener = useRef<(planId: string) => void>(null);
+  const opensWith = useCallback((open: (planId: string) => void) => {
+    opener.current = open;
+    return () => {
+      if (opener.current === open) opener.current = null;
+    };
+  }, []);
+  const openPlan = useCallback((planId: string) => {
+    opener.current?.(planId);
+    return opener.current !== null;
+  }, []);
+  const hosting = useMemo(
+    () => ({ asked, close, show, openPlan }),
+    [asked, close, openPlan],
+  );
 
   // Another page, by the back button or by opening a look.
   const pathname = usePathname();
@@ -70,7 +88,9 @@ export function AddHost({
 
   return (
     <StartContext value={start}>
-      <DraftContext value={draft}>{children}</DraftContext>
+      <DraftContext value={draft}>
+        <OpenerContext value={opensWith}>{children}</OpenerContext>
+      </DraftContext>
       <HostContext value={hosting}>{panel}</HostContext>
     </StartContext>
   );

@@ -2,7 +2,8 @@
 
 import { isCalm } from "./flights";
 import { hold, RESTS_MS, trail } from "./held";
-import { pullDone, pullStart } from "./pull-logic";
+import { isSlip, pullDone, pullStart, SLIPS } from "./pull-logic";
+import { tapOn } from "./tap-on";
 
 /**
  * How long a panel stays away while it saves what was typed in it. One that
@@ -100,6 +101,7 @@ type Held = ReturnType<typeof takeHold>;
 type Finger = Way & {
   x: number;
   y: number;
+  at: number;
   steps: ReturnType<typeof trail>;
   /** The furthest down it has been. */
   most: number;
@@ -173,12 +175,22 @@ export function watchPull(
   }
 
   const end = (event: TouchEvent) => {
-    const { y = 0, follows = null, gone = 0, most = 0, steps } = finger ?? {};
+    if (!finger) return;
+    const { x, y, at, follows, gone, most, steps } = finger;
     finger = null;
-    if (follows === null || !steps) return;
-    const { clientY } = event.changedTouches[0];
+    if (follows === null) return;
+    const touch = event.changedTouches[0];
+    const { clientX, clientY } = touch;
     const speed = steps.speed(clientY, event.timeStamp);
     const isLifted = event.type === "touchend" && event.touches.length === 0;
+    const isTap = isSlip({ dx: clientX - x, most, ms: event.timeStamp - at });
+    if (isLifted && isTap && event.cancelable) {
+      // Safari has given the tap up, because the panel took the finger.
+      event.preventDefault();
+      letGo();
+      tapOn(event.target as Element, touch);
+      return;
+    }
     const isFar = pullDone(
       { dy: clientY - y, most, speed },
       panel.offsetHeight,
@@ -197,7 +209,8 @@ export function watchPull(
     const way = wayDown(target, panel);
     finger = way && {
       ...way,
-      ...{ x, y, steps: trail(), most: 0, follows: null, gone: 0 },
+      ...{ x, y, at: event.timeStamp },
+      ...{ steps: trail(), most: 0, follows: null, gone: 0 },
     };
     if (!finger) return;
     finger.steps.add(y, event.timeStamp);
@@ -219,7 +232,7 @@ export function watchPull(
         finger = null;
         return;
       }
-      finger.follows = clientY;
+      finger.follows = Math.max(clientY, finger.y + SLIPS);
       if (!isCalm()) held = takeHold(panel);
     }
     // Or the browser would scroll the panel, or the page behind it.

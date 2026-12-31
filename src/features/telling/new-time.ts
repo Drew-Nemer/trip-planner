@@ -23,6 +23,8 @@ const DAWN = 5 * 60;
 const EVENING = 17 * 60;
 const LATE = 21 * 60;
 
+const NO_HOUR = /^(?:any ?time|whenever|no (?:set |fixed )?(?:time|hour))$/i;
+
 type Was = Pick<Activity, "title" | "day" | "start_time">;
 
 /** "An hour later", "two days earlier". Null when that can't be. */
@@ -67,6 +69,7 @@ export function newTime(
   const words = plainTimes(to)
     .replace(/^(?:to|for|on|at)\s+/i, "")
     .trim();
+  if (NO_HOUR.test(words)) return { start_time: null, place_at: null };
   const shifted = shiftBy(words, was);
   if (shifted || BY.test(words)) return shifted;
 
