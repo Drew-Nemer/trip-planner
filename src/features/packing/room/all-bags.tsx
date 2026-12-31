@@ -1,6 +1,12 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { frost, PackShelf } from "@/components/kit/day";
 import { DragPiece, DropTarget, RollingNumber } from "@/components/kit/motion";
 import type { PackingItem, Person } from "@/lib/database.types";
@@ -14,7 +20,7 @@ import { usePacking } from "../selection";
 import { withAmount } from "../typing";
 import { WORN } from "../wearing";
 import { useAdding } from "./adding";
-import { GroupNames } from "./group-names";
+import { GroupNames, toFirst } from "./group-names";
 import { HoldToEdit } from "./hold-to-edit";
 import { OwnerLabel } from "./owner-label";
 import { type OwnerMark, ownerMarks } from "./owners";
@@ -81,6 +87,15 @@ export function AllBags({
     },
   );
   const group = groups.find(({ key }) => key === open);
+  // What was just typed in lies first, so the page goes on from there. The
+  // names are back above it by then, and would lie over it.
+  const start = useRef<HTMLSpanElement>(null);
+  const seen = useRef(typing.added);
+  useEffect(() => {
+    if (typing.open || typing.added === seen.current) return;
+    seen.current = typing.added;
+    toFirst(start.current);
+  }, [typing.open, typing.added]);
   // The line to type in finds things too, and takes the room.
   const hasNames = groups.length > 0 && !typing.open;
   // Ticked before anyone chose a bag for it, or on a trip without bags.
@@ -151,6 +166,7 @@ export function AllBags({
         <>
           {hasNames && (
             <GroupNames
+              start={start}
               groups={groups}
               shown={open}
               onShow={(key) => setOnly(key && { key, of: all.length })}
