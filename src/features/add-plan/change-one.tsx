@@ -30,6 +30,7 @@ import {
 import { looseTimeStart } from "@/features/itinerary/loose-time";
 import { toClock } from "@/features/itinerary/slots";
 import { type Hearing, hear } from "@/features/telling/actions";
+import { isInOwnWords } from "@/features/telling/by-rules";
 import { apartFor } from "@/features/who-goes/who-goes";
 import type { Activity } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
@@ -43,6 +44,7 @@ import {
   IS_FULL,
   LONG_READ_MS,
   NO_SIGNAL,
+  NOT_A_BOOKING,
   NOT_READ,
   type Note,
   NoteLine,
@@ -54,7 +56,7 @@ import {
 import { DayChip, TimeChip } from "./plan-chips";
 import { goesOn, isSameWords } from "./same-words";
 import { nameOnDay, whenOfPlan } from "./to-change";
-import { MOST_LETTERS, TypedLine } from "./typed-line";
+import { isShortPaste, MOST_LETTERS, TypedLine } from "./typed-line";
 import type { Saved } from "./way";
 import { PlanPicture } from "./which-plan";
 
@@ -81,6 +83,7 @@ export function ChangeOne({
   onDone,
   onBack,
   onLeave,
+  onPasted,
   ...to
 }: Pick<
   AddingTo,
@@ -98,6 +101,8 @@ export function ChangeOne({
   onBack: () => void;
   /** Closes the panel, on the way to another page. */
   onLeave: () => void;
+  /** Reads a booking that was copied whole. False when it is none. */
+  onPasted: (raw: string) => Promise<boolean>;
 }) {
   const { spaceKey, tripId, people } = to;
   const { days } = around;
@@ -238,6 +243,15 @@ export function ChangeOne({
           label={`What is different about ${plan.title}`}
           placeholder="What’s different?"
           onDone={listen}
+          onPaste={(event) => {
+            const raw = event.clipboardData.getData("text");
+            if (isShortPaste(raw) || isInOwnWords(raw)) return;
+            // The booking of this plan, most likely: read as one on the phone.
+            event.preventDefault();
+            void onPasted(raw).then((isRead) => {
+              if (!isRead) setNote(NOT_A_BOOKING);
+            });
+          }}
           onChange={({ target: { value } }) => {
             setText(value);
             setNote(value.length >= MOST_LETTERS ? { hint: IS_FULL } : null);

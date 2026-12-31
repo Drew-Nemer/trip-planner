@@ -20,7 +20,7 @@ import { eachDay } from "@/lib/dates";
 import { day, id } from "@/lib/forms";
 import { withAnswers } from "./answers";
 import { readByModel } from "./by-model";
-import { isSure, readTold } from "./by-rules";
+import { isLetter, isSure, readTold } from "./by-rules";
 import { type DoneDeed, doAll, Refused, undoAll } from "./carry-out";
 import type { SentDeed } from "./deeds";
 import type { Facts } from "./facts";
@@ -110,14 +110,17 @@ export async function hear(
   // A question alone is answered from the trip, and goes no further.
   const ofIt = readOfOne(words, facts);
   const isKnown = Boolean(ofIt) || isSure(words, around);
-  const meant = ofIt ?? (isKnown ? null : await readByModel(words, facts));
+  // A copied letter has other people's words in it, and stays here.
+  const isKept = isLetter(words);
+  const meant =
+    ofIt ?? (isKnown || isKept ? null : await readByModel(words, facts));
   // What the model leaves out it leaves out for a reason: the rules would make
   // a plan of it. They read only when it gave no answer.
   const all = workOut(meant ?? withWhatIsLost(readTold(words, around)), facts);
   const [answered, heard] = await Promise.all([
     withAnswers(all, facts, ways),
     // Where the model just gave no answer, nobody waits for it once more.
-    meant || isKnown ? inTheirGroups(all.heard) : all.heard,
+    !isKept && (meant || isKnown) ? inTheirGroups(all.heard) : all.heard,
   ]);
   return { ...answered, heard, leg };
 }

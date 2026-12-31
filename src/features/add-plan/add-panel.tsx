@@ -34,6 +34,7 @@ import {
   inFullFor,
   isAsking,
   isInOwnWords,
+  isLetter,
   isTelling,
 } from "@/features/telling/by-rules";
 import type { Named } from "@/features/telling/called";
@@ -64,6 +65,7 @@ import {
   IS_FULL,
   LONG_READ_MS,
   NO_SIGNAL,
+  NOT_A_BOOKING,
   NOT_READ,
   type Note,
   NoteLine,
@@ -78,7 +80,12 @@ import { goesOn, isSameWords } from "./same-words";
 import { changeToSay } from "./say-change";
 import { isHalfSaid } from "./shorten";
 import type { StayToFill } from "./stay-to-fill";
-import { MOST_LETTERS, TypedLine } from "./typed-line";
+import {
+  isShortPaste,
+  LONG_PASTE,
+  MOST_LETTERS,
+  TypedLine,
+} from "./typed-line";
 import { useAboveKeyboard } from "./use-keyboard";
 import { useLookWay } from "./use-look-way";
 import { type PackingTo, usePackWay } from "./use-pack-way";
@@ -98,10 +105,6 @@ const SeveralBookings = late(
 const CAN_CHANGE = "change-in-words";
 /** How long something can be taken back. */
 const UNDO_MS = 10_000;
-/** More than this in one paste is a booking or a list, not a name. */
-const LONG_PASTE = 60;
-const NOT_A_BOOKING =
-  "Nothing in that looks like a booking. Paste the whole email, or type it in a few words.";
 const NO_BOOKING_IN_PICTURE =
   "No booking was found in that picture. Try one that shows the day and the name, or type it in a few words.";
 const PICTURE_NOT_READ =
@@ -579,7 +582,7 @@ export function AddPanel(to: AddingTo) {
     } else if (
       adds !== "plan" ||
       raw.trim().length <= LONG_PASTE ||
-      isTelling(raw, "plan", around)
+      (isTelling(raw, "plan", around) && !isLetter(raw))
     ) {
       // A list from her notes: every line is one more thing.
       typeIn(raw);
@@ -590,6 +593,14 @@ export function AddPanel(to: AddingTo) {
       setNote(NOT_A_BOOKING);
       line.current?.focus();
     }
+  }
+
+  /** What is pasted while one plan is changed. False when it is no booking. */
+  async function pasteOnPlan(raw: string) {
+    const read = await readPasted(raw, days).catch(() => null);
+    if (!read?.booking && !read?.several) return false;
+    goTo("line");
+    return take(read);
   }
 
   async function pasteFromClipboard() {
@@ -729,6 +740,7 @@ export function AddPanel(to: AddingTo) {
               setDone({ ...did, adds: "plan", typed: "", bringBack })
             }
             onBack={goBack}
+            onPasted={pasteOnPlan}
             onLeave={() => dialog.current?.close()}
           />
         ) : adds === "plan" && plan.where ? (
@@ -796,9 +808,7 @@ export function AddPanel(to: AddingTo) {
                     setNote(null);
                     return void seen.read(picture);
                   }
-                  const isShort =
-                    raw.trim().length <= LONG_PASTE && !/\n./.test(raw);
-                  if (isShort && !mapLinkIn(raw)) return;
+                  if (isShortPaste(raw) && !mapLinkIn(raw)) return;
                   event.preventDefault();
                   void paste(raw);
                 }}

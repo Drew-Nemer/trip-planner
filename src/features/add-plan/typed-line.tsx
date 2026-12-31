@@ -5,6 +5,11 @@ import styles from "./add-panel.module.css";
 const LONG_LINE = 18;
 /** A paragraph said out loud, or a long list. `hear` takes as much. */
 export const MOST_LETTERS = 4000;
+/** More than this in one paste is a booking or a list, not a name. */
+export const LONG_PASTE = 60;
+
+export const isShortPaste = (raw: string) =>
+  raw.trim().length <= LONG_PASTE && !/\n./.test(raw);
 
 /**
  * What is typed or said in the panel. It grows with its words: the same ones

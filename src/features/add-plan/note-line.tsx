@@ -16,6 +16,8 @@ export const NO_SIGNAL =
   "No signal. Your words stay here and nothing is saved yet. Tap Next once you’re connected.";
 export const NOT_READ =
   "That couldn’t be read just now. Your words stay here and nothing is saved yet. Tap Next again.";
+export const NOT_A_BOOKING =
+  "Nothing in that looks like a booking. Paste the whole email, or type it in a few words.";
 export const IS_FULL = "That’s a lot at once. Tap Next, and then go on.";
 
 /** What to say where nothing she said can be done, and why. */
