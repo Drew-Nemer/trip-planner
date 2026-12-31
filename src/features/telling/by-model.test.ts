@@ -293,6 +293,24 @@ describe("what a model reads", () => {
   });
 });
 
+describe("a coach of which only the arrival is said", () => {
+  it("never leaves at that hour, whichever way the model hands it over", async () => {
+    const said = "coach arrives saturday at 3:25pm";
+    for (const over of [
+      { what: "Coach", note: "Arrives at 3:25 PM" },
+      { what: "Coach to arrivals", startsAt: "15:25" },
+      { what: "Coach", endsAt: "15:25" },
+    ]) {
+      expect(
+        await rowsFor(
+          said,
+          item(said, { do: "plan", day: "2027-03-06", ...over }),
+        ),
+      ).toEqual(["Coach, Sat, Mar 6, Afternoon (Arrives at 3:25 PM)"]);
+    }
+  });
+});
+
 describe("asking a model", () => {
   it("goes only to who keeps and learns nothing, is paid for already, and gets no more than it needs", async () => {
     const model = answering({ items: [] });
@@ -769,6 +787,17 @@ describe("what a model likes to take wrong", () => {
     expect(sent).toContain("add mittens to the carry-on.");
     expect(sent).not.toMatch(/can you add/i);
     expect(workOut(meant ?? [], facts()).heard).toHaveLength(1);
+  });
+
+  it("tells what is worn after getting dressed as it is", async () => {
+    const model = answering({ items: [] });
+    await readByModel(
+      "Getting dressed for dinner, green dress and a clutch",
+      facts(),
+      model,
+    );
+    const sent = JSON.stringify(model.doGenerateCalls[0].prompt);
+    expect(sent).toContain("wearing green dress, a clutch for dinner");
   });
 
   it("never ticks what is named after an except", async () => {

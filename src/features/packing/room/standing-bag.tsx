@@ -66,13 +66,13 @@ export function StandingBag({
       <span className={cn(frost("words"), styles.standingName)} aria-hidden>
         <span className="as-typed max-w-full truncate">{bag.name}</span>
         <span className={styles.standingCount}>
-          {total === 0 ? (
+          {packed === 0 ? (
             "Empty"
           ) : done ? (
             <AllIn total={total} isNew={isNew} />
           ) : (
             <>
-              <RollingNumber value={packed} /> of {total}
+              <RollingNumber value={packed} /> in
             </>
           )}
           {owner && bag.person_id && ` · ${owner}`}

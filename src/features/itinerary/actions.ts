@@ -22,6 +22,7 @@ import {
 } from "@/lib/forms";
 import { refresh } from "@/lib/refresh";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
+import { writeDownDeleted } from "./deleted-plans";
 import { insertPlan } from "./insert-plan";
 import { looseTimeStart } from "./loose-time";
 import { link } from "./plan-fields";
@@ -110,6 +111,7 @@ export async function saveActivity(
   return ok;
 }
 
+/** Takes away a plan that was only just added. It isn't kept as deleted. */
 export async function deleteActivity(spaceKey: string, activityId: string) {
   const [deleted] = unwrap(
     await db(spaceKey)
@@ -130,6 +132,10 @@ export type RemovedPlan = {
   outfits: string[];
 };
 
+/**
+ * A deleted plan is kept for a month, so one from before a column was added
+ * comes without it. Give a new column a default here.
+ */
 const removedPlan: z.ZodType<RemovedPlan> = z.object({
   plan: z.object({
     id,
@@ -173,18 +179,26 @@ const removedPlan: z.ZodType<RemovedPlan> = z.object({
   outfits: z.array(id),
 });
 
-/** Deletes a plan, and returns what `restorePlan` needs to put it back. */
+/**
+ * Deletes a plan, and returns what `restorePlan` needs to put it back. It is
+ * written down first, so it can still come back once Undo is gone.
+ */
 export async function removePlan(
   spaceKey: string,
   activityId: string,
 ): Promise<RemovedPlan> {
   const client = db(spaceKey);
-  const links = unwrap(
-    await client
+  id.parse(activityId);
+  const [links, [there]] = await Promise.all([
+    client
       .from("outfit_activities")
       .select("outfit_id")
-      .eq("activity_id", id.parse(activityId)),
-  );
+      .eq("activity_id", activityId)
+      .then(unwrap),
+    client.from("activities").select("*").eq("id", activityId).then(unwrap),
+  ]);
+  const outfits = links.map((link) => link.outfit_id);
+  if (there) await writeDownDeleted(spaceKey, there, outfits);
   const { space_id: _, ...plan } = unwrapRow(
     await client
       .from("activities")
@@ -196,7 +210,19 @@ export async function removePlan(
   // The plan after it is now reached from somewhere else.
   after(() => locateTrip(spaceKey, plan.trip_id));
   refresh();
-  return { plan, outfits: links.map((link) => link.outfit_id) };
+  return { plan, outfits };
+}
+
+/** Puts back a plan that was deleted a while ago, from the end of its day. */
+export async function bringBackPlan(spaceKey: string, planId: string) {
+  const { plan, outfits } = unwrapRow(
+    await db(spaceKey)
+      .from("deleted_plans")
+      .select("plan, outfits")
+      .eq("id", id.parse(planId))
+      .single(),
+  );
+  await restorePlan(spaceKey, { plan, outfits });
 }
 
 /**

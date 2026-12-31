@@ -7,6 +7,7 @@
  * and a name that describes nothing, such as "Lucky one", is left alone.
  */
 
+import { nameKey } from "@/features/packing/words";
 import { brandSpan } from "./brands";
 import { COLORS, type CroquisSlot, type Look, lookFor } from "./croquis";
 import { changesBetween, detailsFor, PALETTE, withChanges } from "./details";
@@ -392,29 +393,40 @@ const OUTER_KINDS: Record<string, string> = {
   cape: "cape",
 };
 
+type Noun = {
+  /** One of them, however many there are of it: "sweater", but "jeans". */
+  one: RegExp;
+  /** One or several: "sweaters" too. */
+  any: RegExp;
+};
+const called = (source: string): Noun => ({
+  one: words(source),
+  any: words(`(${source})(e?s)?`),
+});
+
 /** What a piece can be called, for each part of the body. */
-const NOUNS: Partial<Record<Look["draw"], RegExp>> = {
-  top: words(
-    "t-?shirts?|tees?|shirt|sweater|pullover|jumper|blouse|top|tank( top)?|cami(sole)?|bodysuit|hoodie|sweatshirt|polo|henley|tunic|flannel|thermal",
+const NOUNS: Partial<Record<Look["draw"], Noun>> = {
+  top: called(
+    "t-?shirts?|tees?|(under)?shirt|sweater|pullover|jumper|blouse|top|tank( top)?|cami(sole)?|bodysuit|leotard|hoodie|sweatshirt|polo|henley|tunic|flannel|thermal|jersey|rash ?guard|bra(lette)?",
   ),
-  tights: words("tights|stockings?|panty ?hose|hosiery|nylons|hold[- ]ups"),
-  socks: words("socks?"),
-  pants: words(
+  tights: called("tights|stockings?|panty ?hose|hosiery|nylons|hold[- ]ups"),
+  socks: called("socks?"),
+  pants: called(
     "jeans|pants|trousers|slacks|chinos?|khakis|cords|leggings|jeggings|joggers|sweatpants|sweats|shorts|jorts|capris|culottes|skirt|skort",
   ),
-  dress: words(
+  dress: called(
     "dress|(night)?gown|nightie|nightdress|nightshirt|cover-?up|[ck]aftan|jumpsuit|romper|playsuit|overalls|dungarees|catsuit|onesie|((two|one)[- ]piece )?(swim ?suit|bathing suit)|one[- ]piece|swimwear|bikini|tankini|monokini|((pajama|pyjama|pj|track|sweat|lounge|matching|two[- ]piece)[- ])?set|pajamas?|pyjamas?|pjs?|sleepwear|loungewear|(track|sweat|pant)?suit",
   ),
-  outer: words(
+  outer: called(
     "((puffer|bomber|moto|trench|pea|over|top|rain|suit|sport|sweater)[- ]?)*(jacket|coat|vest)|waistcoat|blazer|trench|duster|puffer|cardigan|cape|poncho|shawl|kimono|parka|bomber|anorak|windbreaker|gilet|shacket|hoodie|robe",
   ),
-  shoes: words(
+  shoes: called(
     "((over[- ]the[- ]knee|otk|thigh[- ]high|knee[- ]high|tall|riding|cowboy|cowgirl|western|rain|rubber|snow|winter|hiking|combat|work|chelsea|ankle([- ]strap)?|lace[- ]up|strappy|heeled|platform|wedge|ballet|running|tennis|high[- ]top|stiletto|slingback|kitten|block|ski|ice|dress)[- ]+)*(boots?|booties|heels?|pumps?|stilettos?|slingbacks?|sneakers?|trainers|runners|high[- ]tops?|flats?|loafers?|oxfords?|brogues?|moccasins?|mules?|clogs?|slippers?|slides?|sandals?|flip[- ]?flops?|platforms?|wedges?|espadrilles?|mary[- ]?janes?|wellies|skates|derbies|shoes?)",
   ),
-  accessory: words(
+  accessory: called(
     "(((wide|small)[- ]brim(med)?|trapper|bobble|pom([- ]?pom)?s?|sun|bucket|ski|winter|baseball|ball|aviator|bomber|floppy|panama|fur|cowboy|cowgirl|swim|shower)[- ]+)*(hats?|beanies?|toques?|caps?|helmets?)|berets?|head[- ]?scar(f|ves)|hijab|ear[- ]?muffs|fedora|ushanka|snapback|balaclava|((neck|silk)[- ])?(scarf|scarves)|bandana|neckerchief|((neck|leg|snow) )?gaiters?|snood|((opera|evening|ski|fingerless|leather)[- ]+)*gloves?|mittens?|belts?|((ski|snow|swim|swimming)[- ])?goggles|((cat[- ]?eye|round|over-?sized|sports?|aviator|reading|eye)[- ]?)*(sun)?glasses|aviators?|shades|readers|((pearl|pendant)[- ])*necklace|choker|pearls|pendant|((drop|pearl|stud|hoop)[- ])*earrings?|hoops|studs|bracelet|bangles?|cuff ?links|cuff|watch|headband|hair[- ](bow|clip|ribbon)|scrunchie|barrette|tiara|fascinator|crown|((bow|neck|skinny)[- ]?)?tie|anklet|ring|brooch|leg ?warmers|suspenders|pocket square",
   ),
-  bag: words(
+  bag: called(
     "((cross-?body|shoulder|mini|micro|bucket|tote|top[- ]handle|belt|fanny|bum|waist|duffel|duffle|gym|weekender|overnight|evening|messenger|saddle|sling|camera|hobo)[- ]+)*(bag|pack|tote|clutch|wristlet|pouch|backpack|rucksack|daypack|weekender|duffel|duffle|purse|handbag|satchel|cross-?body|hobo|messenger|shopper)",
   ),
 };
@@ -423,6 +435,13 @@ NOUNS.jumpsuit = NOUNS.dress;
 NOUNS.set = NOUNS.dress;
 NOUNS.swim = NOUNS.dress;
 const NOUN_RANK = 60;
+
+/** The word for several of them: "tops", "dresses". "Jeans" are jeans. */
+const several = (word: string) =>
+  word
+    .replace(/scarf$/, "scarve")
+    .replace(/(ss|sh|ch|x)$/, "$1e")
+    .replace(/([^s])$/, "$1s");
 
 const KNITTED = new Set(["knit", "cable", "ribbed", "wool", "fuzzy"]);
 
@@ -522,6 +541,14 @@ export function colorName(hex: string): string {
   }
   const name = best.name.toLowerCase();
   return name === "denim" ? "denim blue" : name;
+}
+
+/** The word a name has for what the piece is, one of it: "boot", "skirt". */
+export function nounOf(name: string, slot: CroquisSlot): string | null {
+  const look = lookFor(name, slot);
+  const noun = look && NOUNS[look.draw];
+  const said = noun && name.match(noun.any)?.at(-1);
+  return said ? nameKey(said.split(/[\s-]+/).at(-1) ?? said) : null;
 }
 
 type Span = { start: number; end: number; rank: number };
@@ -633,7 +660,7 @@ export function renamed(
   const [was, now] = [values(from), values(to)];
   const switched = from.draw !== to.draw;
   const wordings = wordingsFor(to);
-  const noun = NOUNS[to.draw];
+  const { one, any: noun } = NOUNS[to.draw] ?? {};
   const text = new Wordsmith(name, wordings, noun);
 
   // A skirt that becomes trousers is no longer pleated or mini.
@@ -644,7 +671,17 @@ export function renamed(
     }
 
   const nowCalled = noun ? text.first(noun) : "";
-  const call = nounFor(from, to, nowCalled);
+  // "White sweaters" are still several when they are navy, or satin tops.
+  const areSeveral =
+    (one !== undefined && nowCalled.replace(one, "") !== "") ||
+    /necks$/i.test(text.first(NECK.find));
+  const asMany = (word: string) => (areSeveral ? several(word) : word);
+  const nounNow = nounFor(
+    from,
+    to,
+    areSeveral ? nameKey(nowCalled) : nowCalled,
+  );
+  const call = nounNow && asMany(nounNow);
   if (call && noun && !text.swap(noun, call)) text.add(call, NOUN_RANK);
   // "Jeans" said denim; whatever they are called now has to.
   if (/^(jeans|jorts)$/i.test(nowCalled) && call && call !== "jeans")
@@ -663,8 +700,10 @@ export function renamed(
     // Jeans need no "denim" in front of them.
     const said = key === "material" && value === "denim" && call === "jeans";
     const word = said || (key !== tapped && key === "sleeve") ? "" : say[value];
-    if (!text.swap(find, word ?? "") && word && key === tapped)
-      text.add(word, rank);
+    const isNoun = NECK_NOUN.test(word ?? "") && !(noun && text.has(noun));
+    const written = word && isNoun ? asMany(word) : word;
+    if (!text.swap(find, written ?? "") && written && key === tapped)
+      text.add(written, rank);
   }
 
   // Something has to say what it is: "Black halter" needs its "top".
@@ -672,7 +711,7 @@ export function renamed(
     const neck = text.first(NECK.find);
     if (!NECK_NOUN.test(neck) && text.name !== name)
       text.add(
-        to.material && KNITTED.has(to.material) ? "sweater" : "top",
+        asMany(to.material && KNITTED.has(to.material) ? "sweater" : "top"),
         NOUN_RANK,
       );
   }

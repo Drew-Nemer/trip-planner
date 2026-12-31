@@ -24,10 +24,9 @@ vi.mock("@supabase/supabase-js", () => ({
       const answer = (data: unknown): object =>
         Object.assign(Promise.resolve({ data, error: null }), {
           ...Object.fromEntries(
-            ["select", "eq", "is", "order", "overrideTypes"].map((step) => [
-              step,
-              () => answer(data),
-            ]),
+            ["select", "eq", "gte", "is", "order", "overrideTypes"].map(
+              (step) => [step, () => answer(data)],
+            ),
           ),
           single: () => answer(rows[0] ?? null),
           maybeSingle: () => answer(rows[0] ?? null),

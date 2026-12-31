@@ -228,15 +228,18 @@ const drawingsOf = (scene) =>
     (light) => `/scenery/${scene}-${light}.webp`,
   );
 
+/** The built files a page names. */
+const builtFor = (html) =>
+  new Set(
+    [...html.matchAll(/["'(](\/_next\/static\/[^"'()\\\s<>]+)/g)].map(
+      ([, file]) => file,
+    ),
+  );
+
 /** Everything a page draws with: built files, scenery and photos. */
 async function keepFilesOf(html, household, files) {
   const before = forgotten;
-  const named = new Set();
-  for (const [, file] of html.matchAll(
-    /["'(](\/_next\/static\/[^"'()\\\s<>]+)/g,
-  )) {
-    named.add(file);
-  }
+  const named = builtFor(html);
   // Pictures the server makes smaller. The whole one stands in for them all.
   for (const [, file] of html.matchAll(
     /(%2F_next%2Fstatic%2F(?:[\w.~-]+%2F)*media%2F[\w.~%-]+?)&/g,
@@ -458,12 +461,22 @@ async function keepOpened(cache, url, response) {
   const path = keptAs(url);
   if (path !== url.pathname + url.search || !isPage(response)) return;
   const html = await response.text();
-  if (before !== forgotten) return;
   if (wentWrong(html) || isGone(html)) return;
-  await keepPage(cache, path, html, response);
   const household = HOUSEHOLD.exec(path)?.[0];
-  if (!household) return;
   const files = noFiles();
+  // After a release its scripts are new too, and may not come on a weak
+  // signal. Without them it answers no tap, so the older copy stays till then.
+  if (household) {
+    const assets = await caches.open(ASSETS);
+    for (const file of builtFor(html)) {
+      if (!isText(file)) continue;
+      await keepFile(file, files);
+      if (!(await assets.match(file))) return;
+    }
+  }
+  if (before !== forgotten) return;
+  await keepPage(cache, path, html, response);
+  if (!household) return;
   await keepFilesOf(html, household, files);
   const index = await readIndex(cache, household);
   index.owed = [...new Set([...(index.owed ?? []), ...files.later])];

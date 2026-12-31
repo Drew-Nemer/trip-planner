@@ -44,14 +44,14 @@ export function SkyLine({
         <PlanImage
           planId={opens}
           drawing={picture}
-          className="mx-1.25 size-7.5 shrink-0"
+          className="mx-1.5 size-7.5 shrink-0"
         />
       ) : (
         <Image
           src={picture}
           alt=""
           unoptimized
-          className="mx-1.25 size-7.5 shrink-0 object-contain"
+          className="mx-1.5 size-7.5 shrink-0 object-contain"
         />
       )}
       <span

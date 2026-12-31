@@ -33,6 +33,7 @@ export function TripModeSelect({
       </span>
       <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
       <select
+        data-saves-itself
         className="absolute inset-0 size-full cursor-pointer opacity-0"
         value={mode}
         disabled={pending}

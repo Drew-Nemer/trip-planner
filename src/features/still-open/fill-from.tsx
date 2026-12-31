@@ -10,9 +10,12 @@ import { checkGmail } from "@/features/gmail/actions";
 import type { Activity } from "@/lib/database.types";
 import { readFor } from "./read-for";
 
-const WAY =
-  "press flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[15px] bg-[#302c7c]/8 px-2 text-[14.5px] leading-[18px] font-extrabold text-[#302c7c] hover:bg-[#302c7c]/14 disabled:cursor-default disabled:opacity-60";
-const ICON = "size-[21px] shrink-0";
+const BUTTON =
+  "press flex cursor-pointer items-center justify-center gap-2 rounded-[15px] px-2 font-extrabold disabled:cursor-default disabled:opacity-60";
+/** Nothing to copy first, so where it can be had it leads. */
+const GMAIL = `${BUTTON} min-h-[50px] w-full bg-[#302c7c] text-base text-white hover:bg-[#3b3691]`;
+const WAY = `${BUTTON} min-h-11 min-w-0 flex-1 bg-[#302c7c]/8 text-[15px] text-[#302c7c] hover:bg-[#302c7c]/14`;
+const ICON = "size-5 shrink-0";
 
 const NOT_READ =
   "That picture couldn’t be read here. Copy the words out of it, or type them below.";
@@ -105,24 +108,24 @@ export function FillFrom({
   }
   return (
     <section aria-label="Fill it in from the confirmation">
+      {canReadMail && (
+        <button
+          type="button"
+          disabled={isLeaving}
+          className={`${GMAIL} mb-2`}
+          onClick={() =>
+            startLeaving(async () => {
+              await saved(() =>
+                checkGmail(spaceKey, tripId, { planId: plan.id }),
+              );
+            })
+          }
+        >
+          <Mail className={ICON} strokeWidth={2.1} aria-hidden />
+          Check my Gmail
+        </button>
+      )}
       <div className="flex gap-2">
-        {canReadMail && (
-          <button
-            type="button"
-            disabled={isLeaving}
-            className={WAY}
-            onClick={() =>
-              startLeaving(async () => {
-                await saved(() =>
-                  checkGmail(spaceKey, tripId, { planId: plan.id }),
-                );
-              })
-            }
-          >
-            <Mail className={ICON} strokeWidth={2.1} aria-hidden />
-            From email
-          </button>
-        )}
         <button
           type="button"
           className={WAY}

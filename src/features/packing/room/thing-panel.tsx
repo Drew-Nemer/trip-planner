@@ -21,6 +21,7 @@ import { Hanger } from "@/components/icons";
 import {
   type Kept,
   PanelName,
+  staysPut,
   useKept,
   useSavedWords,
 } from "@/components/kit/panel-words";
@@ -248,7 +249,6 @@ export function ThingPanel({
     <SmallPanel
       label="Edit item"
       isOpen
-      staysOnKeys
       mayClose={typed.keep}
       onClose={onClose}
       onBack={
@@ -709,7 +709,7 @@ function GiftFor({
   const field = useSavedWords(value, onSave, kept);
   return (
     <input
-      ref={(input) => input?.focus({ preventScroll: true })}
+      ref={(input) => input?.focus({ preventScroll: staysPut(input) })}
       aria-label="Who it’s for"
       placeholder="Mom"
       maxLength={40}

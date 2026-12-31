@@ -20,6 +20,7 @@ import { plansCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
 import { asAllPacked, withNoneLeftOut } from "./done-packing";
 import type { Facts } from "./facts";
+import { withItsArrival } from "./gets-in";
 import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
@@ -29,6 +30,7 @@ import { withItsPerson, withWhatOneIs } from "./spoken-of";
 import { takesHome } from "./take-home";
 import { asCorrected } from "./taken-back";
 import { withoutCanYou } from "./wishes";
+import { asDressed } from "./worn-words";
 
 /** Longer than this and the rules have it done sooner. */
 const WAIT_MS = 8000;
@@ -284,7 +286,7 @@ function asMeant(read: Reading, said: string, { isUnderWay }: Facts): Reading {
   ) {
     return { ...read, what: `Table at ${what}` };
   }
-  return read.do === "plan" ? withItsHour(read) : read;
+  return read.do === "plan" ? withItsHour(withItsArrival(read, said)) : read;
 }
 
 const HOUR_SAID =
@@ -533,7 +535,7 @@ export async function readByModel(
   model: LanguageModel | null = tellingModel(),
 ): Promise<Meant[] | null> {
   if (!model) return null;
-  const text = asAllPacked(withoutCanYou(withItsPerson(spoken)));
+  const text = asDressed(asAllPacked(withoutCanYou(withItsPerson(spoken))));
   try {
     const { generateText, Output } = await import("ai");
     const { output } = await generateText({

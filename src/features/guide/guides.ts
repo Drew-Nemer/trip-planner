@@ -432,7 +432,7 @@ export const HOW_TOS: Guide[] = [
     id: "delete-plan",
     title: "Delete a plan",
     summary: "And get it back if you didn’t mean to",
-    also: "remove erase trash cancel undo restore mistake accident",
+    also: "remove erase bring back trash cancel undo restore mistake accident",
     group: "trip",
     steps: [
       {
@@ -440,6 +440,11 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap the plan, then the three dots",
         body: "Delete is in there. Didn’t mean to? Tap Undo in the dark strip before you tap anything else, and the plan is back.",
+      },
+      {
+        area: "plan",
+        title: "Want it back later?",
+        body: "For 30 days it waits here, at the end of its day, under Deleted. Tap Bring back, and it returns to its time, with its outfit.",
       },
     ],
   },
@@ -512,7 +517,7 @@ export const HOW_TOS: Guide[] = [
     id: "calendar-view",
     title: "See the trip in four ways",
     summary: "As a path, a calendar, a map or tickets",
-    also: "view layout week month zoom switch schedule timeline",
+    also: "view layout week month zoom switch schedule timeline swipe",
     group: "trip",
     steps: [
       {
@@ -525,7 +530,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-zoom",
         area: "calendar",
         title: "Zoom out, zoom in",
-        body: "The minus shows more days and the plus shows fewer. All the way in, you get your days as a list.",
+        body: "The minus shows more days and the plus shows fewer. All the way in, you get your days as a list. Swipe sideways there for the next day.",
       },
       {
         area: "calendar",
@@ -662,7 +667,7 @@ export const HOW_TOS: Guide[] = [
         target: "booking-ticket",
         area: "bookings",
         title: "Tap a ticket to open it",
-        body: "When, where and the way there. A tap on the booking number copies it. Is there a code to scan? Add a picture of the ticket, and it shows large.",
+        body: "When, where and the way there. A tap on the booking number copies it. For a code to scan, tap Edit, then the booking, and Add a picture of the ticket.",
       },
       {
         target: "plan-paste",
@@ -952,7 +957,7 @@ export const HOW_TOS: Guide[] = [
     id: "swipe-to-pack",
     title: "Tap or slide to pack",
     summary: "Into the bag, and out again",
-    also: "packing check tick off unpack take out undo mark done",
+    also: "packing check tick off unpack take out undo mark done edit rename delete item",
     group: "packing",
     steps: [
       {
@@ -969,7 +974,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "packing",
         title: "Tap Edit to change it",
-        body: "It stands beside Undo after a tap, for its name, bag or outfit. Resting your finger on the thing, or a right-click, opens the same.",
+        body: "It stands beside Undo after a tap. Change its name or its bag there, or delete it. Resting your finger on the thing, or a right-click, opens the same.",
       },
     ],
   },

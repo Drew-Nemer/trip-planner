@@ -13,20 +13,24 @@ import { useRoom } from "./dressing";
  * each of its pieces, because that is how it goes on and into the bag.
  */
 export function TypedPieces({ typed }: { typed: string }) {
-  const { slot, closet, restyledBy } = useRoom();
+  const { slot, closet, restyledBy, listed } = useRoom();
   const asked = restyledBy(typed);
   if (asked) return "why" in asked ? null : <Changed {...asked} />;
-  const pieces = typedPieces(typed, closet).flatMap((name) => {
-    const goes = slotTyped(name, slot);
-    const look = lookWith(name, goes);
-    return look || objectNamed(name) ? [{ name, goes, look }] : [];
+  const pieces = typedPieces(typed, closet).flatMap((called) => {
+    // One that is on the list already looks as it does there.
+    const there = listed(called);
+    const name = there?.name ?? called;
+    const changes = there?.look;
+    const goes = there ? slotFor(there) : slotTyped(name, slot);
+    const look = lookWith(name, goes, changes);
+    return look || objectNamed(name) ? [{ name, goes, look, changes }] : [];
   });
   if (pieces.length === 0) return null;
   if (pieces.length === 1) {
-    const [{ name, goes, look }] = pieces;
+    const [{ name, goes, look, changes }] = pieces;
     return (
       <p className="mt-2 flex items-center gap-3 text-sm text-muted-foreground">
-        <PiecePicture name={name} slot={goes} size={64} />
+        <PiecePicture name={name} slot={goes} changes={changes} size={64} />
         <span>
           {look ? summaryOf(look) : name}
           <span className="block">Goes with {SLOTS[goes].toLowerCase()}</span>
@@ -39,12 +43,12 @@ export function TypedPieces({ typed }: { typed: string }) {
       aria-label="Goes on in pieces"
       className="mt-2 flex w-full flex-wrap justify-center gap-y-2 text-[13px] text-muted-foreground"
     >
-      {pieces.map(({ name, goes }) => (
+      {pieces.map(({ name, goes, changes }) => (
         <li
           key={name}
           className="grid w-1/3 max-w-28 content-start justify-items-center gap-1 px-1"
         >
-          <PiecePicture name={name} slot={goes} size={64} />
+          <PiecePicture name={name} slot={goes} changes={changes} size={64} />
           <span className="text-center leading-tight">{name}</span>
         </li>
       ))}
@@ -52,15 +56,23 @@ export function TypedPieces({ typed }: { typed: string }) {
   );
 }
 
-/** What "make the jeans black" and "take off the jacket" are going to do. */
-function Changed({ restyled, off }: Exclude<Said, { why: string }>) {
+/** What "make the jeans black" and "swap the boots" are going to do. */
+function Changed({ restyled, off, on }: Exclude<Said, { why: string }>) {
   const { closet } = useRoom();
   const changes = [
     ...restyled.map((next) => ({ ...next, says: `Was ${next.was}` })),
+    ...on.map((piece) => ({ ...piece, says: "Goes on" })),
     ...off.map((piece) => ({ ...piece, says: "Comes off, stays on the list" })),
   ].flatMap((next) => {
     const piece = closet.find(({ id }) => id === next.id);
-    return piece ? [{ ...next, slot: slotFor(piece) }] : [];
+    if (!piece) return [];
+    const slot = slotFor(piece);
+    // "My teddy" keeps her name for it in any color, so say the color.
+    const look =
+      "was" in next &&
+      next.was === next.name &&
+      lookWith(next.name, slot, next.look);
+    return [{ ...next, slot, ...(look && { says: summaryOf(look) }) }];
   });
   return (
     <ul className="mt-2 grid gap-1 text-sm text-muted-foreground">

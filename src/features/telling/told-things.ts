@@ -60,7 +60,12 @@ type Named = {
   owner?: string | null;
   /** So many on top of those that are there. */
   more?: number;
+  /** "All the sweaters", "both hats": none of them is meant alone. */
+  isEvery?: boolean;
 };
+
+const EVERY =
+  /^(?:and\s+)?(?:both(?: of)?(?: (?:the|my|our|these|those))?|all(?: of)? (?:the|my|our|these|those)|all(?= (?:two|three|four|five|\d)\b))(?: (?:two|three|four|five|\d))?\s+(?=\S)/i;
 
 /** Each thing in "my boots, two hats and Sam's jacket". */
 export function named(things: string, facts: Facts): Named[] {
@@ -68,6 +73,12 @@ export function named(things: string, facts: Facts): Named[] {
     .replace(ONE_MORE, ", ")
     .split(/[,;\n]+/)
     .flatMap((piece): Named[] => {
+      const all = piece.trim().match(EVERY)?.[0];
+      if (all) {
+        const mine = /\b(?:my|our)\b/i.exec(all)?.[0] ?? "the";
+        const rest = `${mine} ${piece.trim().slice(all.length)}`;
+        return named(rest, facts).map((one) => ({ ...one, isEvery: true }));
+      }
       const { name, owner } = whoseIs(piece, facts);
       const extra = moreIn(name);
       const [item] = extra ? parseQuickAdd(extra.name) : [];
@@ -86,18 +97,29 @@ export function named(things: string, facts: Facts): Named[] {
 const ownerOf = ({ owner }: Named, { who }: Facts) =>
   owner === undefined ? who : owner;
 
+/** What is on the list by that name. "Sweaters" are each sweater there. */
+function onList(thing: Named, facts: Facts): PackingItem[] {
+  const owner = ownerOf(thing, facts);
+  const found = thingsCalled(thing.name, facts.things, owner);
+  if (found.length > 0) return found;
+  const one = nameKey(thing.name);
+  const several = thingsCalled(one, thingsLike(one, facts.things), owner);
+  // Where there is only one, it may not be what "the sweaters" says.
+  return several.length > 1 || thing.isEvery ? several : [];
+}
+
 /** Every thing on the list that "my boots and hat" means. */
 export function meantThings(what: string, facts: Facts) {
   const found = named(what, facts).map((thing) => ({
     thing,
-    items: thingsCalled(thing.name, facts.things, ownerOf(thing, facts)),
+    items: onList(thing, facts),
   }));
   return { found, items: found.flatMap(({ items }) => items) };
 }
 
 /** Which of several is meant is asked, with all of them as an answer too. */
 function whichOf(
-  said: string,
+  { said, isEvery }: Named,
   items: PackingItem[],
   as: (items: PackingItem[]) => Step,
 ): Heard {
@@ -105,7 +127,9 @@ function whichOf(
   if (items.length === 1 || same || items.length > MOST) {
     return { said, may: [as(items)] };
   }
-  return { said, may: [...items.map((item) => as([item])), as(items)] };
+  const each = items.map((item) => as([item]));
+  // "All the sweaters" is still asked: "but not the green one" may get lost.
+  return { said, may: isEvery ? [as(items), ...each] : [...each, as(items)] };
 }
 
 const noSuchBag = (name: string) =>
@@ -181,10 +205,15 @@ function allMeant(
   const [first = beside.unclear] = apart.unclear;
   const unclear = all.but && but.length === 0 ? all.but : first;
   // "The rest" says by itself that the others are no part of it.
-  const without = facts.things.filter(
-    (item) =>
-      apart.ids.has(item.id) || (!all.isRest && beside.items.includes(item)),
-  );
+  const isByName = ({ name }: PackingItem) =>
+    but.some((one) => nameKey(name).includes(nameKey(one.name)));
+  // Those she named come first: of many, only the first two are shown.
+  const without = facts.things
+    .filter(
+      (item) =>
+        apart.ids.has(item.id) || (!all.isRest && beside.items.includes(item)),
+    )
+    .sort((one, other) => Number(isByName(other)) - Number(isByName(one)));
   return { items, ...(without.length > 0 && { without }), fresh, unclear };
 }
 
@@ -280,7 +309,7 @@ export const pack: Way<"pack"> = (
       isGot: false,
       ...(noBag && { noBag }),
     });
-    const found = thingsCalled(thing.name, facts.things, owner);
+    const found = onList(thing, facts);
     const { more } = thing;
     // "Three sweaters", where one is on the list, says how many as well.
     const toBe = (now: number) => (more ? now + more : thing.quantity);
@@ -318,9 +347,10 @@ export const pack: Way<"pack"> = (
       );
       if (known.length === 0) {
         const like = elsewhere.slice(0, MOST - 1).map((item) => place([item]));
+        if (elsewhere.length > 1) like.push(place(elsewhere));
         rows.push({ said: thing.said, may: [...like, make()] });
       } else if (elsewhere.length > 0) {
-        rows.push(whichOf(thing.said, elsewhere, place));
+        rows.push(whichOf(thing, elsewhere, place));
       } else there.push(known[0].name);
       continue;
     }
@@ -334,7 +364,7 @@ export const pack: Way<"pack"> = (
       ({ packed, bag_id }) => !packed || (inBag && bag_id !== inBag.id),
     );
     if (found.length > 0 && open.length === 0) there.push(found[0].name);
-    else if (open.length > 0) rows.push(whichOf(thing.said, open, tick));
+    else if (open.length > 0) rows.push(whichOf(thing, open, tick));
     else {
       const like = thingsLike(thing.name, facts.things)
         .filter(({ packed }) => !packed)
@@ -390,7 +420,7 @@ export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
   const rows = found.flatMap(({ thing, items: some }) => {
     const packed = some.filter((item) => item.packed);
     return packed.length > 0
-      ? whichOf(thing.said, packed, (these) => ({
+      ? whichOf(thing, packed, (these) => ({
           do: "tick",
           items: these,
           isPacked: false,
@@ -429,7 +459,7 @@ export const leave: Way<"leave"> = (meaning, said, facts) => {
   if (facts.soFar?.hasAll && STAYS_OUT.test(said)) return asItIs;
   const rows = found.flatMap(({ thing, items: some }) =>
     some.length > 0
-      ? whichOf(thing.said, some, (these) => ({ do: "leave", items: these }))
+      ? whichOf(thing, some, (these) => ({ do: "leave", items: these }))
       : [],
   );
   return { rows };
