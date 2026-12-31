@@ -735,11 +735,13 @@ export function AddPanel(to: AddingTo) {
           plan.where
         ) : (
           <>
-            {adds === "plan" && (asking || asksWhat) && !isFilling && (
-              <h2 className="px-1 pt-1 text-xl/6 font-extrabold">
-                {asking?.title ?? "What do you want to do?"}
-              </h2>
-            )}
+            {adds === "plan" &&
+              (asking || (asksWhat && !question)) &&
+              !isFilling && (
+                <h2 className="px-1 pt-1 text-xl/6 font-extrabold">
+                  {asking?.title ?? "What do you want to do?"}
+                </h2>
+              )}
             <form
               className={styles.line}
               onSubmit={(event) => {
