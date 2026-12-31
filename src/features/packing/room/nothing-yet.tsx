@@ -63,7 +63,7 @@ export function NothingYet({
           <StartBasics who={who} className={SCENE_QUIET}>
             Just the basics
           </StartBasics>
-          {bags.length === 0 && <AddBag people={people} quiet />}
+          {bags.length === 0 && <AddBag people={people} look="quiet" />}
         </div>
       </div>
     </div>

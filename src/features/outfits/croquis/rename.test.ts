@@ -173,6 +173,21 @@ describe("a piece's name follows its look", () => {
     ],
     ["Red heels", "shoes", [["style", "flats"]], "Red flats"],
     ["Black crossbody bag", "bag", [["style", "tote"]], "Black tote"],
+    // Several of them stay several
+    ["White sweaters", "top", [["color", hex("Navy")]], "Navy sweaters"],
+    ["Hoodies", "layer", [["color", hex("Navy")]], "Navy hoodies"],
+    [
+      "Two black dresses",
+      "dress",
+      [["kind", "jumpsuit"]],
+      "Two black jumpsuits",
+    ],
+    ["White sweaters", "top", [["material", "satin"]], "White satin tops"],
+    ["Black turtlenecks", "top", [["neck", "v"]], "Black V-necks"],
+    ["White tank tops", "top", [["sleeve", "long"]], "White long-sleeve tops"],
+    ["Blue scarves", "accessory", [["color", hex("Red")]], "Red scarves"],
+    ["White undershirt", "under", [["color", hex("Red")]], "Red undershirt"],
+    ["Black sports bra", "top", [["color", hex("Red")]], "Red sports bra"],
     // Nothing that describes it
     ["Lucky one", "top", [["color", hex("Red")]], "Lucky one"],
   ])("%s (%s) %j is now %s", (name, slot, taps, now) => {
