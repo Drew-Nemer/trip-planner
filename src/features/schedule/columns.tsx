@@ -41,11 +41,28 @@ import { useSlideDays } from "./use-slide-days";
 
 /**
  * The same measures as in the styles, for what is worked out here. On a phone
- * the shortest plan has room for three small lines: its hour and its name.
+ * the shortest plan has room for three small lines: its hour and its name. In a
+ * tall one two lines of its name end at `named`, under its picture and its hour.
  */
 const SIZES = {
-  phone: { gutter: 38, day: 107, head: 214, hour: 43, least: 39, figure: 62 },
-  wide: { gutter: 58, day: 100, head: 251, hour: 34, least: 33, figure: 78 },
+  phone: {
+    gutter: 38,
+    day: 107,
+    head: 214,
+    hour: 43,
+    least: 39,
+    named: 78,
+    figure: 62,
+  },
+  wide: {
+    gutter: 58,
+    day: 100,
+    head: 251,
+    hour: 34,
+    least: 33,
+    named: 87,
+    figure: 78,
+  },
 };
 
 /** How many days fit side by side with their names whole. */
@@ -281,10 +298,13 @@ export function Columns({
         strip: band,
         room,
         least: size.least,
+        named: size.named,
         now: isToday ? band + toY(now.minutes) : null,
       }),
       behavior: "instant",
     });
+    // An empty day's "+ Plan" stands at noon, or lower if that is out of sight.
+    box.style.setProperty("--opened", `${box.scrollTop}px`);
   }, []);
 
   useSlideDays({ scroller, slides, first, last, width: column });
@@ -586,7 +606,10 @@ function Column({
       }}
     >
       {isEmpty && (
-        <span className={styles.addHere} style={{ top: noon }}>
+        <span
+          className={styles.addHere}
+          style={{ top: `max(${noon}px, var(--opened, 0px) + 8px)` }}
+        >
           <Plus aria-hidden /> Plan
         </span>
       )}
