@@ -378,7 +378,6 @@ const OF_ITS_KIND: Partial<Record<PackingCategory, keyof typeof DRAWN>> = {
   toiletries: "shampoo",
   electronics: "charger",
   documents: "papers",
-  gear: "headlamp",
 };
 
 /** Worn too, though most of what is called an accessory is a small thing. */

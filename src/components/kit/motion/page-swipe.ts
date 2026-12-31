@@ -88,7 +88,7 @@ function pictureAt(section: HTMLElement, sections: HTMLElement[]) {
 }
 
 /** The click that may follow a swipe is no tap on what lies there. */
-function skipClick() {
+export function skipClick() {
   const skip = (click: MouseEvent) => {
     if (!click.isTrusted) return;
     click.preventDefault();

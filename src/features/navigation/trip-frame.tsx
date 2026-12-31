@@ -47,17 +47,18 @@ export async function TripFrame({
   ]);
 
   const leg = legOf(trip);
+  const things = forLeg(ticks, leg).filter((item) => !item.wearing);
 
   return (
     <PackingTone trip={trip}>
-      <div className="group/trip flex min-w-0 flex-1 flex-col">
+      <div className="group/trip has-menu flex min-w-0 flex-1 flex-col">
         <RememberTrip
           tripId={tripId}
           name={trip.name}
           start_date={trip.start_date}
           end_date={trip.end_date}
         />
-        <TripNav trip={trip} things={forLeg(ticks, leg)} leg={leg} {...menu} />
+        <TripNav trip={trip} things={things} leg={leg} {...menu} />
         <Suspense fallback={null}>
           <RememberPage spaceKey={spaceKey} tripId={tripId} />
         </Suspense>

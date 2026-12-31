@@ -748,7 +748,7 @@ html[data-keyboard] .sortLink {
   /* The plus stands under the one in the strip, and leaves the bags room. */
   margin-right: -0.75rem;
 }
-.bags > :last-child {
+.bags > button {
   margin-top: 2.5rem;
 }
 /* The bags stand on the edge of the bed, three by three on a phone. */
@@ -923,7 +923,8 @@ html[data-keyboard] .sortLink {
   visibility: visible;
 }
 /* As far above the row as it stays from the top, so it leaves the screen just
-   when the row begins to stay. Scrolled to, it is a pixel past that. */
+   when the row begins to stay. Scrolled to, it is a pixel past that. It has no
+   height: half in sight it would be neither here nor there. */
 .namesStart {
   position: relative;
 }
@@ -932,7 +933,6 @@ html[data-keyboard] .sortLink {
   top: calc(1.125rem - var(--frame-top) - 0.25rem);
   scroll-margin-top: -1px;
   width: 1px;
-  height: 1px;
 }
 .name {
   flex: none;

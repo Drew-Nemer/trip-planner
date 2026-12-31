@@ -13,6 +13,8 @@ export type Facts = {
   now: { today: string; minutes: number };
   around: Around;
   plans: Activity[];
+  /** The one plan she picked first, so nothing she says has to name it. */
+  about?: Activity;
   /** What is on the list for this way, and what is not coming after all. */
   things: PackingItem[];
   gone: PackingItem[];

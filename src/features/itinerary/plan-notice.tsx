@@ -7,19 +7,21 @@ import {
   useContext,
   useTransition,
 } from "react";
-import { toast } from "@/components/kit/toast";
+import { dismissToast, toast } from "@/components/kit/toast";
 import { saved } from "@/components/save-failed";
 import { undone } from "@/components/undone";
 
 /**
  * Does something straight away, then says so and offers to undo it. An action
  * that returns false changed nothing, so then nothing is said. The words can
- * wait for the action, when they depend on how it went.
+ * wait for the action, when they depend on how it went. `now` says them before
+ * the answer is there, for what would be tapped again otherwise.
  */
 type Run = (
   text: string | (() => string),
   action: () => Promise<unknown>,
   undo?: () => Promise<unknown>,
+  options?: { now?: boolean },
 ) => void;
 
 const RunContext = createContext<Run | null>(null);
@@ -39,7 +41,7 @@ export function usePlanRun(): Run {
 export function PlanNotices({ children }: { children: ReactNode }) {
   const [, startTransition] = useTransition();
 
-  const run = useCallback<Run>((text, action, undo) => {
+  const run = useCallback<Run>((text, action, undo, { now = false } = {}) => {
     /** Undo. Without signal it stays, or a deleted plan would be gone. */
     const takeBack = (undo: () => Promise<unknown>) =>
       startTransition(async () => {
@@ -53,15 +55,30 @@ export function PlanNotices({ children }: { children: ReactNode }) {
           },
         );
       });
+    let isOver: Promise<unknown> = Promise.resolve();
+    const say = () =>
+      toast(typeof text === "string" ? text : text(), {
+        action: undo && {
+          label: "Undo",
+          onClick: () =>
+            takeBack(async () => {
+              // There is nothing to take back before it is done.
+              await isOver;
+              return undo();
+            }),
+        },
+      });
+    // Not within the transition, which would hold it back until the answer.
+    const said = now ? say() : null;
     startTransition(async () => {
       let changed = true;
-      const worked = await saved(async () => {
+      const saving = saved(async () => {
         changed = (await action()) !== false;
       });
-      if (!worked || !changed) return;
-      toast(typeof text === "string" ? text : text(), {
-        action: undo && { label: "Undo", onClick: () => takeBack(undo) },
-      });
+      isOver = saving;
+      if ((await saving) && changed) {
+        if (said === null) say();
+      } else if (said !== null) dismissToast(said);
     });
   }, []);
 

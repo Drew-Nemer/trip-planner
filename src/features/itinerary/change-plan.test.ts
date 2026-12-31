@@ -8,6 +8,7 @@ import {
   type PlanChange,
   type PlanFields,
   settle,
+  takingBack,
   wasBefore,
 } from "./change-plan";
 
@@ -289,6 +290,22 @@ describe("putting back", () => {
   });
 });
 
+describe("takingBack", () => {
+  const set = { confirmation: "AB12", status: "booked" } as const;
+
+  it("puts back what was there before", () => {
+    expect(takingBack({ ...dinner, ...set }, set, dinner)).toEqual({
+      confirmation: null,
+      status: "planned",
+    });
+  });
+
+  it("leaves what was changed once more since then", () => {
+    const now = { ...dinner, ...set, confirmation: "CD34", notes: "Window" };
+    expect(takingBack(now, set, dinner)).toEqual({ status: "planned" });
+  });
+});
+
 describe("endedBy", () => {
   const lodge = {
     id: "lodge",
@@ -378,6 +395,20 @@ describe("changedWords", () => {
     expect(changedWords(dinner, loose, none)).toBe("No set time now");
     expect(changedWords(dinner, { ...dinner, start_time: "20:00" }, none)).toBe(
       "Moved to 8 PM",
+    );
+  });
+
+  it("says the part of the day where there is no more than that", () => {
+    const evening = { ...dinner, start_time: null, place_at: 20.5 * 60 };
+    const lunch = { ...evening, place_at: 12.5 * 60 };
+    const sunday = { day: "2027-01-03" };
+    expect(changedWords(dinner, evening, none)).toBe("Now in the evening");
+    expect(changedWords(evening, lunch, none)).toBe("Now around lunch");
+    expect(changedWords(dinner, { ...evening, ...sunday }, none)).toBe(
+      "Moved to Sunday evening",
+    );
+    expect(changedWords(dinner, { ...lunch, ...sunday }, none)).toBe(
+      "Moved to Sunday, around lunch",
     );
   });
 

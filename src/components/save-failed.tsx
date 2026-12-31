@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { begin } from "@/features/support/underway";
 import { checkConnection, isConnected } from "./connection";
+import { currentToast, subscribeToasts } from "./kit/toast-store";
 
 const SAVE_FAILED = "save-failed";
 /** Fired on the window after every save that worked. */
@@ -150,7 +151,12 @@ export function SaveFailedNotice() {
     const hide = () => setFailure(null);
     window.addEventListener(SAVE_FAILED, show);
     window.addEventListener(SAVED, hide);
+    // Told again, with a button that helps: once is enough.
+    const stop = subscribeToasts(() => {
+      if (currentToast()?.tone === "problem") hide();
+    });
     return () => {
+      stop();
       window.removeEventListener(SAVE_FAILED, show);
       window.removeEventListener(SAVED, hide);
     };

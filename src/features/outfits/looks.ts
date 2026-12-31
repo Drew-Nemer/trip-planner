@@ -1,5 +1,7 @@
 import { byTime } from "@/features/itinerary/days";
 import { wantsOutfit } from "@/features/itinerary/kinds";
+import { isToPack } from "@/features/packing/leg";
+import { WORN } from "@/features/packing/wearing";
 import { goesTo, saidGoers } from "@/features/who-goes/who-goes";
 import type {
   Activity,
@@ -18,12 +20,13 @@ export function packingState(outfit: Pick<OutfitView, "pieces">): {
   text: string;
   tone: string;
 } {
-  const left = outfit.pieces.filter((piece) => !piece.packed).length;
+  const left = outfit.pieces.filter(isToPack).length;
   if (outfit.pieces.length === 0) {
     return { left, text: "No pieces yet", tone: "text-muted-foreground" };
   }
+  const isWorn = outfit.pieces.some(({ wearing }) => wearing);
   return left === 0
-    ? { left, text: "Packed", tone: "text-success" }
+    ? { left, text: isWorn ? WORN : "Packed", tone: "text-success" }
     : { left, text: `${left} to pack`, tone: "text-hot" };
 }
 
