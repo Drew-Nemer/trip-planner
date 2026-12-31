@@ -39,6 +39,10 @@ describe("short names on hangers", () => {
     ["Black (the warm one)", "Black"],
     ["From Nana", "From Nana"],
     ["The one from Paris", "The one"],
+    ["Cream cardigan with pockets", "Cardigan"],
+    ["Vest over a shirt", "Vest"],
+    ["Over the knee boots", "Knee boots"],
+    ["Grey long johns", "Long johns"],
   ])("says what it is, not the rest: %s is %s", (name, short) => {
     expect(shortName(name)).toBe(short);
   });
@@ -97,6 +101,9 @@ describe("the word under a picture of what she has on", () => {
     expect(
       on("Black wool trousers", "Green silk blouse from Nana", "Belt size 8"),
     ).toEqual(["Trousers", "Blouse", "Belt"]);
+    expect(
+      on("Cream cardigan with pockets", "Grey long johns", "Flip flops"),
+    ).toEqual(["Cardigan", "Long johns", "Flip flops"]);
   });
   it("is the name someone gave it, if that fits", () => {
     const own = (name: string, slot: Slot) =>

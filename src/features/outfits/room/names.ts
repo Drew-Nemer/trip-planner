@@ -38,9 +38,11 @@ const PLAIN =
 const KNOWN = /^(cowboy|chelsea|combat|hiking|running)$/i;
 /** Where the rest of a name begins: "blouse from Nana", "tights, black". */
 const REST =
-  /[,(]|\s(?:and|at|by|for|from|i|in|on|that|to|which|with)(?=\s|$)/i;
+  /[,(]|\s(?:and|at|by|for|from|i|in|like|on|over|that|to|under|which|with|without|w\/)(?=\s|$)/i;
 /** The "of" of a "pair of jeans" says nothing about them. */
 const SMALL = /^(an?|and|her|his|in|my|of|on|the|to|with)$/i;
+/** Half a word: nobody wears "Johns". */
+const HALF = /^(johns|flops)$/i;
 const ROOM = 11;
 
 const isColor = (word: string) =>
@@ -61,8 +63,16 @@ function halves(name: string): [string[], string[]] {
   return said.length === 0 || isLate ? [[...said, ...rest], []] : [said, rest];
 }
 
+/** With "Long johns" and "Flip flops" as the one word each of them is. */
+const joined = (words: string[]) =>
+  words.flatMap((word, at) => {
+    if (HALF.test(words[at + 1])) return [];
+    return at > 0 && HALF.test(word) ? `${words[at - 1]} ${word}` : word;
+  });
+
 /** The word that says what a piece is, and the one before it if it helps. */
-function saidIn(words: string[]): [last?: string, before?: string] {
+function saidIn(all: string[]): [last?: string, before?: string] {
+  const words = joined(all);
   // "Blouse size 8" is a blouse.
   const known = words.findLastIndex((word) => slotByName(word));
   const at = known < 0 ? words.length - 1 : known;
@@ -117,8 +127,8 @@ export function kindNames(
   pieces: { id: string; name: string; slot: Slot }[],
 ): Map<string, string> {
   const kinds = pieces.map(({ name, slot }) => {
-    const words = halves(name)[0].flatMap(
-      (word) => word.match(/[\p{L}\d’'-]+/gu) ?? [],
+    const words = joined(
+      halves(name)[0].flatMap((word) => word.match(/[\p{L}\d’'-]+/gu) ?? []),
     );
     const kind =
       words.findLast((word) => slotByName(word)) ??
