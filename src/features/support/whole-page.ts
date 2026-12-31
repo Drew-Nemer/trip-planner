@@ -1,3 +1,5 @@
+import { writeAgain } from "./write-again";
+
 /** The parts of a window it needs, so a test can play one. */
 type Page = Pick<
   Window,
@@ -206,5 +208,5 @@ export function openWhole(page: Page) {
  * styles, and by then a file may have failed unseen.
  */
 export const WHOLE_PAGE = `data:text/javascript,${encodeURIComponent(
-  `(${openWhole})(window)`,
+  `(${writeAgain})(window);(${openWhole})(window)`,
 )}`;
