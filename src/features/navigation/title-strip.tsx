@@ -43,8 +43,8 @@ export type Turn = {
   onlyNames?: boolean;
   /**
    * What a tap on the name itself does, for a page about one thing with a
-   * panel of its own: a button that fills its parent. On a phone the line
-   * under the name goes on opening the menu.
+   * panel of its own: a button that fills its parent, and on a phone reaches
+   * over the line under the name as well. The menu is one step back.
    */
   onName?: ReactNode;
 };

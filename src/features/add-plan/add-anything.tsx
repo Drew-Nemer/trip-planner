@@ -42,7 +42,12 @@ export function AddAnything({
         label="Add"
         aria-haspopup="dialog"
         onClick={() =>
-          start({ ...on, adds: ADDS_ON[page], isInView: !isOneDay })
+          start({
+            ...on,
+            adds: ADDS_ON[page],
+            isInView: !isOneDay,
+            ...(page === "trip" && { asksWhat: true }),
+          })
         }
       />
     </span>

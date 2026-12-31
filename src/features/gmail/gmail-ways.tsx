@@ -32,19 +32,25 @@ export function AlreadyBooked({ spaceKey, tripId }: Trip) {
   );
 }
 
-/** Above the tickets, to look again, with when that was last done. */
-export function CheckAgain({ spaceKey, tripId }: Trip) {
+/** Above the tickets, to look again, with when that was last done under it. */
+export function CheckAgain({
+  spaceKey,
+  tripId,
+  className,
+}: Trip & { className: string }) {
   const now = useNow();
   const at = useChecked(tripId);
   return (
     <ActionButton
       action={() => checkGmail(spaceKey, tripId, { page: "bookings" })}
-      className={`${LINE} border border-white/80 bg-white/75 backdrop-blur-sm hover:bg-white/90 md:ml-23 md:max-w-88.5`}
+      className={`${className} disabled:cursor-default disabled:opacity-60`}
     >
-      <Mail className="size-4.5 shrink-0 text-[#2c2a7d]" aria-hidden />
-      <span className={`flex-1 ${NAME}`}>Check my Gmail</span>
-      <span className="text-sm font-medium text-[#4a4a55]">
-        {now && checkedWords(at, now.today)}
+      <Mail className="size-4.5 shrink-0" aria-hidden />
+      <span>
+        Check my Gmail
+        <span className="block text-[13px]/4 font-medium text-[#4a4a55]">
+          {now && checkedWords(at, now.today)}
+        </span>
       </span>
     </ActionButton>
   );

@@ -15,8 +15,10 @@ import { useBackCloses } from "@/components/use-back-closes";
 import { useGoOn } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
 import { hasClosed, isPulledDown, useModal } from "@/components/use-modal";
+import { OpenerContext } from "@/features/add-plan/adding";
 import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
+import { areaUnder } from "@/features/navigation/area-under";
 import { LooksHere } from "@/features/outfits/pick-look/looks-here";
 import { pageLeft, planToReopen } from "./come-back";
 import { type LeavePlan, OpenedPlan } from "./opened-plan";
@@ -26,6 +28,10 @@ import { whereTyped } from "./use-plan-edits";
 type Open = (planId: string, view?: PanelView, night?: string) => void;
 
 const OpenContext = createContext<Open | null>(null);
+const IsOpenContext = createContext(false);
+
+/** Whether the page's panel is open now, for what has to follow its closing. */
+export const usePlanIsOpen = () => useContext(IsOpenContext);
 
 /** For opening a plan from code, where the thing tapped does more than that. */
 export function useOpenPlan(): Open {
@@ -137,6 +143,9 @@ export function PanelHost({
     (id, view = "plan", night) => setOpened({ id, view, night: night ?? null }),
     [],
   );
+  // The add panel is outside, for every page, and opens plans here as well.
+  const opensWith = useContext(OpenerContext);
+  useEffect(() => opensWith(open), [opensWith, open]);
   // Back from the outfit of a plan lands on that plan again.
   useEffect(() => {
     const id = planToReopen();
@@ -180,11 +189,13 @@ export function PanelHost({
     [close],
   );
   const closed = useBackCloses(Boolean(plan), goBack);
+  /** The area tapped in the trip's menu, which opens once this has closed. */
+  const goingTo = useRef<HTMLElement>(null);
 
   return (
     <OpenContext value={open}>
       <LooksHere looks={trip.looks} people={trip.people} plans={activities}>
-        {children}
+        <IsOpenContext value={Boolean(plan)}>{children}</IsOpenContext>
         {opened && plan && (
           // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
           <dialog
@@ -200,7 +211,9 @@ export function PanelHost({
             }}
             onClose={(event) => {
               if (!hasClosed(event)) return;
-              closed();
+              const area = goingTo.current;
+              goingTo.current = null;
+              closed(area ? () => area.click() : undefined);
               setOpened(null);
             }}
             onPointerDownCapture={keys.look}
@@ -208,8 +221,12 @@ export function PanelHost({
               // A click on the dialog element itself is a click on the backdrop.
               if (event.target !== dialog.current || keys.wereUp()) return;
               const other = planUnder(event.clientX, event.clientY);
-              if (!other) close();
-              else if (await leave()) open(other);
+              if (other) {
+                if (await leave()) open(other);
+                return;
+              }
+              goingTo.current = areaUnder(event);
+              if (!(await close())) goingTo.current = null;
             }}
           >
             <OpenedPlan

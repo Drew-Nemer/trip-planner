@@ -6,8 +6,9 @@ import { useCallback, useEffect, useRef } from "react";
  * page, and Back takes that step off again.
  *
  * Returns what to call once it has closed some other way, so that the added
- * step goes too. Following a link from it should replace the page (`replace`)
- * for the same reason.
+ * step goes too. It takes what opens another page next, because that has to
+ * wait until the step is gone. A link inside the panel should replace the page
+ * (`replace`) for the same reason.
  */
 export function useBackCloses(
   open: boolean,
@@ -38,9 +39,23 @@ export function useBackCloses(
     return () => window.removeEventListener("popstate", back);
   }, [open]);
 
-  return useCallback(() => {
+  return useCallback((goOn?: () => void) => {
     const here = added.current === window.location.href;
     added.current = null;
-    if (here) window.history.back();
+    if (!here) return goOn?.();
+    if (goOn) onceBack(goOn);
+    window.history.back();
   }, []);
+}
+
+/** Going back takes a moment, and would take a page opened meanwhile with it. */
+function onceBack(goOn: () => void) {
+  const arrived = () => {
+    window.removeEventListener("popstate", arrived, true);
+    window.clearTimeout(late);
+    // After the router has heard of it as well.
+    window.setTimeout(goOn);
+  };
+  const late = window.setTimeout(arrived, 500);
+  window.addEventListener("popstate", arrived, true);
 }
