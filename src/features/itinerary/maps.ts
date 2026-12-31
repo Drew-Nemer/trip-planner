@@ -89,12 +89,24 @@ export function mapQuery(
 }
 
 const NOT_A_NAME =
-  /^(\d{1,2}(:\d\d)?\s*([ap]\.?m\.?)?|noon|midnight|lodge|hotel|inn|motel|resort|cabin|chalet|condo|airbnb|rental|house|home|apartment|room|place|pool|spa|gym|bar|pub|restaurant|cafe|café|mountain|beach|lake|park|trail|airport|station|store|shop|market|mall|town|village|bridge|covered bridge)$/i;
+  /^(\d{1,2}(:\d\d)?\s*([ap]\.?m\.?)?|noon|midnight|place to stay|lodging|accommodation|lodge|hotel|inn|motel|hostel|b&b|bed (?:and|&) breakfast|resort|cabin|chalet|cottage|villa|condo|airbnb|(?:vacation )?rental|house|home|apartment|room|place|pool|spa|gym|bar|pub|restaurant|cafe|café|mountain|beach|lake|park|trail|airport|station|store|shop|market|mall|town|village|bridge|covered bridge)$/i;
+
+/** "Check in at the hotel" says that they sleep somewhere, but not where. */
+function isNamedStay(title: string): boolean {
+  const name = title
+    .trim()
+    .replace(/\?+$/, "")
+    .replace(/[\s-]*\bcheck(ing)?[\s-]?in$/i, "")
+    .replace(/^(check(ing)?[\s-]?in(to)?|stay(ing)?|sleep(ing)?)\b\s*/i, "")
+    .replace(/^(at|to|in)\b\s*/i, "")
+    .replace(/^(the|our|my|a|an)\b\s*/i, "");
+  return name !== "" && !NOT_A_NAME.test(name);
+}
 
 /**
  * What to look a plan up as when its position has to be right, as it does
- * for a drive time. Stricter than `mapQuery`: an address, a stay, or a title
- * that names where ("Dinner at Hen of the Wood", "Shelburne Museum in
+ * for a drive time. Stricter than `mapQuery`: an address, a stay with a name,
+ * or a title that names where ("Dinner at Hen of the Wood", "Shelburne Museum in
  * Shelburne, VT"). A bare "Dinner" or "Movie night" has no place yet, and a
  * guessed pin would give a wrong leave-by time.
  */
@@ -103,8 +115,13 @@ export function placeQuery(
   town?: string,
 ): string | null {
   if (activity.location) return mapQuery(activity, town);
-  if (activity.category === "lodging") return mapQuery(activity, town);
   const said = townInName(activity.title);
+  if (activity.category === "lodging") {
+    // Some hotel of the state would do for the map, far from everything else.
+    return isNamedStay(said?.name ?? activity.title)
+      ? mapQuery(activity, town)
+      : null;
+  }
   const near = said?.town ?? town;
   if (!near) return null;
   const title = said?.name ?? activity.title;
