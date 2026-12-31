@@ -27,11 +27,8 @@ import type { Facts } from "./facts";
 import type { Ways } from "./how-far";
 import { withWhatIsLost } from "./left-out";
 import { readOfOne } from "./of-one";
-import { inPlainWords } from "./plain-words";
 import { inTheirGroups } from "./sort-things";
 import type { Told } from "./steps";
-import { isInALook } from "./told-looks";
-import { inHerWords } from "./turned";
 import { workOut } from "./work-out";
 
 const told = z.string().trim().min(1).max(4000);
@@ -97,8 +94,7 @@ export async function hear(
     home: space.home ?? null,
     isUnderWay: days.includes(now.today) || leg === "home",
   };
-  const spoken = told.parse(text);
-  const { plain: words, turns } = inPlainWords(spoken, isInALook(facts));
+  const words = told.parse(text);
   const ways: Ways = {
     times: () => getShownTimings(spaceKey, tripId),
     toBook: async () => {
@@ -115,19 +111,12 @@ export async function hear(
   const ofIt = readOfOne(words, facts);
   const isKnown = Boolean(ofIt) || isSure(words, around);
   // A copied letter has other people's words in it, and stays here.
-  const isKept = isLetter(spoken);
+  const isKept = isLetter(words);
   const meant =
     ofIt ?? (isKnown || isKept ? null : await readByModel(words, facts));
   // What the model leaves out it leaves out for a reason: the rules would make
   // a plan of it. They read only when it gave no answer.
-  const { heard: rows, rest } = workOut(
-    meant ?? withWhatIsLost(readTold(words, around)),
-    facts,
-  );
-  const all = {
-    heard: inHerWords(rows, turns),
-    rest: inHerWords(rest, turns),
-  };
+  const all = workOut(meant ?? withWhatIsLost(readTold(words, around)), facts);
   const [answered, heard] = await Promise.all([
     withAnswers(all, facts, ways),
     // Where the model just gave no answer, nobody waits for it once more.

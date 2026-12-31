@@ -264,7 +264,7 @@ export function asWorn(sentence: string): string {
 
 const WORN_KINDS = new Set(["clothing", "shoes", "accessories"]);
 /** Worn or held, also what no part of a look is named for: a clutch. */
-export const isWorn = (words: string) =>
+const isWorn = (words: string) =>
   isPiece(words) || WORN_KINDS.has(fileItem(words).category);
 
 const CLOTHES_FIRST = /^(.+?) (?:for|to) (?!it\b|wear\b)(\S.*)$/i;
@@ -323,16 +323,6 @@ export function dressedFor(sentence: string): string | null {
   if ((pieces.length < 2 && !isOne) || !pieces.some(isPiece)) return null;
   if (!pieces.every((one) => isWorn(one) || isKnownThing(one))) return null;
   return `wearing ${pieces.join(", ")} for ${plan ?? other}`;
-}
-
-/** "Wearing a wig, boots and a cape for the show": all of it is worn there. */
-export function wornTogether(sentence: string): string | null {
-  const [, clothes, plan] =
-    sentence.match(/^wearing ([^.;!?]+?) for ([^,.;!?]+)$/i) ?? [];
-  if (!clothes || /\b(?:and|instead of)\b/i.test(plan)) return null;
-  const pieces = clothes.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i);
-  const isAll = pieces.every((one) => isWorn(one) || isKnownThing(one));
-  return isAll && pieces.some(isPiece) ? sentence : null;
 }
 
 const SO_MANY = /^(?:each|every|all|the whole|\d+|two|three|four)\b/i;

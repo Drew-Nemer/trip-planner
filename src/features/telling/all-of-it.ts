@@ -9,7 +9,6 @@ import type { PackingItem } from "@/lib/database.types";
 import { bagCalled, thingsCalled, thingsLike, wordsOf } from "./called";
 import type { Beside, Facts } from "./facts";
 import type { Meaning, Meant } from "./meant";
-import { FOR_LATER } from "./not-packed";
 
 const HER_THINGS = "(?:(?:my|our|the) )?(?:things|stuff|clothes)";
 const EVERYTHING = `(?:everything|all(?: of)?(?: (?:it|that|them|my (?:things|stuff|clothes)))?|my (?:things|stuff))`;
@@ -34,14 +33,11 @@ const BAG_BUT = new RegExp(`^(.+?)${EXCEPT} (.+)$`, "i");
 const REASON =
   /(?:,? (?:because|since|so|as|cause|which|that|i|we|they|it)(?:'\w+)? | in(?:to|side)? (?:my|the|our) ).*$/i;
 const FOR_NOW = /(?: (?:yet|still|so far|right now|for now|of course))+$/i;
-/** "The wig for the morning": when she needs it, and not what it is called. */
-const NEEDED_LATER = new RegExp(`${FOR_LATER}$`, "i");
 export const thingsOnly = (words: string) =>
   words
     .replace(/[.!?]+$/, "")
     .replace(REASON, "")
     .replace(FOR_NOW, "")
-    .replace(NEEDED_LATER, "")
     .trim();
 
 export type AllOfIt = {
@@ -203,12 +199,6 @@ export function thingsNamedIn(words: string, things: PackingItem[]) {
 /** "Only the scarf is still wet", "leave the scarf out": a second thought. */
 const SECOND_THOUGHT =
   /\b(?:only|just(?! (?:packed|put|finished))|leav(?:e|ing)|keep(?:ing)?|wear(?:ing)?|carry(?:ing)?(?![- ]on)|still|not|(?:is|are|was|were|has|have|did)n['’]?t|except|but|until|need|missing|lost|forgot|looking for|don['’]?t know|can(?:['’]?t|not)(?! wait))\b/i;
-/** What they wear or carry has its own place, and isn't missing. */
-const isNotIn = (words: string) =>
-  SECOND_THOUGHT.test(words.replace(LEAVES_AT, " ")) &&
-  !/\b(?:wear|carry)(?:ing)?\b/i.test(words);
-/** "We leave at eight with the kite" leaves nothing out. */
-const LEAVES_AT = /\bleav(?:e|ing) (?:at|by|around|for|on|after|before)\b/gi;
 export const isLeftOut = (words: string, { things }: Facts) =>
   SECOND_THOUGHT.test(words) && thingsNamedIn(words, things).length > 0;
 /**
@@ -238,7 +228,7 @@ export function namedBeside(
   { said, beside }: { said: string; beside: Beside[] },
   { bag = "", but }: AllOfIt,
   { things }: Facts,
-): { items: PackingItem[]; out: PackingItem[]; unclear?: string } {
+): { items: PackingItem[]; unclear?: string } {
   const own = said.replace(bag, " ").replace(AFTER_ALL, " ");
   const parts = but ? beside : [...beside, { words: own, isRead: false }];
   const all = parts.map((part) => ({
@@ -251,7 +241,6 @@ export function namedBeside(
   );
   return {
     items: all.flatMap(({ items }) => items),
-    out: all.flatMap(({ words, items }) => (isNotIn(words) ? items : [])),
     ...(vague && { unclear: vague.words.trim() }),
   };
 }

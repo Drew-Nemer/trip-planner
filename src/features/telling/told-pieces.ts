@@ -5,7 +5,7 @@ import { isLocked } from "@/features/outfits/looks";
 import { isWorn } from "@/features/outfits/wearable";
 import { guessCategory } from "@/features/packing/categories";
 import type { PackingItem } from "@/lib/database.types";
-import { thingsCalled, wordsOf } from "./called";
+import { thingsCalled } from "./called";
 import {
   type Facts,
   IT,
@@ -114,12 +114,7 @@ export function changeLook(
   const [, as = to, plan] =
     to.match(/^(.+?)\s+(?:for|at|on)\s+(?:the |our |my )?(.+)$/i) ?? [];
   const look = restyle({ do: "restyle", what, as }, said, facts, before);
-  // "The uggs" say what they are only on her own list.
-  const [last = ""] = wordsOf(as).slice(-1);
-  const isHers = clothesCalled(as, facts).some(({ name }) =>
-    wordsOf(name).includes(last),
-  );
-  if (isIt || !(isHers || slotByName(inFull(as, what)))) return look;
+  if (isIt || !slotByName(inFull(as, what))) return look;
   const swap = wear(
     { do: "wear", things: as, off: what, ...(plan && { plan }) },
     said,

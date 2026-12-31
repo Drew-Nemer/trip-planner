@@ -55,7 +55,7 @@ describe("said on the packing list", () => {
       expect(rows(said), said).toEqual(["Ski goggles > Stays at home"]);
     }
     expect(rows("I haven't packed the ski goggles yet")).toEqual([
-      "? On your list, not packed yet: Ski goggles.",
+      "? Not packed yet.",
     ]);
   });
 
@@ -185,8 +185,6 @@ describe("said on the packing list", () => {
       // A whole group by its name.
       expect(does("everything is packed except my shoes")).toEqual([
         "tick Passport, Umbrella > undefined",
-        // Those that were ticked before come off.
-        "tick Slippers > undefined",
       ]);
       expect(rows("everything is packed except my shoes")[0]).toContain(
         "without Black boots and Snow boots",
@@ -220,10 +218,7 @@ describe("said on the packing list", () => {
     it("doesn't tick what she spoke of before it", () => {
       expect(
         does("the umbrella isn't packed yet but everything else is packed"),
-      ).toEqual([
-        "tick Passport > undefined",
-        "? On your list, not packed yet: Umbrella.",
-      ]);
+      ).toEqual(["tick Passport > undefined", "? Not packed yet."]);
       expect(
         does("I put the umbrella in the carry-on and packed everything else"),
       ).toEqual([
