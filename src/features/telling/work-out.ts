@@ -7,7 +7,7 @@ import { toMinutes } from "@/features/itinerary/slots";
 import { nameKey } from "@/features/packing/words";
 import { readTodo } from "@/features/todos/read-todo";
 import type { Activity } from "@/lib/database.types";
-import { allOfIt, isAllOfIt, isLeftOut } from "./all-of-it";
+import { allOfIt, isAllOfIt, isLeftOut, thingsNamedIn } from "./all-of-it";
 import { plansCalled } from "./called";
 import {
   type Beside,
@@ -25,7 +25,7 @@ import type { Heard, Step, Told, Unread } from "./steps";
 import { byWearer, wear } from "./told-looks";
 import { restyle } from "./told-pieces";
 import { book, change, drop, plan } from "./told-plans";
-import { asItIs, get, leave, pack, unpack } from "./told-things";
+import { AS_IT_IS, asItIs, get, leave, pack, unpack } from "./told-things";
 
 /** "We're here" long before a plan starts is not about that plan. */
 const EARLY = 90;
@@ -233,6 +233,43 @@ const isAsItWas = ({ may: [step] }: Heard) =>
   step?.do === "change" &&
   JSON.stringify(step.was) === JSON.stringify(step.now);
 
+/**
+ * What is left out of "everything" may have a row of its own as well. Then that
+ * one stands, and nothing says of the others that they stay as they are.
+ */
+function onceOut(heard: Heard[], rest: Unread[], facts: Facts): Told {
+  const isAuto = (step: Step) => step.do === "tick" && step.isLeftOut === true;
+  const own = new Set(
+    heard
+      .flatMap(({ may }) => may)
+      .filter((step) => !isAuto(step))
+      .flatMap((step) =>
+        step.do === "place" ||
+        step.do === "leave" ||
+        (step.do === "tick" && !step.isPacked)
+          ? step.items
+          : [],
+      ),
+  );
+  const out = heard.flatMap(({ may: [step] }) =>
+    step.do === "tick" && step.isLeftOut ? step.items : [],
+  );
+  if (out.length === 0) return { heard, rest };
+  return {
+    heard: heard.flatMap((row): Heard[] => {
+      const [step] = row.may;
+      if (step.do !== "tick" || !step.isLeftOut) return [row];
+      const items = step.items.filter((item) => !own.has(item));
+      return items.length > 0 ? [{ ...row, may: [{ ...step, items }] }] : [];
+    }),
+    rest: rest.filter(
+      ({ said, why }) =>
+        why !== AS_IT_IS ||
+        !thingsNamedIn(said, facts.things).some((item) => out.includes(item)),
+    ),
+  };
+}
+
 /** Everything she said, held against the trip, in the order she said it. */
 export function workOut(told: Meant[], facts: Facts): Told {
   const { about } = facts;
@@ -334,5 +371,5 @@ export function workOut(told: Meant[], facts: Facts): Told {
     heard.splice(instead >= 0 ? instead : heard.length, 0, ...before);
     plan = planIn(before.at(-1)) ?? plan;
   }
-  return { heard, rest };
+  return onceOut(heard, rest, facts);
 }

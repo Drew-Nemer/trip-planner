@@ -26,6 +26,7 @@ import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
 import { ASKS_PRIVATELY, tellingModel } from "./model";
+import { isForLater, withItsReason } from "./not-packed";
 import { inPlainWords } from "./plain-words";
 import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 import { withItsPerson, withWhatOneIs } from "./spoken-of";
@@ -256,6 +257,7 @@ function withItsHour(read: Reading): Reading {
 function asMeant(
   read: Reading,
   said: string,
+  text: string,
   { isUnderWay, plans }: Facts,
 ): Reading {
   const what = read.what.trim();
@@ -270,11 +272,14 @@ function asMeant(
       return withItsHour({ ...read, do: "plan", what: step });
     }
   }
-  if (read.do === "unpack" && NOT_COMING.test(said)) {
+  // "Leave it out for the morning": she needs it then, so it comes along.
+  const isLater = isForLater(withItsReason(said, text));
+  const isNotComing = NOT_COMING.test(said);
+  if (read.do === "unpack" && isNotComing && !isLater) {
     return { ...read, do: "leave-home" };
   }
-  // "Leave it out for the morning": she needs it then, so it comes along.
-  if (read.do === "leave-home" && STAYS_OUT.test(said)) {
+  const staysOut = STAYS_OUT.test(said) && !isNotComing;
+  if (read.do === "leave-home" && (isLater || staysOut)) {
     return { ...read, do: "unpack" };
   }
   // "Get dressed for dinner at 6" is before it, and leaves the dinner at 7.
@@ -353,12 +358,14 @@ function noteFor(read: Reading, said: string, { around }: Facts): string {
 function meaningOf(
   answer: Reading,
   said: string,
+  /** All that was said with it. */
+  text: string,
   facts: Facts,
   /** It is the only thing that this can mean. */
   isSure: boolean,
 ): Meaning | null {
   const { around } = facts;
-  const read = asMeant(answer, said, facts);
+  const read = asMeant(answer, said, text, facts);
   const what = read.what.trim();
   const when = whenIn(read);
   const bag = read.bag?.trim() ? { bag: read.bag.trim() } : {};
@@ -639,7 +646,7 @@ export async function readByModel(
         .map((read) => asPut(asSaid(read), said, text));
       const isEach = areAllSaid(reads, said);
       const meanings = withWhatComesOff(reads).flatMap((read) => {
-        const one = meaningOf(read, said, facts, reads.length === 1);
+        const one = meaningOf(read, said, text, facts, reads.length === 1);
         if (one?.do === "wear" && read.wornFor) {
           near = undefined;
           isAfterLook = true;
