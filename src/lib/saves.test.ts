@@ -775,6 +775,112 @@ describe("a change to what the other phone just deleted", () => {
   });
 });
 
+describe("a day that runs late", () => {
+  const at = (start_time: string) => ({
+    day: "2027-01-02",
+    start_time,
+    end_time: null,
+    leave_at: null,
+  });
+  const moves = [
+    { id: DINNER, from: at("19:30:00"), to: at("20:00") },
+    { id: LUNCH, from: at("21:00:00"), to: at("21:30") },
+  ];
+  const long = (clock: string) => (clock.length === 5 ? `${clock}:00` : clock);
+  /**
+   * Three plans that change only when a save's conditions fit them, like in
+   * the database. `fails` says which saves don't get through.
+   */
+  const evening = (fails: (asked: Asked, nth: number) => boolean) => {
+    const day = new Map(
+      [
+        [DINNER, "19:30:00"],
+        [LUNCH, "21:00:00"],
+        [COAT, "22:30:00"],
+      ].map(([id, start_time]) => [id, { ...plan, id, ...at(start_time) }]),
+    );
+    let patches = 0;
+    fakeApi((asked) => {
+      if (!asked.did.endsWith(" activities")) {
+        return rows({
+          "GET spaces": [{ id: SPACE }],
+          "GET trips": [{ ...trip, travel_mode: "drive" }],
+        })(asked);
+      }
+      const wanted = asked.where.get("id")?.replace("eq.", "");
+      const start = asked.where.get("start_time")?.replace("eq.", "");
+      const found = [...day.values()].filter(
+        ({ id, start_time }) =>
+          (!wanted || wanted === id) && (!start || long(start) === start_time),
+      );
+      if (asked.did === "PATCH activities") {
+        patches += 1;
+        if (fails(asked, patches)) return broken;
+        const set = asked.body as Partial<typeof plan>;
+        for (const one of found) {
+          Object.assign(
+            one,
+            set,
+            set.start_time && { start_time: long(set.start_time) },
+          );
+        }
+      }
+      return found.map((one) => ({ ...one }));
+    });
+    return {
+      starts: () =>
+        [DINNER, LUNCH].map((id) => day.get(id)?.start_time as string),
+      waits: () => day.get(COAT)?.on_shelf,
+    };
+  };
+  const late = () => import("@/features/late/actions");
+
+  it("moves every plan, and the one to skip waits with the ideas", async () => {
+    const { starts, waits } = evening(() => false);
+    const { moved } = await (await late()).moveLateDay("key", moves, COAT);
+    expect(moved).toEqual([DINNER, LUNCH]);
+    expect([starts(), waits()]).toEqual([["20:00:00", "21:30:00"], true]);
+  });
+
+  it("moves no plan when one of them can't be moved", async () => {
+    const { starts, waits } = evening(({ where }) =>
+      String(where.get("id")).includes(LUNCH),
+    );
+    const { moveLateDay } = await late();
+    await expect(moveLateDay("key", moves, COAT)).rejects.toThrow("no room");
+    expect([starts(), waits()]).toEqual([["19:30:00", "21:00:00"], false]);
+  });
+
+  it("moves no plan when the one to skip can't be put aside", async () => {
+    const { starts, waits } = evening(({ body }) =>
+      Object.hasOwn(body as object, "on_shelf"),
+    );
+    const { moveLateDay } = await late();
+    await expect(moveLateDay("key", moves, COAT)).rejects.toThrow("no room");
+    expect([starts(), waits()]).toEqual([["19:30:00", "21:00:00"], false]);
+  });
+
+  it("counts what the first tap moved, when its answer got lost", async () => {
+    const { starts } = evening(() => false);
+    const { moveLateDay } = await late();
+    await moveLateDay("key", moves, null);
+    expect((await moveLateDay("key", moves, null)).moved).toEqual([
+      DINNER,
+      LUNCH,
+    ]);
+    expect(starts()).toEqual(["20:00:00", "21:30:00"]);
+  });
+
+  it("goes back in one Undo", async () => {
+    const { starts, waits } = evening(() => false);
+    const { moveLateDay, undoLateDay } = await late();
+    const { left } = await moveLateDay("key", moves, COAT);
+    const back = moves.map(({ id, from, to }) => ({ id, from: to, to: from }));
+    await undoLateDay("key", TRIP, back, left?.undo ?? []);
+    expect([starts(), waits()]).toEqual([["19:30:00", "21:00:00"], false]);
+  });
+});
+
 describe("what is sent twice because its answer got lost", () => {
   const AS = uuid(20);
   const taken = Object.assign(new Error("duplicate key"), { code: "23505" });

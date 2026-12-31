@@ -5,13 +5,13 @@ import { useState, useTransition } from "react";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { SheetPanel, usePanel } from "@/components/sheet";
+import { undone } from "@/components/undone";
 import { useNow } from "@/components/use-now";
-import { setTimesTogether } from "@/features/itinerary/check-actions";
 import { dayStart } from "@/features/itinerary/slots";
 import { useKept } from "@/features/navigation/trip-place";
-import { type Placed, placePlan, putBack } from "@/features/shelf/actions";
 import { formatDrive } from "@/features/travel/timing";
 import type { Stamp } from "@/lib/clock";
+import { moveLateDay, undoLateDay } from "./actions";
 import {
   canBeLate,
   type LateMove,
@@ -121,30 +121,26 @@ function HowLate({
 
   const apply = () =>
     startSaving(async () => {
-      let moved: string[] = [];
-      let left: Placed | null = null;
-      const worked = await saved(async () => {
-        if (moves.length > 0) moved = await setTimesTogether(spaceKey, moves);
-        if (skip) left = await placePlan(spaceKey, skip.id, { to: "shelf" });
+      let done: Awaited<ReturnType<typeof moveLateDay>> | undefined;
+      await saved(async () => {
+        done = await moveLateDay(spaceKey, moves, skip?.id ?? null);
       });
-      if (!worked) return;
+      if (!done) return;
+      const { moved, left } = done;
       onDone();
       const back = moves
         .filter(({ id }) => moved.includes(id))
         .map(({ id, from, to }) => ({ id, from: to, to: from }));
-      const was = (left as Placed | null)?.undo ?? [];
+      const was = left?.undo ?? [];
       const says = [
         skip && `${skip.title} waits with your ideas.`,
         moves.length > 0 && movedWords(moves, moved),
       ];
-      const undo = async () => {
-        if (was.length > 0) await putBack(spaceKey, tripId, was);
-        if (back.length > 0) await setTimesTogether(spaceKey, back);
-      };
+      const undo = () => undoLateDay(spaceKey, tripId, back, was);
       toast(
         says.filter(Boolean).join(" "),
         back.length + was.length > 0
-          ? { action: { label: "Undo", onClick: () => saved(undo) } }
+          ? { action: { label: "Undo", onClick: () => undone(undo) } }
           : undefined,
       );
     });
