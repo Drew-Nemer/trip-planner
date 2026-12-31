@@ -2,6 +2,7 @@
 type Page = Pick<
   Window,
   | "addEventListener"
+  | "dispatchEvent"
   | "setTimeout"
   | "sessionStorage"
   | "location"
@@ -42,12 +43,18 @@ export function openWhole(page: Page) {
     if (!destination?.sameDocument) leaves();
   });
 
-  const openAgain = (nextTime: "slow" | "newest") => {
-    if (isOpening) return;
+  const openAgain = (isNeeded: () => boolean, nextTime: "slow" | "newest") => {
+    if (isOpening || !isNeeded()) return;
+    // Whoever is still sending something says no, see `underway.tsx`.
+    if (!page.dispatchEvent(new Event("open-again", { cancelable: true }))) {
+      page.setTimeout(() => openAgain(isNeeded, nextTime), 1000);
+      return;
+    }
     try {
       const kept = page.sessionStorage.getItem(TRIED);
       const tried: number[] = JSON.parse(kept ?? "[]");
-      const lately = tried.filter((at) => Date.now() - at < 60_000);
+      // Long enough that a page which takes its time can't go on for ever.
+      const lately = tried.filter((at) => Date.now() - at < 600_000);
       if (lately.length > 1) return;
       page.sessionStorage.setItem(
         TRIED,
@@ -76,28 +83,29 @@ export function openWhole(page: Page) {
         );
       if (!isPart || hasFailed) return;
       hasFailed = true;
-      page.setTimeout(() => {
-        if (!isLeaving) openAgain("slow");
-      }, 1000);
+      page.setTimeout(() => openAgain(() => !isLeaving, "slow"), 1000);
     },
     true,
   );
 
-  const root = page.document.documentElement;
-  const isBroken = () => root.id === "__next_error__";
-  const broken = new page.MutationObserver(() => {
+  // The server may send the same mark on a page that is still empty, and that
+  // one the app fills in itself.
+  const isBroken = () =>
+    !!page.document.querySelector("html#__next_error__ form");
+  const look = () => {
     if (!isBroken()) return;
     broken.disconnect();
     // Safari lets go of files as soon as a page is being left, which may break
     // it just before the next one is there. Then that one goes first.
     page.setTimeout(
-      () => {
-        if (isBroken()) openAgain("newest");
-      },
+      () => openAgain(isBroken, "newest"),
       isLeaving ? 8000 : 1000,
     );
-  });
-  broken.observe(root, { attributeFilter: ["id"] });
+  };
+  const broken = new page.MutationObserver(look);
+  broken.observe(page.document.documentElement, { attributeFilter: ["id"] });
+  // With every file on the phone, the page may have broken before this runs.
+  look();
 }
 
 /**

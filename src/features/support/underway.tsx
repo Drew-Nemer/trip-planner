@@ -75,6 +75,13 @@ export const isOutline = () =>
  */
 export const isSaving = () => underway.saves > 0;
 
+// A page that broke opens again by itself, see `whole-page.ts`. It asks first.
+if (typeof window !== "undefined") {
+  window.addEventListener("open-again", (event) => {
+    if (isSaving()) event.preventDefault();
+  });
+}
+
 /** Hears of everything that begins or ends. Gives back what stops that. */
 export function followUnderway(notify: () => void) {
   listeners.add(notify);

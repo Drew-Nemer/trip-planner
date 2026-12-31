@@ -11,15 +11,20 @@ function tab() {
   const stored = new Map<string, string>();
   const reload = vi.fn();
   const told = vi.fn();
-  const open = () => {
+  const sending = { now: false };
+  const open = (wasBroken = false) => {
     const heard = new Map<string, (event: unknown) => void>();
     const listen = (name: string, then: (event: unknown) => void) =>
       heard.set(name, then);
-    const root = { id: "" };
-    const document = { readyState: "loading", documentElement: root };
+    let isBroken = wasBroken;
+    const document = {
+      readyState: "loading",
+      querySelector: () => (isBroken ? {} : null),
+    };
     let changed = () => {};
     openWhole({
       addEventListener: listen,
+      dispatchEvent: () => !sending.now,
       setTimeout: (then: () => void, ms: number) => setTimeout(then, ms),
       sessionStorage: {
         getItem: (name: string) => stored.get(name) ?? null,
@@ -41,14 +46,14 @@ function tab() {
       heard.get("error")?.({
         target: { matches: (what: string) => matches && what === SCRIPT },
       });
-    const breaks = (id = "__next_error__") => {
-      root.id = id;
+    const breaks = (is = true) => {
+      isBroken = is;
       changed();
     };
     const hears = (name: string) => heard.get(name);
     return { document, fails, breaks, hears };
   };
-  return { open, reload, told };
+  return { open, reload, told, sending };
 }
 
 test("a page that misses a script opens again, once for all of them", () => {
@@ -69,7 +74,7 @@ test("the second time it asks for the copy, and then it stops", () => {
   }
   expect(told).toHaveBeenCalledExactlyOnceWith({ type: "slow" });
   expect(reload).toHaveBeenCalledTimes(2);
-  vi.advanceTimersByTime(60_000);
+  vi.advanceTimersByTime(600_000);
   open().fails();
   vi.advanceTimersByTime(2000);
   expect(reload).toHaveBeenCalledTimes(3);
@@ -119,9 +124,9 @@ test("a page that broke opens again, the second time the newest one", () => {
 test("a page that comes round by itself is left alone", () => {
   const { open, reload } = tab();
   const page = open();
-  page.breaks("");
+  page.breaks(false);
   page.breaks();
-  page.breaks("");
+  page.breaks(false);
   vi.advanceTimersByTime(9000);
   expect(reload).not.toHaveBeenCalled();
 });
@@ -134,6 +139,24 @@ test("a page that breaks while it is left waits for the next one", () => {
   page.breaks();
   vi.advanceTimersByTime(7000);
   expect(reload).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(2000);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test("nothing opens again while something is still being sent", () => {
+  const { open, reload, sending } = tab();
+  sending.now = true;
+  open().breaks();
+  vi.advanceTimersByTime(30_000);
+  expect(reload).not.toHaveBeenCalled();
+  sending.now = false;
+  vi.advanceTimersByTime(1000);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test("a page that broke before anybody looked opens again too", () => {
+  const { open, reload } = tab();
+  open(true);
   vi.advanceTimersByTime(2000);
   expect(reload).toHaveBeenCalledTimes(1);
 });
