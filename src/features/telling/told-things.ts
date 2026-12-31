@@ -456,7 +456,7 @@ export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
   }
   const { found, items } = meantThings(things, facts);
   // "Not packed yet" is still to pack, so what isn't on the list belongs there.
-  const isToPack =
+  const staysOnList =
     isForLater(said) || !(TAKES_OUT.test(said) || NOT_THIS.test(said));
   const isTicked = items.some((item) => item.packed);
   if (facts.soFar?.hasAll && STAYS_OUT.test(said) && items.length > 0) {
@@ -465,14 +465,14 @@ export const unpack: Way<"unpack"> = ({ things }, said, facts) => {
   const rows = found.flatMap(({ thing, items: some }): Heard[] => {
     const packed = some.filter((item) => item.packed);
     if (packed.length > 0) return [whichOf(thing, packed, untick)];
-    return some.length === 0 && isToPack && isKnownThing(thing.name)
+    return some.length === 0 && staysOnList && isKnownThing(thing.name)
       ? [{ said: thing.said, may: [toPack(thing, facts)] }]
       : [];
   });
   if (rows.length > 0) return { rows };
   if (items.length === 0) return notListed(things);
   // Out of a bag it was never in: off the list, then. So is "no, not the wig".
-  return isToPack
+  return staysOnList
     ? soAlready(`On your list, not packed yet: ${listed(items)}.`)
     : row(said, { do: "leave", items });
 };
