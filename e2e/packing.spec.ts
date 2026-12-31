@@ -57,11 +57,15 @@ test("what was forgotten is asked at the end, and one tap adds it", async ({
   // Nothing is packed yet, so it is too early to ask.
   await expect(last).toBeHidden();
   await eve.tap(jacket);
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  // It has slid in by then.
+  await page.waitForTimeout(500);
+  const place = await undo.boundingBox();
   await expect(last).toBeVisible({ timeout: 10_000 });
-
-  // For half a second a tap on what just came up is not taken: it can be meant
-  // for what was there before.
-  await page.waitForTimeout(700);
+  // Undo doesn't jump away from the finger, and leaves the question in sight.
+  expect(await undo.boundingBox()).toEqual(place);
+  await expect(undo).toBeHidden();
 
   // The next idea must not slide under the finger that adds two in a row.
   const places = last.getByRole("listitem");

@@ -14,12 +14,11 @@ import { SheetPanel } from "@/components/sheet";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { guessCategory } from "../categories";
-import { HEADINGS, type HeadingKey, headingOf } from "../headings";
 import { Drawn } from "../room/drawn";
 import { Offer } from "../room/type-in";
 import { usePacking } from "../selection";
-import type { Group } from "./clues";
 import { headingFor, type TripFacts } from "./facts";
+import { groupsOf } from "./groups";
 import { type Suggestion, suggest } from "./suggest";
 import { useTurnedDown } from "./turned-down";
 
@@ -215,43 +214,6 @@ export function focusNext() {
 const isIn = (ticked: { one: Suggestion }[], name: string) =>
   ticked.some(({ one }) => one.name === name);
 
-const GROUP_NAMES: Partial<Record<Group, string>> = {
-  weather: "For the weather",
-  plans: "For your plans",
-  "goes-with": "Goes with your things",
-  journey: "For the way there",
-  usual: "You packed these before",
-};
-
-/** Kept together, whatever each of them is offered for. */
-const TOGETHER: HeadingKey[] = ["electronics"];
-
-function headingFrom({ name, group }: Suggestion): string {
-  const { key, label } = headingOf(name);
-  return TOGETHER.includes(key) ? label : (GROUP_NAMES[group] ?? label);
-}
-
-/** One heading: what most people bring, and what only waits to be tapped. */
-type Under = { label: string; most: Suggestion[]; more: Suggestion[] };
-
-/** In the order things are suggested; the everyday ones by what they are. */
-export function groupsOf(found: Suggestion[]): Under[] {
-  const groups = new Map<string, Under>();
-  for (const label of [
-    ...Object.values(GROUP_NAMES),
-    ...Object.values(HEADINGS),
-  ]) {
-    groups.set(label, { label, most: [], more: [] });
-  }
-  for (const one of found) {
-    const isMore = one.isExtra || one.often !== null;
-    groups.get(headingFrom(one))?.[isMore ? "more" : "most"].push(one);
-  }
-  return [...groups.values()].filter(
-    ({ most, more }) => most.length + more.length > 0,
-  );
-}
-
 /**
  * Everything there is to suggest. It stays as it was when it was opened, so
  * nothing moves under a finger: what is added gets a tick, and what is turned
@@ -361,16 +323,17 @@ export function All({
                 <h3 className="mr-auto text-sm font-semibold text-muted-foreground">
                   {label}
                 </h3>
-                {still.length > 1 && (
-                  <button
-                    type="button"
-                    aria-label={`Add these ${still.length} under ${label}`}
-                    className={LINK}
-                    onClick={() => addMany(still, onAddMany)}
-                  >
-                    Add these {still.length}
-                  </button>
-                )}
+                {still.length > 1 &&
+                  !(canAddRest && still.length === rest.length) && (
+                    <button
+                      type="button"
+                      aria-label={`Add these ${still.length} under ${label}`}
+                      className={LINK}
+                      onClick={() => addMany(still, onAddMany)}
+                    >
+                      Add these {still.length}
+                    </button>
+                  )}
                 {most.length === 0 && showMore}
               </header>
               {most.length > 0 && <ul className={TILES}>{most.map(tile)}</ul>}

@@ -40,6 +40,7 @@ import { StandingBag } from "./standing-bag";
 import { Tray } from "./tray";
 import { Finds, TypeIn } from "./type-in";
 import { useEscape } from "./use-escape";
+import { useSaidBefore } from "./use-said-before";
 import { useTap } from "./use-tap";
 import { isAimed } from "./use-typing";
 import { useRoom } from "./view-state";
@@ -111,6 +112,8 @@ export function AllBags({
     lying.filter((item) => !isAmong(taken, item)).length <= SEEN_AT_ONCE;
   // With nothing packed yet the list has only begun, and `ideas` stands there.
   const asks = canAsk && isFew && items.some((item) => asItLay(item).packed);
+  const [isAsking, setAsking] = useState(false);
+  const wasSaidBefore = useSaidBefore(isAsking);
   // The line to type in takes the room. What is typed goes in this bag.
   const tray = typing.open
     ? null
@@ -194,7 +197,9 @@ export function AllBags({
       className={styles.bed}
       // What it asks last can reach down to the foot, and a notice would come
       // up where the next one is tapped.
-      data-foot={typing.open ? "typing" : asks ? "shelf" : "hem"}
+      data-foot={
+        typing.open ? "typing" : isAsking && !wasSaidBefore ? "shelf" : "hem"
+      }
     >
       <RoomPicture bags />
       {bags.length > 0 && (
@@ -315,6 +320,7 @@ export function AllBags({
         <Forgot
           people={people}
           me={me}
+          onShown={setAsking}
           onTake={(name) =>
             setTaken((before) => new Set(before).add(nameKey(name)))
           }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nameKey } from "../words";
-import { HARDEST, inPlaces, lastLook } from "./last-look";
+import { HARDEST, hasOthers, inPlaces, lastLook } from "./last-look";
 import type { Suggestion } from "./suggest";
 import { THINGS } from "./things";
 
@@ -99,5 +99,21 @@ describe("inPlaces", () => {
   it("keeps a place that was taken back with Undo", () => {
     const tapped = new Set([nameKey("License")]);
     expect(inPlaces(four, best, tapped)).toEqual(four);
+  });
+
+  it("knows of one more idea until she stops tapping", () => {
+    let places = inPlaces([], best, none);
+    const tapped = new Set<string>();
+    let left = best;
+    expect(hasOthers(places, left)).toBe(true);
+    for (const name of four) {
+      tapped.add(nameKey(name));
+      left = left.filter((idea) => idea !== name);
+      places = inPlaces(places, left, tapped);
+      expect(hasOthers(places, left)).toBe(true);
+    }
+    places = inPlaces(places, left, none);
+    expect(places).toEqual(["Socks"]);
+    expect(hasOthers(places, left)).toBe(false);
   });
 });
