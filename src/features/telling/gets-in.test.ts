@@ -29,6 +29,13 @@ describe("an hour that an AI took for the wrong end of a journey", () => {
     ["the coach gets back into Dorset at 6:10", { startsAt: "18:10" }],
     ["the coach gets us home by 6:10", { startsAt: "18:10" }],
     ["we get back at 6:10 on the coach", { startsAt: "18:10" }],
+    ["the coach rolls in at 6:10", { startsAt: "18:10" }],
+    ["the coach is supposed to reach Dorset at 6:10", { startsAt: "18:10" }],
+    ["saturday at 6:10 the coach gets in", { startsAt: "18:10" }],
+    ["coach gets in at 5, no wait, 6:10 pm", { startsAt: "18:10" }],
+    ["coach gets in at 5 sorry at 6:10 on saturday", { startsAt: "18:10" }],
+    ["coach gets in at 5, actually make that 6:10", { endsAt: "18:10" }],
+    ["our coach gets to Dorset at 6:10 in the evening", {}],
     ["our coach gets to Dorset at 6:10 pm", {}],
     ["the coach pulls in at 6:10", { note: "Pulls in at 6:10 PM" }],
     [
@@ -59,10 +66,14 @@ describe("an hour that an AI took for the wrong end of a journey", () => {
     ["the coach pulls into the bus station at 9:30", "09:30"],
     ["we arrive at 9:30 for the coach to Dorset", "09:30"],
     ["get back at 9:30 to catch the coach to Dorset", "09:30"],
+    ["at 9:30 take the coach that gets in late", "09:30"],
+    ["coach to Dorset from the docks at 9:30", "09:30"],
     ["get back on the coach at 9:30", "09:30"],
     ["we get in the coach at 9:30", "09:30"],
     ["when we get back at 9:30 take the coach to Dorset", "09:30"],
     ["coach to Dorset arrives in the evening, leaves at 3", "15:00"],
+    ["watch the coach that gets in at 9:30", "09:30"],
+    ["we arrive at 6:10, wait for the coach at 7", "19:00"],
     // Another hour than the one it handed over.
     ["the coach arrives at 6:10, then a coach to Dorset", "19:00"],
   ])("stays when it leaves: %s", (said, startsAt) => {
@@ -70,9 +81,30 @@ describe("an hour that an AI took for the wrong end of a journey", () => {
     expect(withItsArrival(one, said)).toEqual(one);
   });
 
-  it("makes up no half of the day that wasn't said", () => {
+  it("takes the usual half of the day, where none was said", () => {
     const coach = read("Coach to Dorset");
-    expect(withItsArrival(coach, "the coach pulls in at 6:10")).toEqual(coach);
+    for (const [said, note] of [
+      ["the coach pulls in at 6:10", "Arrives at 6:10 PM"],
+      ["the coach pulls in at 10:40", "Arrives at 10:40 AM"],
+      ["the coach pulls in at noon", "Arrives at 12 PM"],
+      ["the coach pulls in at midnight", "Arrives at midnight"],
+      ["the coach pulls in at 14", "Arrives at 2 PM"],
+      ["the coach pulls in at 9 at night", "Arrives at 9 PM"],
+      ["Saturday evening the coach pulls in at 9", "Arrives at 9 PM"],
+    ]) {
+      expect(withItsArrival(coach, said)).toEqual({ ...coach, note });
+    }
+  });
+
+  it("takes no length and no number for an hour", () => {
+    const coach = read("Coach to Dorset");
+    for (const said of [
+      "the coach gets in in about 20 minutes",
+      "the coach gets in in about 2 hours",
+      "the coach pulls in at 45 Main Street",
+    ]) {
+      expect(withItsArrival(coach, said), said).toEqual(coach);
+    }
   });
 
   it("doesn't take a shuttle for the coach that it waits for", () => {
