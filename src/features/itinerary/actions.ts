@@ -23,7 +23,7 @@ import {
 import { refresh } from "@/lib/refresh";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
 import { writeDownDeleted } from "./deleted-plans";
-import { insertPlan } from "./insert-plan";
+import { insertOnce, insertPlan } from "./insert-plan";
 import { looseTimeStart } from "./loose-time";
 import { link } from "./plan-fields";
 import { timeInName } from "./quick-add";
@@ -97,14 +97,13 @@ export async function saveActivity(
       plan.start_time === null && plan.end_time === null
         ? timeInName(plan.title)
         : null;
-    unwrap(
-      await client.from("activities").insert({
-        ...plan,
-        ...typed,
-        trip_id: trip.id,
-        space_id: trip.space_id,
-      }),
-    );
+    const row = {
+      ...plan,
+      ...typed,
+      trip_id: trip.id,
+      space_id: trip.space_id,
+    };
+    await insertOnce(spaceKey, row, parsed.as ?? null);
   }
   after(() => locateTrip(spaceKey, tripId));
   refresh();

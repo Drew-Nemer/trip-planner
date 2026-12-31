@@ -6,6 +6,7 @@ import { frost } from "@/components/kit/day";
 import { PANEL_TITLE, SmallPanel } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { sendOnce } from "@/components/send-once";
 import { undone } from "@/components/undone";
 import { SCENE_QUIET } from "@/features/support/scene-page";
 import type { Bag, Person } from "@/lib/database.types";
@@ -140,7 +141,9 @@ export function BagChoices({
 
   const makeOne = (kind: BagKind, event: MouseEvent<HTMLElement>) =>
     add(event, async () => {
-      const bag = await makeBag(spaceKey, trip?.id ?? null, kind);
+      const bag = await sendOnce(trip?.id ?? "bags", [{ kind }], ([as]) =>
+        makeBag(spaceKey, trip?.id ?? null, kind, { as }),
+      );
       return {
         id: bag.id,
         name: bag.name,

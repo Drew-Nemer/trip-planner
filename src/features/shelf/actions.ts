@@ -9,7 +9,7 @@ import { dayContext } from "@/features/itinerary/day-problems";
 import { parseQuickActivity } from "@/features/itinerary/quick-add";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { addOnce, db, unwrap, unwrapRow } from "@/lib/db";
 import { day, id, time } from "@/lib/forms";
 import { put, type Spot, type Where, whereOf } from "./place";
 import { saysWhere, withLostTime } from "./words";
@@ -111,6 +111,8 @@ export async function addIdeas(
   spaceKey: string,
   tripId: string,
   input: string,
+  /** The id the first of them gets, made on the phone: see `sendOnce`. */
+  as?: string,
 ) {
   const lines = z
     .string()
@@ -127,23 +129,26 @@ export async function addIdeas(
     return read ? [{ line, read }] : [];
   });
   if (ideas.length === 0) return;
-  unwrap(
-    await db(spaceKey)
-      .from("activities")
-      .insert(
-        ideas.map(({ line, read }) => ({
-          // An idea keeps no time, so one that was typed stays in its name.
-          title: read.start_time ? line.slice(0, 120) : read.title,
-          category: read.category,
-          travel_mode: read.travel_mode,
-          status: "idea" as const,
-          on_shelf: true,
-          // Every plan has a day. Nothing shows this one until it is placed.
-          day: trip.start_date,
-          trip_id: trip.id,
-          space_id: trip.space_id,
-        })),
-      ),
+  const rows = ideas.map(({ line, read }) => ({
+    id: crypto.randomUUID() as string,
+    // An idea keeps no time, so one that was typed stays in its name.
+    title: read.start_time ? line.slice(0, 120) : read.title,
+    category: read.category,
+    travel_mode: read.travel_mode,
+    status: "idea" as const,
+    on_shelf: true,
+    // Every plan has a day. Nothing shows this one until it is placed.
+    day: trip.start_date,
+    trip_id: trip.id,
+    space_id: trip.space_id,
+  }));
+  const [{ title }, ...others] = rows;
+  const plans = () => db(spaceKey).from("activities");
+  // They go in together or not at all, so the first speaks for all of them.
+  await addOnce(
+    id.optional().parse(as),
+    (id) => plans().insert([{ ...rows[0], id }, ...others]),
+    (id) => plans().select("id").match({ id, title }).maybeSingle(),
   );
   after(() => locateTrip(spaceKey, trip.id));
   refresh();

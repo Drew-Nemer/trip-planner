@@ -13,7 +13,7 @@ import type {
   TripPet,
   TripPetCheck,
 } from "@/lib/database.types";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { addOnce, db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -51,7 +51,7 @@ export async function addPet(
   const parsed = parseForm(newPet, formData);
   if ("failure" in parsed) return parsed.failure;
   const { starter, ...fields } = parsed.data;
-  await insertPet(spaceKey, fields, starter === "on");
+  await insertPet(spaceKey, fields, starter === "on", parsed.as);
   refresh();
   return ok;
 }
@@ -64,7 +64,7 @@ export async function addPet(
 export async function makePet(spaceKey: string, petId: string, kind: PetKind) {
   const of = pet.shape.kind.parse(kind);
   const name = PET_KINDS[of].label;
-  await insertPet(spaceKey, { id: id.parse(petId), name, kind: of }, true);
+  await insertPet(spaceKey, { name, kind: of }, true, id.parse(petId));
   refresh();
 }
 
@@ -72,17 +72,27 @@ async function insertPet(
   spaceKey: string,
   fields: Partial<Pet> & Pick<Pet, "name" | "kind">,
   withUsual: boolean,
+  as?: string,
 ) {
   const space = await getSpace(spaceKey);
   const client = db(spaceKey);
-  const added = unwrapRow(
-    await client
-      .from("pets")
-      .insert({ ...fields, space_id: space.id })
-      .select("id")
-      .single(),
+  const { name, kind } = fields;
+  const added = await addOnce(
+    as,
+    (id) => client.from("pets").insert({ ...fields, id, space_id: space.id }),
+    (id) =>
+      client.from("pets").select("id").match({ id, name, kind }).maybeSingle(),
   );
   if (!withUsual) return;
+  // Sent again, its things are there too, unless the first time broke off.
+  if (added.isAgain) {
+    const listed = await client
+      .from("pet_items")
+      .select("id")
+      .eq("pet_id", added.id)
+      .limit(1);
+    if (unwrap(listed).length > 0) return;
+  }
   const usual = PET_KINDS[fields.kind].starter;
   const rows = (["sitter", "travel"] as const).flatMap((which) =>
     usual[which].map((name) => ({

@@ -76,6 +76,13 @@ export function whyNotSaved(error: unknown): string {
 export const isSignalGone = (error: unknown) =>
   error instanceof NoSignal || mayBeSaved(error);
 
+let lastGivenUp = 0;
+/**
+ * Whether a save was given up on since then. Its answer may still come, but
+ * whoever sent it has read by now that it may not be saved.
+ */
+export const gaveUpSince = (at: number) => lastGivenUp >= at;
+
 /** How often a save that takes long is checked on. */
 const CHECK_MS = 6000;
 /** A photo on its way can fill a slow line, so one missed answer means little. */
@@ -96,8 +103,10 @@ export async function withSignal<Result>(
     let missed = 0;
     const check = async () => {
       missed = (await checkConnection()) ? 0 : missed + 1;
-      if (missed === MOST_MISSED) giveUp(new NoAnswer());
-      else if (timer) timer = setTimeout(check, CHECK_MS);
+      if (missed === MOST_MISSED) {
+        lastGivenUp = Date.now();
+        giveUp(new NoAnswer());
+      } else if (timer) timer = setTimeout(check, CHECK_MS);
     };
     timer = setTimeout(check, CHECK_MS);
   });

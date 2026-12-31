@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { getSpace } from "@/features/spaces/queries";
 import { daysBetween } from "@/lib/dates";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { addOnce, db } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -49,22 +49,31 @@ export async function insertTrip(
   if ("failure" in stop) return stop;
   const space = await getSpace(spaceKey);
   const client = db(spaceKey);
-  const trip = unwrapRow(
-    await client
-      .from("trips")
-      .insert({ ...parsed.data, space_id: space.id })
-      .select("id, start_date, end_date")
-      .single(),
+  const { name, start_date, end_date } = parsed.data;
+  const { id } = await addOnce(
+    parsed.as,
+    (id) =>
+      client.from("trips").insert({ ...parsed.data, id, space_id: space.id }),
+    (id) =>
+      client
+        .from("trips")
+        .select("id")
+        .match({ id, name, start_date, end_date })
+        .maybeSingle(),
   );
-  if (stop.data.place) {
-    unwrap(
-      await client.from("stops").insert({
-        place: stop.data.place,
-        arrive_on: trip.start_date,
-        trip_id: trip.id,
-        space_id: space.id,
-      }),
+  const { place } = stop.data;
+  if (place) {
+    const row = { place, arrive_on: start_date, trip_id: id };
+    await addOnce(
+      parsed.as,
+      (id) => client.from("stops").insert({ ...row, id, space_id: space.id }),
+      (id) =>
+        client
+          .from("stops")
+          .select("id")
+          .match({ ...row, id })
+          .maybeSingle(),
     );
   }
-  return { trip };
+  return { trip: { id, start_date, end_date } };
 }

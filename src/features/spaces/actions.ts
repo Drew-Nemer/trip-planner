@@ -56,7 +56,7 @@ export async function addPerson(
 ): Promise<ActionResult> {
   const parsed = parseForm(z.object({ name: text(40) }), formData);
   if ("failure" in parsed) return parsed.failure;
-  await insertPerson(spaceKey, parsed.data.name);
+  await insertPerson(spaceKey, parsed.data.name, parsed.as);
   refresh();
   return ok;
 }

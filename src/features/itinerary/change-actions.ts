@@ -17,6 +17,7 @@ import {
   settle,
   wasBefore,
 } from "./change-plan";
+import { insertOnce } from "./insert-plan";
 import { planBefore, planChange } from "./plan-fields";
 
 export type Changed =
@@ -197,6 +198,8 @@ export async function addGetReady(
   planId: string,
   /** When to be ready: "HH:MM". */
   by: string,
+  /** The id it gets, made on the phone: see `sendOnce`. */
+  as?: string,
 ): Promise<string | null> {
   const client = db(spaceKey);
   const plan: Activity = unwrapRow(
@@ -214,23 +217,22 @@ export async function addGetReady(
     trip.get_ready_minutes;
   // Before midnight it would be on the day before, and in the wrong place.
   if (begins < 0) return null;
-  const [added] = unwrap(
-    await client
-      .from("activities")
-      .insert({
-        title: "Get ready",
-        category: "downtime",
-        status: "planned",
-        day: plan.day,
-        start_time: `${String(Math.floor(begins / 60)).padStart(2, "0")}:${String(begins % 60).padStart(2, "0")}`,
-        goers: plan.goers,
-        trip_id: plan.trip_id,
-        space_id: plan.space_id,
-      })
-      .select("id"),
+  const added = await insertOnce(
+    spaceKey,
+    {
+      title: "Get ready",
+      category: "downtime",
+      status: "planned",
+      day: plan.day,
+      start_time: `${String(Math.floor(begins / 60)).padStart(2, "0")}:${String(begins % 60).padStart(2, "0")}`,
+      goers: plan.goers,
+      trip_id: plan.trip_id,
+      space_id: plan.space_id,
+    },
+    id.optional().parse(as) ?? null,
   );
   refresh();
-  return added.id;
+  return added;
 }
 
 /** Undoes a change: each plan gets the fields back that it had. */

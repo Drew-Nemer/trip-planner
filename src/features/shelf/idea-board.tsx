@@ -12,6 +12,7 @@ import {
 import { DragArea } from "@/components/kit/motion";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { sendOnce } from "@/components/send-once";
 import { SheetPanel } from "@/components/sheet";
 import type { RemovedPlan } from "@/features/itinerary/actions";
 import type { Placed } from "./actions";
@@ -28,6 +29,7 @@ import { WhereSheet } from "./where-sheet";
  * back. Tapping an idea asks where it goes, which does all the same.
  */
 export function IdeaBoard({
+  tripId,
   ideas,
   pieces,
   days,
@@ -38,11 +40,12 @@ export function IdeaBoard({
   onRestore,
   children,
 }: {
+  tripId: string;
   ideas: Idea[];
   /** The plans that can be picked up, by their id. */
   pieces: Record<string, Piece>;
   days: string[];
-  onAdd: (input: string) => Promise<unknown>;
+  onAdd: (input: string, as: string) => Promise<unknown>;
   onPlace: (id: string, spot: Spot) => Promise<Placed>;
   onPutBack: (was: Where[]) => Promise<unknown>;
   onDelete: (id: string) => Promise<RemovedPlan>;
@@ -128,7 +131,9 @@ export function IdeaBoard({
               ?.focus({ preventScroll: true });
           }}
           handle={tray}
-          onAdd={onAdd}
+          onAdd={(input) =>
+            sendOnce(tripId, [{ ideas: input }], ([as]) => onAdd(input, as))
+          }
           onAsk={setAsking}
         />
       </DragArea>

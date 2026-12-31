@@ -34,6 +34,7 @@ import {
 } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { sendOnce } from "@/components/send-once";
 import { undone } from "@/components/undone";
 import { routes } from "@/lib/routes";
 import {
@@ -194,10 +195,11 @@ export function AboutPanel({
     startTransition(async () => {
       let id = "";
       const isSaved = await saved(async () => {
-        id = await copyLook(
-          spaceKey,
-          look.id,
-          plans[0] ? { day: plans[0].day, place: plans[0].place } : null,
+        const spot = plans[0]
+          ? { day: plans[0].day, place: plans[0].place }
+          : null;
+        id = await sendOnce(tripId, [{ copyOf: look.id }], ([as]) =>
+          copyLook(spaceKey, look.id, spot, as),
         );
       });
       if (!isSaved) return;

@@ -1,4 +1,6 @@
+import { unstable_rethrow } from "next/navigation";
 import { dropTyped, keepTyped, readTyped } from "./kept-typing";
+import { gaveUpSince } from "./save-failed";
 
 /** Something new that was sent, and the id it is saved under. */
 type Sent = { id: string; says: string; at: number };
@@ -46,10 +48,31 @@ export async function sendOnce<Result>(
   });
   keep(tripId, [...others, ...sent]);
   const ids = sent.map(({ id }) => id);
-  const did = await save(ids);
-  keep(
-    tripId,
-    unanswered(tripId).filter(({ id }) => !ids.includes(id)),
-  );
-  return did;
+  const at = Date.now();
+  const answered = () => {
+    // Too late: they were told to look, and may be sending it again.
+    if (gaveUpSince(at)) return;
+    keep(
+      tripId,
+      unanswered(tripId).filter(({ id }) => !ids.includes(id)),
+    );
+  };
+  try {
+    const did = await save(ids);
+    answered();
+    return did;
+  } catch (failure) {
+    if (isMove(failure)) answered();
+    throw failure;
+  }
+}
+
+/** Some saves finish by moving to another page, which comes as an error. */
+function isMove(failure: unknown): boolean {
+  try {
+    unstable_rethrow(failure);
+    return false;
+  } catch {
+    return true;
+  }
 }

@@ -7,7 +7,7 @@ import type {
   OutfitItem,
   OutfitRow,
 } from "@/lib/database.types";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { addOnce, db, unwrap, unwrapRow } from "@/lib/db";
 import { id } from "@/lib/forms";
 import { type Choices, joinChoices, MAX_CHOICES } from "./choices";
 import { inDay } from "./in-day";
@@ -136,25 +136,30 @@ export async function copyLook(
   spaceKey: string,
   outfitId: string,
   spot: { day: string; place: number } | null,
+  /** The id it gets, made on the phone: see `sendOnce`. */
+  as?: string,
 ): Promise<string> {
   const client = db(spaceKey);
   const look = await readWhole(client, id.parse(outfitId));
-  const copy = crypto.randomUUID();
   const { created_at: _, ...outfit } = look.outfit;
-  unwrap(
-    await client.from("outfits").insert({
-      ...outfit,
-      id: copy,
-      name: nameOfCopy(outfit.name),
-      locked: false,
-      ...(spot && inDay(spot.day, spot.place)),
-    }),
+  const looks = () => client.from("outfits");
+  const copy = await addOnce(
+    id.optional().parse(as),
+    (id) =>
+      looks().insert({
+        ...outfit,
+        id,
+        name: nameOfCopy(outfit.name),
+        locked: false,
+        ...(spot && inDay(spot.day, spot.place)),
+      }),
+    (id) => looks().select("id").eq("id", id).maybeSingle(),
   );
   if (look.items.length > 0) {
-    const items = look.items.map((item) => ({ ...item, outfit_id: copy }));
-    unwrap(await client.from("outfit_items").insert(items));
+    const items = look.items.map((item) => ({ ...item, outfit_id: copy.id }));
+    unwrap(await client.from("outfit_items").upsert(items, ONCE));
   }
-  return copy;
+  return copy.id;
 }
 
 /**

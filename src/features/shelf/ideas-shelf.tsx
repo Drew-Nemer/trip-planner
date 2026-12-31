@@ -33,6 +33,7 @@ export async function IdeasShelf({
 
   return (
     <IdeaBoard
+      tripId={tripId}
       ideas={shelf.map((idea) => ({
         id: idea.id,
         title: idea.title,

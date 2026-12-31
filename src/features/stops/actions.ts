@@ -7,7 +7,7 @@ import { readScene } from "@/features/pictures/scene-names";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import type { Stop } from "@/lib/database.types";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { addOnce, db, unwrap } from "@/lib/db";
 import {
   day,
   deletedMeanwhile,
@@ -55,12 +55,16 @@ export async function addStop(
   const parsed = parseForm(stop, formData);
   if ("failure" in parsed) return parsed.failure;
   const trip = await getTrip(spaceKey, tripId);
-  const added = unwrapRow(
-    await db(spaceKey)
-      .from("stops")
-      .insert({ ...parsed.data, trip_id: trip.id, space_id: trip.space_id })
-      .select("id")
-      .single(),
+  const row = { ...parsed.data, trip_id: trip.id };
+  const stops = () => db(spaceKey).from("stops");
+  const added = await addOnce(
+    parsed.as,
+    (id) => stops().insert({ ...row, id, space_id: trip.space_id }),
+    (id) =>
+      stops()
+        .select("id")
+        .match({ ...row, id })
+        .maybeSingle(),
   );
   const longer = await stretchTrip(spaceKey, trip.id, parsed.data.arrive_on);
   // Plans are looked up by name in their stop's town, so a new stop moves them.

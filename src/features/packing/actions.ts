@@ -8,12 +8,13 @@ import { getSpace, listPeople } from "@/features/spaces/queries";
 import { getTrip } from "@/features/trips/queries";
 import type {
   Bag,
+  Database,
   OutfitItem,
   PackingItem,
   TripBag,
 } from "@/lib/database.types";
 import { addDays } from "@/lib/dates";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { addOnce, db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -707,22 +708,18 @@ const bagForm = z.object({
   pockets: z.string().max(600).default(""),
 });
 
-async function insertBag(
-  spaceKey: string,
-  spaceId: string,
-  bag: z.infer<typeof bagForm>,
-) {
-  return unwrapRow(
-    await db(spaceKey)
-      .from("bags")
-      .insert({
-        ...bag,
-        pockets: parsePockets(bag.pockets),
-        space_id: spaceId,
-      })
-      .select("id")
-      .single(),
+type NewBag = Database["public"]["Tables"]["bags"]["Insert"];
+
+/** Puts a new bag in, once under `as`, and returns its id. */
+async function insertBag(spaceKey: string, bag: NewBag, as?: string) {
+  const { name, kind } = bag;
+  const bags = () => db(spaceKey).from("bags");
+  const added = await addOnce(
+    as,
+    (id) => bags().insert({ ...bag, id }),
+    (id) => bags().select("id").match({ id, name, kind }).maybeSingle(),
   );
+  return added.id;
 }
 
 /** Saves a new bag to the household, ready for any trip. */
@@ -733,7 +730,12 @@ export async function saveBag(
   const parsed = parseForm(bagForm, formData);
   if ("failure" in parsed) return parsed.failure;
   const space = await getSpace(spaceKey);
-  await insertBag(spaceKey, space.id, parsed.data);
+  const pockets = parsePockets(parsed.data.pockets);
+  await insertBag(
+    spaceKey,
+    { ...parsed.data, pockets, space_id: space.id },
+    parsed.as,
+  );
   refresh();
   return ok;
 }
@@ -804,7 +806,8 @@ export async function changeBag(
 /**
  * Makes a bag with one tap, named after its kind. With a trip it comes along:
  * on its own, or in a bag that is coming. It belongs to whoever holds this
- * device, unless an owner is given.
+ * device, unless an owner is given. `as` is the id it gets, made on the phone:
+ * see `sendOnce`.
  */
 export async function makeBag(
   spaceKey: string,
@@ -813,7 +816,8 @@ export async function makeBag(
   {
     inside = null,
     owner,
-  }: { inside?: string | null; owner?: string | null } = {},
+    as,
+  }: { inside?: string | null; owner?: string | null; as?: string } = {},
 ): Promise<Pick<Bag, "id" | "name">> {
   const client = db(spaceKey);
   const [space, trip, me, people, saved] = await Promise.all([
@@ -821,34 +825,35 @@ export async function makeBag(
     tripId ? getTrip(spaceKey, tripId) : null,
     getMe(spaceKey),
     listPeople(spaceKey),
-    client.from("bags").select("name, kind, color").then(unwrap),
+    client.from("bags").select("id, name, kind, color").then(unwrap),
   ]);
   const holder = me ?? (people.length === 1 ? people[0] : null);
-  const bag = unwrapRow(
-    await client
-      .from("bags")
-      .insert({
-        ...newBag(z.enum(BAG_KIND_VALUES).parse(kind), saved),
-        person_id: id
-          .nullable()
-          .parse(owner === undefined ? (holder?.id ?? null) : owner),
-        space_id: space.id,
-      })
-      .select("id, name")
-      .single(),
+  // Sent again, it is among them already, and is no reason for a "Tote 2".
+  const others = saved.filter((bag) => bag.id !== as);
+  const bag = newBag(z.enum(BAG_KIND_VALUES).parse(kind), others);
+  const person_id = id
+    .nullable()
+    .parse(owner === undefined ? (holder?.id ?? null) : owner);
+  const bagId = await insertBag(
+    spaceKey,
+    { ...bag, person_id, space_id: space.id },
+    id.optional().parse(as),
   );
   if (trip) {
     unwrap(
-      await client.from("trip_bags").insert({
-        trip_id: trip.id,
-        bag_id: bag.id,
-        space_id: trip.space_id,
-        inside: await bagAround(spaceKey, trip.id, inside),
-      }),
+      await client.from("trip_bags").upsert(
+        {
+          trip_id: trip.id,
+          bag_id: bagId,
+          space_id: trip.space_id,
+          inside: await bagAround(spaceKey, trip.id, inside),
+        },
+        { ignoreDuplicates: true },
+      ),
     );
   }
   refresh();
-  return bag;
+  return { id: bagId, name: bag.name };
 }
 
 /** The bag small ones can go in: a big one that is coming on this trip. */

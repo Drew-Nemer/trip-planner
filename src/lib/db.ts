@@ -39,6 +39,34 @@ export function unwrap<T>(result: {
   return result.data as T;
 }
 
+type Answer = {
+  data: unknown;
+  error: { message: string; code?: string } | null;
+};
+
+/**
+ * Adds something new once, however often it is sent, and returns its id. `as`
+ * is the id its phone made for it (see `sendOnce`). When that is taken, `find`
+ * looks whether the row there still says what was sent: one that was changed
+ * since is something else by now, so this comes beside it.
+ */
+export async function addOnce(
+  as: string | null | undefined,
+  insert: (id: string) => PromiseLike<Answer>,
+  find: (id: string) => PromiseLike<Answer>,
+): Promise<{ id: string; isAgain: boolean }> {
+  const first = as ?? crypto.randomUUID();
+  const made = await insert(first);
+  if (!as || made.error?.code !== TAKEN) {
+    unwrap(made);
+    return { id: first, isAgain: false };
+  }
+  if (unwrap(await find(as))) return { id: as, isAgain: true };
+  const second = crypto.randomUUID();
+  unwrap(await insert(second));
+  return { id: second, isAgain: false };
+}
+
 /**
  * Like `unwrap`, for what only goes beside her plans, such as photos. When it
  * can't be read the page comes without it, instead of not at all. Never for

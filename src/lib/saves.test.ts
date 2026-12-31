@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Asked, fakeApi } from "./fake-api";
 import { GONE } from "./gone";
+import { SENT_AS } from "./sent-as";
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({
@@ -967,6 +968,183 @@ describe("what is sent twice because its answer got lost", () => {
     const asked = fakeApi(rows({ "POST outfits": taken }));
     expect(await addOutfit("key", TRIP, DINNER, null, "", AS)).toBe(AS);
     expect(writes(asked)).toHaveLength(1);
+  });
+
+  /** A form as the phone sends it, with the id for what it adds. */
+  const sentForm = (fields: Record<string, string>, as = AS) => {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    form.set(SENT_AS, as);
+    return form;
+  };
+  const added = (asked: Asked[]) =>
+    writes(asked).map(({ did, body }) => [did, (body as { id: string }).id]);
+  const stop = { place: "Stowe", arrive_on: "2027-01-02" };
+  const care = { feeding: "", medication: "", vet: "", notes: "" };
+
+  it("stays one stop, and Undo still knows it", async () => {
+    const { addStop } = await import("@/features/stops/actions");
+    const asked = fakeApi(
+      rows({ "POST stops": taken, "GET stops": [{ id: AS }] }),
+    );
+    expect(await addStop("key", TRIP, sentForm(stop))).toMatchObject({
+      ok: true,
+      stop: { id: AS },
+    });
+    expect(added(asked)).toEqual([["POST stops", AS]]);
+  });
+
+  it("is a new stop when the first says something else by now", async () => {
+    const { addStop } = await import("@/features/stops/actions");
+    const asked = fakeApi((one) =>
+      one.did === "POST stops" && (one.body as { id: string }).id === AS
+        ? taken
+        : rows({ "GET stops": [] })(one),
+    );
+    expect(await addStop("key", TRIP, sentForm(stop))).toMatchObject({
+      ok: true,
+    });
+    const [first, second] = added(asked);
+    expect(first).toEqual(["POST stops", AS]);
+    expect(second[0]).toBe("POST stops");
+    expect(second[1]).not.toBe(AS);
+  });
+
+  it("stays one trip with one first stop", async () => {
+    const { insertTrip } = await import("@/features/trips/create");
+    const asked = fakeApi(
+      rows({
+        "GET spaces": [{ id: SPACE }],
+        "POST trips": taken,
+        "GET trips": [{ id: AS }],
+        "POST stops": taken,
+        "GET stops": [{ id: AS }],
+      }),
+    );
+    const { start_date, end_date } = trip;
+    const form = { name: "Stowe", place: "Stowe", start_date, end_date };
+    expect(await insertTrip("key", sentForm(form))).toEqual({
+      trip: { id: AS, start_date, end_date },
+    });
+    expect(added(asked)).toEqual([
+      ["POST trips", AS],
+      ["POST stops", AS],
+    ]);
+  });
+
+  it("stays one person", async () => {
+    const { addPerson } = await import("@/features/spaces/actions");
+    const asked = fakeApi(
+      rows({
+        "GET spaces": [{ id: SPACE }],
+        "POST people": taken,
+        "GET people": [{ id: AS, name: "Ann", avatar: null }],
+      }),
+    );
+    expect(await addPerson("key", sentForm({ name: "Ann" }))).toEqual({
+      ok: true,
+    });
+    expect(added(asked)).toEqual([["POST people", AS]]);
+  });
+
+  it("stays one bag", async () => {
+    const { saveBag } = await import("@/features/packing/actions");
+    const asked = fakeApi(
+      rows({
+        "GET spaces": [{ id: SPACE }],
+        "POST bags": taken,
+        "GET bags": [{ id: AS }],
+      }),
+    );
+    const form = { name: "Blue bag", kind: "tote", color: "", person_id: "" };
+    expect(await saveBag("key", sentForm(form))).toEqual({ ok: true });
+    expect(added(asked)).toEqual([["POST bags", AS]]);
+  });
+
+  it("stays one bag made with a tap, along on the trip", async () => {
+    const { makeBag } = await import("@/features/packing/actions");
+    const asked = fakeApi(
+      rows({
+        "GET spaces": [{ id: SPACE }],
+        "POST bags": taken,
+        "GET bags": [{ id: AS, name: "Tote", kind: "tote", color: null }],
+      }),
+    );
+    expect(await makeBag("key", TRIP, "tote", { as: AS })).toEqual({
+      id: AS,
+      name: "Tote",
+    });
+    expect(writes(asked).map(({ did }) => did)).toEqual([
+      "POST bags",
+      "POST trip_bags",
+    ]);
+  });
+
+  it("stays one pet, with its usual things once", async () => {
+    const { addPet } = await import("@/features/pets/actions");
+    const listed = (things: unknown[]) =>
+      fakeApi(
+        rows({
+          "GET spaces": [{ id: SPACE }],
+          "POST pets": taken,
+          "GET pets": [{ id: AS }],
+          "GET pet_items": things,
+        }),
+      );
+    const form = { ...care, name: "Rex", kind: "dog", starter: "on" };
+    const again = listed([{ id: COAT }]);
+    expect(await addPet("key", sentForm(form))).toEqual({ ok: true });
+    expect(writes(again).map(({ did }) => did)).toEqual(["POST pets"]);
+    // The first time it broke off after the pet itself.
+    const half = listed([]);
+    expect(await addPet("key", sentForm(form))).toEqual({ ok: true });
+    expect(writes(half).map(({ did }) => did)).toEqual([
+      "POST pets",
+      "POST pet_items",
+    ]);
+  });
+
+  it("stays one list of ideas", async () => {
+    const { addIdeas } = await import("@/features/shelf/actions");
+    const asked = fakeApi(
+      rows({ "POST activities": taken, "GET activities": [{ id: AS }] }),
+    );
+    await addIdeas("key", TRIP, "Sledding\nMuseum", AS);
+    expect(writes(asked)).toHaveLength(1);
+    const [{ body }] = writes(asked);
+    expect((body as { id: string }[]).map(({ id }) => id === AS)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it("stays one “Get ready”", async () => {
+    const { addGetReady } = await import("@/features/itinerary/change-actions");
+    const ready = { ...plan, title: "Get ready", start_time: "18:15:00" };
+    const asked = fakeApi((one) => {
+      if (one.did === "GET trips") return [{ ...trip, get_ready_minutes: 45 }];
+      if (one.did === "POST activities") return taken;
+      if (one.did !== "GET activities") return [];
+      return one.where.get("id") === `eq.${AS}` ? [ready] : [plan];
+    });
+    expect(await addGetReady("key", DINNER, "19:00", AS)).toBe(AS);
+    expect(writes(asked)).toHaveLength(1);
+  });
+
+  it("stays one copy of a look, with its clothes", async () => {
+    const { copyLook } = await import("@/features/outfits/about-actions");
+    const asked = fakeApi(
+      rows({
+        "GET outfits": [{ id: LOOK, space_id: SPACE, name: null }],
+        "GET outfit_items": [{ outfit_id: LOOK, packing_item_id: COAT }],
+        "POST outfits": taken,
+      }),
+    );
+    expect(await copyLook("key", LOOK, null, AS)).toBe(AS);
+    expect(writes(asked).map(({ did }) => did)).toEqual([
+      "POST outfits",
+      "POST outfit_items",
+    ]);
   });
 
   it("lets everything else through when a plan was taken off already", async () => {

@@ -28,6 +28,7 @@ import {
   toastUndo,
 } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { sendForm } from "@/components/send-form";
 import { PACK_WITHIN } from "@/features/board/stops";
 import { choose, REFUSED_WORDS, turnOn } from "@/features/here/choice";
 import { openRunningLate } from "@/features/late/open";
@@ -255,7 +256,10 @@ export function NeedsPile({
     form.set("place", place);
     form.set("arrive_on", trip.start_date);
     return saved(async () => {
-      const result = await addStop(spaceKey, trip.id, form);
+      const result = await sendForm(
+        addStop.bind(null, spaceKey, trip.id),
+        form,
+      );
       // Thrown, so the box keeps what was typed and says it did not save.
       if (!result.ok) throw new Error(result.error);
       settle(need.id);
