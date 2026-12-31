@@ -8,9 +8,10 @@ export const NONE: Resting = new Map();
 
 /**
  * How long after the last touch the list puts itself in order. Longer than
- * the pause between two taps of somebody who reads on.
+ * the pause between two taps of somebody who reads on: a tap just after it
+ * moved counts for nothing, so it should move when nobody is tapping.
  */
-export const RESTS_MS = 2500;
+export const RESTS_MS = 5000;
 
 /**
  * How long after that a tap may still be meant for what lay there before: the
