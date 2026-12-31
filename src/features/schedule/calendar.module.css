@@ -34,7 +34,8 @@
   height: 100dvh;
   overflow: auto;
   overscroll-behavior: none;
-  scroll-padding: calc(var(--banner) + var(--names) + 8px) 0 0 var(--gutter);
+  scroll-padding: calc(var(--banner) + var(--names) + 8px) 0 var(--frame-bottom)
+    var(--gutter);
   scrollbar-width: none;
   background: linear-gradient(#fbf3e6 40%, #332f78 60%);
   animation: arrive 240ms ease-out;
