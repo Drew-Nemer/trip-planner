@@ -35,11 +35,16 @@ const DEPENDS =
 const OTHERS = new RegExp(
   `\\b(?:she|he|they|her|his|their|him|them)\\b|(?!\\w+day's)\\b\\w+'s\\s+(?:\\w+\\s+)?${RIDE}|` +
     "\\b(?:pick|meet|fetch|get)\\w*\\s.*\\b(?:airport|station|terminal)\\b|" +
-    "\\b(?:comes|coming|visits|visiting|joins|joining)\\b",
+    "\\b(?:airport|station) (?:run|pick-?up)\\b|" +
+    "\\b(?:comes|coming|visits|visiting|joins|joining)\\b|" +
+    // "Pick my sister up", "go get Mom", "wait for the kids".
+    "\\b(?:pick|get|fetch|meet|grab|wait)(?:ting|ing)? (?:(?:up|for) )?(?:(?:my|our|the) )?(?:\\w+ )?" +
+    "(?:moms?|mum|mother|dads?|father|parents|sisters?|brothers?|aunt|uncle|grand\\w+|nieces?|nephews?|cousins?|friends?|husband|wife|partner|boyfriend|girlfriend|kids?|sons?|daughters?|family|in-laws|guests?)\\b",
   "i",
 );
 /** "Pick up June", as a phone writes a name. */
-const FETCHES = /\b[Pp]ick(?:ing)? (?:up (?:(?:my|our) )?[A-Z]|[A-Z]\w+ up\b)/;
+const FETCHES =
+  /\b(?:[Pp]ick(?:ing)? (?:up (?:(?:my|our) )?[A-Z]|[A-Z]\w+ up\b)|(?:[Gg]o get|[Ff]etch|[Mm]eet(?:ing)?|[Ww]ait(?:ing)? for) [A-Z])/;
 
 const isOnlyTalk = (words: string) =>
   !tellingWords(words).length && !DEPENDS.test(words);
@@ -55,7 +60,7 @@ type Arrival = NonNullable<ReturnType<typeof arrivalIn>>;
 const straight = (words: string) => words.replace(/[’‘]/g, "'");
 
 /** The sentence that something was said in, and what of it came before. */
-function around(said: string, text: string) {
+export function around(said: string, text: string) {
   const part = straight(said).toLowerCase();
   const all = straight(text);
   const sentence =

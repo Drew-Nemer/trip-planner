@@ -5,9 +5,13 @@
  * the stop hours too late.
  */
 import { notesOf, shorten } from "@/features/add-plan/shorten";
-import { guessActivityCategory } from "@/features/itinerary/quick-add";
+import {
+  guessActivityCategory,
+  parseQuickActivity,
+} from "@/features/itinerary/quick-add";
 import { travelModeIn } from "@/features/travel/modes";
 import { formatTime } from "@/lib/dates";
+import { tellingWords } from "./left-out";
 import { plainTimes } from "./spoken";
 
 type Read = {
@@ -19,10 +23,13 @@ type Read = {
 
 const AT = "(?:at|by|around|about)\\s+";
 const EXACT =
-  "\\d{1,2}(?::\\d\\d(?:\\s?[ap]\\.?m\\b)?|\\s?[ap]\\.?m\\b)|noon|midnight";
+  "\\d{1,2}(?::\\d\\d(?:\\s?[ap]\\.?m\\b)?|\\s?[ap]\\.?m\\b)|noon|midday|midnight";
 const HOUR = `${EXACT}|\\d{1,2}`;
-/** An hour, and not the 12 of "bus 12" or the 3 of "January 3". */
-const AN_HOUR = new RegExp(`\\b(?:${AT}(${HOUR})|(${EXACT}))(?![\\d:])`, "i");
+/** An hour, and not the 12 of "bus 12", "about 12 minutes" or "January 12". */
+const AN_HOUR = new RegExp(
+  `\\b(?:${AT}(${HOUR})|(${EXACT}))(?![\\d:]|[\\s-]?(?:min|h(?:ou)?rs?\\b|days?\\b))`,
+  "i",
+);
 /** "Gets in 6", where nothing else in it is an hour. */
 const BARE_HOUR = /^\s+(?:\w+day\s+)?(\d{1,2})(?![\d:])/i;
 const RIDE =
@@ -87,7 +94,21 @@ const isClock = (at: string | null) =>
 export const isJourney = (what: string) =>
   shorten(what, guessActivityCategory(what), null).category === "travel";
 
-const HALF_OF_DAY = /\bin the (?:morning|afternoon|evening)\b/i;
+/** "And", "then": from there on it is another thing that is told. */
+const NEXT_THING = /\b(?:and|then|plus|but|after|until|till?)\b/i;
+/** "Friday evening", and not the "morning flight" that lands at 1:05. */
+const HALF_OF_DAY = new RegExp(
+  `\\b(?:in the|at|this|today|tomorrow|\\w+day) (morning|afternoon|evening|night)\\b(?! (?:(?!the |our |my )\\w+ )?${RIDE}\\b)|\\b(tonight)\\b|\\b(afternoon|evening) ${RIDE}\\b`,
+  "i",
+);
+/** "At 8", with the half of the day that is told beside it. */
+function withItsHalf(hour: string, beside: string): string {
+  const [, half, tonight, of] = beside.match(HALF_OF_DAY) ?? [];
+  const said = half ?? tonight ?? of;
+  if (!said || !/\d$/.test(hour)) return hour;
+  const isLate = Number.parseInt(hour, 10) % 12 < 5 && /night/i.test(said);
+  return `${hour} ${/morning/i.test(said) || isLate ? "am" : "pm"}`;
+}
 
 /** What is said to get in, and the hour of it, where that is what is told. */
 export function arrivalIn(
@@ -106,13 +127,64 @@ export function arrivalIn(
   // "Leaves at 2, arrives at 6:10": both are known, and not mixed up.
   if (!first && AN_HOUR.test(before)) return null;
   const hour = after.match(AFTER_ALL)?.[1] ?? first ?? later;
-  const [half] = said.match(HALF_OF_DAY) ?? [];
-  // "11:25 in the morning".
-  if (hour && half && /\d$/.test(hour)) {
-    const whole = `${hour} ${/morn/i.test(half) ? "am" : "pm"}`;
-    return { before, verb, hour: whole };
+  if (!hour) return { before, verb, hour };
+  const [own] = after.split(NEXT_THING);
+  const beside = `${before.split(NEXT_THING).at(-1)} ${own}`;
+  return { before, verb, hour: withItsHalf(hour, beside) };
+}
+
+/** Between commas too these take the hour back, and name nothing. */
+const CORRECTS =
+  /^(?:meant?|rather|correct\w*|hold|nope|whoops|wrong|bad|make|scratch|sorry)$/i;
+function isAnotherThing(between: string): boolean {
+  if (NEXT_THING.test(between) || SETS_OFF.test(between)) return true;
+  const words = tellingWords(between).filter((word) => !CORRECTS.test(word));
+  if (words.length !== 1) return words.length > 1;
+  return /[,;]/.test(between) || guessActivityCategory(between) !== "activity";
+}
+
+type Arrival = NonNullable<ReturnType<typeof arrivalIn>>;
+
+/**
+ * Every hour that is told for getting in: two of "lands at 1 PM, or rather
+ * 2 PM", in whatever words the first is taken back. With them, what was said
+ * up to the last one.
+ */
+export function hoursOf(
+  told: Arrival,
+  /** From the words that say so to the end of the sentence. */
+  said: string,
+): { hours: string[]; words: string } {
+  const found = said.match(GETS_IN);
+  const start = (found?.index ?? 0) + (found?.[0].length ?? 0);
+  const hours: string[] = [];
+  let end = start;
+  for (const one of said.slice(start).matchAll(new RegExp(AN_HOUR, "gi"))) {
+    const at = start + one.index;
+    if (hours.length > 0 && isAnotherThing(said.slice(end, at))) break;
+    hours.push(one[1] ?? one[2]);
+    end = at + one[0].length;
   }
-  return { before, verb, hour };
+  const isFirst = (hour: string) => onTheClock(hour) === onTheClock(hours[0]);
+  // It was said before the ride, or it is plain which of them it is.
+  if (!told.hour || !hours[0] || !isFirst(told.hour)) {
+    return { hours: told.hour ? [told.hour] : [], words: said };
+  }
+  const others = hours.slice(1).filter((hour) => !isFirst(hour));
+  return { hours: [told.hour, ...others], words: said.slice(0, end) };
+}
+
+/** Which of these hours an AI gave, as it wrote it. */
+export function givenOf(
+  hours: string[],
+  { startsAt, endsAt, note }: Omit<Read, "what">,
+): string | null {
+  const noted = [...(note ?? "").matchAll(new RegExp(AN_HOUR, "gi"))].map(
+    (one) => one[1] ?? one[2],
+  );
+  const known = new Set(hours.map(onTheClock));
+  const given = [startsAt, endsAt, ...noted].filter((at) => at !== null);
+  return given.find((at) => known.has(onTheClock(at))) ?? null;
 }
 
 /** The same hour of either half of the day is the same: she may not say. */
@@ -122,11 +194,36 @@ export function onTheClock(hour: string): string {
   return hours ? `${Number(hours) % 12}:${Number(minutes)}` : "0:0";
 }
 
-/** "5:15 pm" as the app writes it, or null where the half isn't said. */
-export function inFull(hour: string): string | null {
-  const at = onADay(hour);
-  return at && formatTime(at);
+/** 1:05 told before a taxi at 13:30 is 13:05. */
+function justBefore(hour: string, next: string | null): string | null {
+  const [hours, minutes] = onTheClock(hour).split(":").map(Number);
+  const at = (half: number) =>
+    `${String(hours + half).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+  return next ? ([at(12), at(0)].find((one) => one <= next) ?? null) : null;
 }
+
+/**
+ * "5:15 pm" as "17:15". Where the half of the day isn't said, it is the one
+ * before what is told next, or else the one that any line would get. Null for
+ * midnight, which could be of the day before it or after it.
+ */
+export function clockOf(hour: string, next: string | null = null) {
+  // "At 14", and no hour at all in "at 45 Main Street".
+  if (/^(?:1[3-9]|2\d|[3-9]\d)\b/.test(hour)) {
+    const at = hour.includes(":") ? hour : `${hour}:00`;
+    return isClock(at) ? at : null;
+  }
+  if (midnightIn(hour)) return null;
+  const usual = () => parseQuickActivity(`Ride at ${hour}`)?.start_time;
+  return onADay(hour) ?? justBefore(hour, next) ?? usual()?.slice(0, 5) ?? null;
+}
+
+export const midnightIn = (hour: string) =>
+  /^midnight$/i.test(hour) ? hour : null;
+
+/** What a journey says of which only this is known, "17:15" or "midnight". */
+export const arrivesAt = (at: string) =>
+  `Arrives at ${/^(?:00:00|midnight)$/i.test(at) ? "midnight" : formatTime(at)}`;
 
 /** What says that it gets in, taken out: the hour beside it says it too. */
 export const withoutGettingIn = (said: string) =>
@@ -149,6 +246,7 @@ export function isOfThis(what: string, said: string): boolean {
 
 /** "9:30 AM" as a model writes an hour, "09:30". */
 function onADay(hour: string): string | null {
+  if (/^(?:noon|midday)$/i.test(hour)) return "12:00";
   const [, hours, minutes = "00", half] =
     hour.match(/^(\d+)(?::(\d+))?\s?([ap])m?/i) ?? [];
   if (!half) return null;
@@ -182,15 +280,19 @@ export function withItsArrival<R extends Read>(read: R, said: string): R {
     if (at)
       return { ...read, what, startsAt: at, endsAt: null, note: rest || null };
   }
-  const told = isOfThis(what, said) ? arrivalIn(plainTimes(said)) : null;
-  const theirs = told?.hour ?? null;
+  const plain = plainTimes(said);
+  const told = isOfThis(what, said) ? arrivalIn(plain) : null;
+  const { hours } = told ? hoursOf(told, plain) : { hours: [] };
   if (starts && !isNamedSo) {
-    if (!theirs || onTheClock(theirs) !== onTheClock(starts)) return read;
+    if (!givenOf(hours, { ...read, endsAt: null, note: null })) return read;
   }
+  // Of two hours, and none of them given, none is made the one.
+  const theirs = hours.length === 1 ? hours[0] : null;
   if (!starts && GOES_ON.test(said)) return { ...read, what };
   const at = starts ?? ends;
-  const hour = at ? formatTime(at) : (hourInNote ?? (theirs && inFull(theirs)));
-  if (!hour) return { ...read, what };
-  const note = notesOf([`Arrives at ${hour}`, rest]);
+  const known = hourInNote ?? theirs;
+  const gets = at ?? (known && (clockOf(known) ?? midnightIn(known)));
+  if (!gets) return { ...read, what };
+  const note = notesOf([arrivesAt(gets), rest]);
   return { ...read, what, startsAt: null, endsAt: null, note };
 }

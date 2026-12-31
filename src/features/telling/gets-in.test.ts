@@ -81,9 +81,30 @@ describe("an hour that an AI took for the wrong end of a journey", () => {
     expect(withItsArrival(one, said)).toEqual(one);
   });
 
-  it("makes up no half of the day that wasn't said", () => {
+  it("takes the usual half of the day, where none was said", () => {
     const coach = read("Coach to Dorset");
-    expect(withItsArrival(coach, "the coach pulls in at 6:10")).toEqual(coach);
+    for (const [said, note] of [
+      ["the coach pulls in at 6:10", "Arrives at 6:10 PM"],
+      ["the coach pulls in at 10:40", "Arrives at 10:40 AM"],
+      ["the coach pulls in at noon", "Arrives at 12 PM"],
+      ["the coach pulls in at midnight", "Arrives at midnight"],
+      ["the coach pulls in at 14", "Arrives at 2 PM"],
+      ["the coach pulls in at 9 at night", "Arrives at 9 PM"],
+      ["Saturday evening the coach pulls in at 9", "Arrives at 9 PM"],
+    ]) {
+      expect(withItsArrival(coach, said)).toEqual({ ...coach, note });
+    }
+  });
+
+  it("takes no length and no number for an hour", () => {
+    const coach = read("Coach to Dorset");
+    for (const said of [
+      "the coach gets in in about 20 minutes",
+      "the coach gets in in about 2 hours",
+      "the coach pulls in at 45 Main Street",
+    ]) {
+      expect(withItsArrival(coach, said), said).toEqual(coach);
+    }
   });
 
   it("doesn't take a shuttle for the coach that it waits for", () => {

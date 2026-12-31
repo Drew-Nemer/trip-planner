@@ -25,6 +25,9 @@ describe("whose arrival it is", () => {
     "June brings her skis. | The coach gets in at 5:10",
     "The rental car is at 2, | the plane lands at 1:05",
     "Then we’ll land at 1:05",
+    "Get Thai food at 5, | the flight lands at 1:05",
+    "Wait for the shuttle at 5:30, | the coach gets in at 5:10",
+    "My sister and I pack at 9, | our flight lands at 1:05",
   ])("is theirs: %s", (text) => {
     expect(isTheirs(text)).toBe(true);
   });
@@ -44,6 +47,13 @@ describe("whose arrival it is", () => {
     "Pick up June at 3:30, | the flight lands at 3",
     "Meet them at the station, | the train gets in at 5:10",
     "My sister is coming Friday, | the flight lands at 3",
+    "Pick up my parents Friday at 3:30, | the flight lands at 3",
+    "Pick my sister up at 3:30, | the flight lands at 3",
+    "Go get Mom at 3:30, | the plane lands at 3",
+    "Go get June at 3:30, | the plane lands at 3",
+    "Wait for Grandma, | the train gets in at 5:10",
+    "Drive to the station to meet Grandma, | the train arrives at 4:20",
+    "Airport run for June at 3:30, | the flight lands at 3",
   ])("is somebody else's, or could be: %s", (text) => {
     expect(isTheirs(text)).toBe(false);
   });

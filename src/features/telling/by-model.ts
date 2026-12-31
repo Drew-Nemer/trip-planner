@@ -29,7 +29,7 @@ import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 import { withItsPerson, withWhatOneIs } from "./spoken-of";
 import { takesHome } from "./take-home";
 import { asCorrected } from "./taken-back";
-import { withArrivals } from "./told-arrivals";
+import { isHourOpen, withArrivals } from "./told-arrivals";
 import { withoutCanYou } from "./wishes";
 import { asDressed } from "./worn-words";
 
@@ -156,7 +156,7 @@ const REACHED: { [kind in Reading["do"]]?: Reached } = {
 
 /** "Arrives at 4:10 PM", which says where a journey stands in its day. */
 const ARRIVES =
-  /^arriv(?:es?|ing) (?:at|around|by) \d{1,2}(?::\d\d)?\s?(?:[ap]\.?m\.?)?[.,;]?/i;
+  /^arriv(?:es?|ing) (?:at|around|by) (?:\d{1,2}(?::\d\d)?\s?(?:[ap]\.?m\.?)?|midnight\b)[.,;]?/i;
 
 /**
  * Whether she named the day, or the model only worked it out. Then it stays
@@ -367,7 +367,9 @@ function meaningOf(
       const more = isSure
         ? noteFor(read, said, facts)
         : (read.note?.trim() ?? "");
-      const [arrives = ""] = read.startsAt ? [] : (more.match(ARRIVES) ?? []);
+      const [told = ""] = more.match(ARRIVES) ?? [];
+      // Midnight stays in the details: it could be of either day.
+      const arrives = read.startsAt || !/\d/.test(told) ? "" : told;
       const note = more.replace(arrives, "").replace(/^[\s.,;]+/, "");
       // Nothing else has a last day, whatever it is called.
       const hasNights = isDay(read.lastDay ?? "") && read.lastDay !== read.day;
@@ -526,7 +528,7 @@ function withExceptions(items: Item[], text: string): Item[] {
 
 /** What is always called the same, so she may well have said another word. */
 const FIXED_NAME =
-  /^(?:breakfast|lunch|dinner|getting ready(?: for .+)?|packing|sleep|travel home|check[\s-]?(?:in|out)|somewhere to eat)$/i;
+  /^(?:breakfast|lunch|dinner|getting ready(?: for .+)?|packing|sleep|travel home|check[\s-]?(?:in|out)|somewhere to eat|arrive)$/i;
 
 /** "We land at 3" is told of a flight, though nobody said the word. */
 const isTheirFlight = (what: string, said: string) =>
@@ -665,7 +667,7 @@ export async function readByModel(
     const isBroken = output.items.length
       ? output.items.some(({ may }) => may[0])
       : isTimed;
-    if (!isRead && isBroken) return null;
+    if (!isRead && isBroken && !isHourOpen(text)) return null;
     // "Jeans, I mean leggings" leaves no jeans to miss.
     const missed = leftOut(asCorrected(text), heard.filter(Boolean).join(" "));
     const all = [
