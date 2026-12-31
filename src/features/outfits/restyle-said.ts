@@ -213,9 +213,14 @@ function inOrder(said: string, closet: Closet): string {
   if (!swap || ![one, two].every((what) => called(what, closet)[0])) {
     return said;
   }
-  const isOn = (what: string) => called(what, { ...closet, closet: [] })[0];
-  const [off, on] = isOn(two) && !isOn(one) ? [two, one] : [one, two];
-  return `${swap}${off} for ${on}`;
+  const [first, second] = [one, two].map(
+    (what) => called(what, { ...closet, closet: [] })[0],
+  );
+  // With both on her there is nothing to swap, so it is asked for what.
+  if (first && second && first.id !== second.id) return `${swap}${one}`;
+  return second && !first
+    ? `${swap}${two} for ${one}`
+    : `${swap}${one} for ${two}`;
 }
 
 /**
