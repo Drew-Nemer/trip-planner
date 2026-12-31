@@ -67,17 +67,24 @@ export function Tray({
   return (
     <DropTarget id={trayOf(bag.id)} accepts={[LEFT]} takes="in">
       <section className={styles.tray} data-tray aria-label={title}>
-        <h2>
-          <button
-            type="button"
-            className={styles.trayName}
-            aria-label={`${title}. Open it`}
-            onClick={() => go({ bag: bag.id, tray: bag.id }, { push: true })}
-          >
-            {title}
-            <ChevronRight className="size-4" strokeWidth={2.6} aria-hidden />
-          </button>
-        </h2>
+        <div className="flex flex-wrap items-center justify-between">
+          <h2>
+            <button
+              type="button"
+              className={styles.trayName}
+              aria-label={`${title}. Open it`}
+              onClick={() => go({ bag: bag.id, tray: bag.id }, { push: true })}
+            >
+              {title}
+              <ChevronRight className="size-4" strokeWidth={2.6} aria-hidden />
+            </button>
+          </h2>
+          {group && ofGroup(laid, group).length > 0 && (
+            <p className="px-3.5 pt-1.5 text-[0.9375rem] leading-5 text-muted-foreground">
+              A tap takes it out.
+            </p>
+          )}
+        </div>
         {group ? (
           <Things
             key={group}

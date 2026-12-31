@@ -395,6 +395,7 @@ test("a tapped bag shows what is in it, above what is left", async ({
     name: "Jeans, packed. Take it out",
   });
   await expect(packedJeans).toBeVisible();
+  await expect(inIt).toContainText("A tap takes it out.");
   await expect(page.getByText(/Took /)).toHaveCount(0);
   // Two taps on one spot in a hurry count as one: see `second-tap.ts`.
   await page.waitForTimeout(500);
