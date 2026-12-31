@@ -124,6 +124,17 @@ export class Newcomer {
     await this.page.waitForURL(/\/t\/[^/]+/);
   }
 
+  /**
+   * Opens another address right after a save. Leaving cuts off the page that is
+   * being read again, and in Safari's engine the framework may then open that
+   * one anew, over the one asked for. So it is asked for until it is there.
+   */
+  async open(address: string) {
+    await expect(async () => {
+      await this.page.goto(address);
+    }).toPass({ timeout: 20_000 });
+  }
+
   /** The panel behind the plus at the top. */
   get addPanel() {
     return this.page.getByRole("dialog", { name: "Add", exact: true });

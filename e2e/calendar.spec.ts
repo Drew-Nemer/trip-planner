@@ -35,6 +35,7 @@ for (const width of [390, 402]) {
     );
     await expect(page.getByText(/ is on /)).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(fay.addPanel).toBeHidden();
     const [calendar] = page.url().match(/.*\/t\/[^/?]+/) ?? [];
 
     const name = page.locator("[data-plan]").getByText(/lighthouse/);
@@ -46,11 +47,11 @@ for (const width of [390, 402]) {
       }).toPass({ timeout: 10_000 });
 
     // Opened on that day.
-    await page.goto(`${calendar}/schedule?days=3&day=${days.second}`);
+    await fay.open(`${calendar}/schedule?days=3&day=${days.second}`);
     await bothInSight();
 
     // And by coming closer from the whole trip.
-    await page.goto(`${calendar}/schedule?days=all&day=${days.second}`);
+    await fay.open(`${calendar}/schedule?days=all&day=${days.second}`);
     await fay.tap("Show fewer days, closer by");
     await bothInSight();
     expect(fay.faults).toEqual([]);
