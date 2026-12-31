@@ -7,6 +7,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { begin } from "@/features/support/underway";
+import { isGone } from "@/lib/gone";
 import { checkConnection, isConnected } from "./connection";
 import { currentToast, subscribeToasts } from "./kit/toast-store";
 
@@ -14,7 +15,10 @@ const SAVE_FAILED = "save-failed";
 /** Fired on the window after every save that worked. */
 export const SAVED = "trip-saved";
 
-/** Fired on the window when a save got no answer, so it may be there. */
+/**
+ * Fired on the window when a save got no answer, so it may be there, and when
+ * what it was for isn't. Either way the page is behind.
+ */
 export const MAYBE_SAVED = "trip-maybe-saved";
 
 const LAST_SAVE = "last-save";
@@ -58,6 +62,9 @@ export function whyNotSaved(error: unknown): string {
   if (error instanceof NoSignal) {
     return "No signal, so this isn’t saved. Try again once you’re connected.";
   }
+  if (isGone(error)) {
+    return "That was deleted on another device, so there is nothing to save to.";
+  }
   // The page is older than the app that answers. Trying again never helps.
   if (isOfAnOldVersion(error)) {
     return "The app was just updated, so this isn’t saved. Refresh, then try again.";
@@ -68,6 +75,13 @@ export function whyNotSaved(error: unknown): string {
 /** Whether it was the signal: there was none, or it went on the way. */
 export const isSignalGone = (error: unknown) =>
   error instanceof NoSignal || mayBeSaved(error);
+
+let lastGivenUp = 0;
+/**
+ * Whether a save was given up on since then. Its answer may still come, but
+ * whoever sent it has read by now that it may not be saved.
+ */
+export const gaveUpSince = (at: number) => lastGivenUp >= at;
 
 /** How often a save that takes long is checked on. */
 const CHECK_MS = 6000;
@@ -89,8 +103,10 @@ export async function withSignal<Result>(
     let missed = 0;
     const check = async () => {
       missed = (await checkConnection()) ? 0 : missed + 1;
-      if (missed === MOST_MISSED) giveUp(new NoAnswer());
-      else if (timer) timer = setTimeout(check, CHECK_MS);
+      if (missed === MOST_MISSED) {
+        lastGivenUp = Date.now();
+        giveUp(new NoAnswer());
+      } else if (timer) timer = setTimeout(check, CHECK_MS);
     };
     timer = setTimeout(check, CHECK_MS);
   });
@@ -127,7 +143,9 @@ export async function savedOr(
     unstable_rethrow(error);
     console.error(error);
     lost(whyNotSaved(error));
-    if (mayBeSaved(error)) window.dispatchEvent(new Event(MAYBE_SAVED));
+    if (mayBeSaved(error) || isGone(error)) {
+      window.dispatchEvent(new Event(MAYBE_SAVED));
+    }
     // Most failed saves are a lost connection; find out, so the app can say.
     void checkConnection();
     return false;

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { Hanger } from "@/components/icons";
+import { sendOnce } from "@/components/send-once";
 import { deleteActivity } from "@/features/itinerary/actions";
 import { addGetReady } from "@/features/itinerary/change-actions";
 import { planKind } from "@/features/itinerary/kinds";
@@ -55,7 +56,8 @@ export function AddRow({
   /** Adds a plan of its own beside this one. */
   const addPlan = (
     said: string,
-    add: () => Promise<string | null>,
+    /** Saves it under that id, once: see `sendOnce`. */
+    add: (as: string) => Promise<string | null>,
     takeBack: (id: string) => Promise<unknown>,
   ) => {
     let added: string | null = null;
@@ -63,7 +65,8 @@ export function AddRow({
     run(
       said,
       async () => {
-        added = await add();
+        const what = { said, beside: activity.id };
+        added = await sendOnce(activity.trip_id, [what], ([as]) => add(as));
         return added !== null;
       },
       async () => {
@@ -130,7 +133,7 @@ export function AddRow({
         to: () =>
           addPlan(
             "Added “Get ready” before it",
-            () => addGetReady(trip.spaceKey, activity.id, readyFor),
+            (as) => addGetReady(trip.spaceKey, activity.id, readyFor, as),
             (id) => deleteActivity(trip.spaceKey, id),
           ),
       },
@@ -140,7 +143,7 @@ export function AddRow({
       to: () =>
         addPlan(
           `Added “${wayBack}” after it`,
-          () => addWayBack(trip.spaceKey, activity.id),
+          (as) => addWayBack(trip.spaceKey, activity.id, as),
           (id) => deleteActivity(trip.spaceKey, id),
         ),
     },

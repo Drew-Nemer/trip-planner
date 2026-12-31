@@ -7,6 +7,7 @@ import { fillStay } from "@/features/stay/fill";
 import { type Filled, FillFrom } from "@/features/still-open/fill-from";
 import { saysOf } from "@/features/still-open/fill-plan";
 import type { StayToFill } from "./stay-to-fill";
+import type { OnSending } from "./still-saving";
 import type { Saved } from "./way";
 
 /**
@@ -19,6 +20,7 @@ export function AddConfirmation({
   tripId,
   days,
   canReadMail,
+  onSending,
   onDone,
   onLeave,
 }: {
@@ -27,6 +29,7 @@ export function AddConfirmation({
   tripId: string;
   days: string[];
   canReadMail: boolean;
+  onSending: OnSending;
   onDone: (did: Saved) => void;
   onLeave: () => void;
 }) {
@@ -44,6 +47,7 @@ export function AddConfirmation({
       did: null,
       error: null,
     };
+    const end = onSending("that confirmation");
     const worked = await saved(async () => {
       const did = await changePlan(
         spaceKey,
@@ -58,6 +62,7 @@ export function AddConfirmation({
         made.did = { words, undo };
       }
     });
+    end(worked);
     if (worked && made.did) onDone(made.did);
     return made.error ? { says: made.error } : null;
   };

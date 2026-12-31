@@ -1,6 +1,6 @@
 import "server-only";
 import { io } from "next/cache";
-import type { Activity } from "@/lib/database.types";
+import type { Activity, SaidThen } from "@/lib/database.types";
 import { db, unwrap, unwrapOrNone } from "@/lib/db";
 import { partOfDay } from "./loose-time";
 
@@ -25,19 +25,22 @@ export async function writeDownDeleted(
   spaceKey: string,
   { space_id, ...plan }: Activity,
   outfits: string[],
+  said: SaidThen[],
 ) {
-  const { error } = await db(spaceKey).from("deleted_plans").upsert(
-    {
-      id: plan.id,
-      space_id,
-      trip_id: plan.trip_id,
-      plan,
-      outfits,
-      // The database's own clock, which its photos go by as well.
-      deleted_at: "now",
-    },
-    { onConflict: "id,space_id" },
-  );
+  const { error } = await db(spaceKey)
+    .from("deleted_plans")
+    .upsert(
+      {
+        id: plan.id,
+        space_id,
+        trip_id: plan.trip_id,
+        plan: said.length > 0 ? { ...plan, said } : plan,
+        outfits,
+        // The database's own clock, which its photos go by as well.
+        deleted_at: "now",
+      },
+      { onConflict: "id,space_id" },
+    );
   if (error) console.error("A deleted plan was not kept:", error.message);
 }
 

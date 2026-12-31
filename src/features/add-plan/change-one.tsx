@@ -10,7 +10,7 @@ import {
   useTransition,
 } from "react";
 import { isSignalGone, saved, withSignal } from "@/components/save-failed";
-import { backInLine, useKeptLine } from "@/components/use-kept";
+import { backInLine, quoted, useKeptLine } from "@/components/use-kept";
 import { useLasting } from "@/components/use-lasting";
 import type { Now } from "@/components/use-now";
 import {
@@ -21,7 +21,6 @@ import {
 import {
   changedWords,
   clashWith,
-  firstOf,
   type PlanBefore,
   type PlanChange,
   type PlanFields,
@@ -55,6 +54,7 @@ import {
 } from "./note-line";
 import { DayChip, TimeChip } from "./plan-chips";
 import { goesOn, isSameWords } from "./same-words";
+import type { OnSending } from "./still-saving";
 import { nameOnDay, whenOfPlan } from "./to-change";
 import { isShortPaste, MOST_LETTERS, TypedLine } from "./typed-line";
 import type { Saved } from "./way";
@@ -80,6 +80,7 @@ export function ChangeOne({
   now,
   who,
   hasUndo,
+  onSending,
   onDone,
   onBack,
   onLeave,
@@ -96,6 +97,7 @@ export function ChangeOne({
   who: string | null;
   /** What was last changed can still be taken back. */
   hasUndo: boolean;
+  onSending: OnSending;
   /** With what puts her words back in the line, for Undo. */
   onDone: (did: Saved, bringBack: () => void) => void;
   onBack: () => void;
@@ -141,7 +143,8 @@ export function ChangeOne({
     startSaving(async () => {
       show(settled.set);
       const made: { did: Changed | null } = { did: null };
-      await saved(async () => {
+      const end = onSending(`the change to ${plan.title}`);
+      const worked = await saved(async () => {
         made.did = await changePlan(
           spaceKey,
           plan.id,
@@ -150,6 +153,7 @@ export function ChangeOne({
           plan.notes ?? "",
         );
       });
+      end(worked);
       if (!made.did) return;
       if (!made.did.ok) return setNote(made.did.error);
       mine.before.push(made.did.before);
@@ -160,7 +164,7 @@ export function ChangeOne({
             clash: clash?.title ?? null,
             ended: made.did.ended,
           }),
-          undo: () => putBackPlans(spaceKey, firstOf(mine.before)),
+          undo: () => putBackPlans(spaceKey, mine.before.flat()),
         },
         () => {},
       );
@@ -217,6 +221,7 @@ export function ChangeOne({
         tripId={tripId}
         placed={to.placed}
         home={to.home}
+        onSending={() => onSending(quoted(text))}
         onSaved={(did, left) => {
           round.current = null;
           setText(left);

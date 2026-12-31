@@ -352,11 +352,13 @@ export async function placeOutfit(
   onDay: string,
   place: number,
 ) {
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("outfits")
       .update(inDay(onDay, place))
-      .eq("id", id.parse(outfitId)),
+      .eq("id", id.parse(outfitId))
+      .select("id")
+      .single(),
   );
   refresh();
 }
@@ -432,11 +434,13 @@ export async function setLocked(
   outfitId: string,
   locked: boolean,
 ) {
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("outfits")
       .update({ locked: z.boolean().parse(locked) })
-      .eq("id", id.parse(outfitId)),
+      .eq("id", id.parse(outfitId))
+      .select("id")
+      .single(),
   );
   refresh();
 }
@@ -448,11 +452,13 @@ export async function setStyling(
   input: string,
 ) {
   const styling = input.trim().slice(0, 500);
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("outfits")
       .update({ styling: styling || null })
-      .eq("id", id.parse(outfitId)),
+      .eq("id", id.parse(outfitId))
+      .select("id")
+      .single(),
   );
   refresh();
 }

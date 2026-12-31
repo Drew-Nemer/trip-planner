@@ -16,25 +16,45 @@ const slot: z.ZodType<PlanSlot> = z.object({
   leave_at: time.nullable(),
 });
 
-/** Gives one plan other times if it still has the old ones. Its trip, or null. */
+type Narrowed<Query> = {
+  eq(column: string, value: string): Query;
+  is(column: string, value: null): Query;
+};
+
+/** Narrows a query to plans that have exactly these times. */
+function withTimes<Query extends Narrowed<Query>>(
+  query: Query,
+  { day, ...times }: PlanSlot,
+): Query {
+  let narrowed = query.eq("day", day);
+  for (const [field, value] of Object.entries(times)) {
+    narrowed =
+      value === null ? narrowed.is(field, null) : narrowed.eq(field, value);
+  }
+  return narrowed;
+}
+
+/**
+ * Gives one plan other times if it still has the old ones. Its trip, or null.
+ * One that has the new ones already counts too: that is the same save sent
+ * twice, because the first answer got lost.
+ */
 async function retime(
   spaceKey: string,
   planId: string,
   from: PlanSlot,
   to: PlanSlot,
 ): Promise<string | null> {
-  const was = slot.parse(from);
-  let change = db(spaceKey)
-    .from("activities")
-    .update(slot.parse(to))
-    .eq("id", id.parse(planId))
-    .eq("day", was.day);
-  for (const field of ["start_time", "end_time", "leave_at"] as const) {
-    const value = was[field];
-    change = value === null ? change.is(field, null) : change.eq(field, value);
-  }
-  const [moved] = unwrap(await change.select("trip_id"));
-  return moved?.trip_id ?? null;
+  const plans = () => db(spaceKey).from("activities");
+  const [plan, was, is] = [id.parse(planId), slot.parse(from), slot.parse(to)];
+  const [moved] = unwrap(
+    await withTimes(plans().update(is).eq("id", plan), was).select("trip_id"),
+  );
+  if (moved) return moved.trip_id;
+  const [there] = unwrap(
+    await withTimes(plans().select("trip_id").eq("id", plan), is),
+  );
+  return there?.trip_id ?? null;
 }
 
 /**
@@ -61,7 +81,7 @@ const MOST_AT_ONCE = 60;
 /**
  * The same for several plans at once, such as the rest of a day that runs
  * late. Returns the ids of those that moved: one that somebody has changed
- * since stays as they left it.
+ * since stays as they left it. When one can't be saved, the others go back.
  */
 export async function setTimesTogether(
   spaceKey: string,
@@ -72,8 +92,20 @@ export async function setTimesTogether(
     .min(1)
     .max(MOST_AT_ONCE)
     .parse(changes);
-  const trips = await Promise.all(
+  const tries = await Promise.allSettled(
     all.map((one) => retime(spaceKey, one.id, one.from, one.to)),
+  );
+  const failed = tries.find((one) => one.status === "rejected");
+  if (failed) {
+    // Also the one that failed: it may have arrived all the same.
+    await Promise.allSettled(
+      all.map((one) => retime(spaceKey, one.id, one.to, one.from)),
+    );
+    refresh();
+    throw failed.reason;
+  }
+  const trips = tries.map((one) =>
+    one.status === "fulfilled" ? one.value : null,
   );
   const tripId = trips.find((found) => found !== null);
   if (tripId) after(() => locateTrip(spaceKey, tripId));

@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { getSpace } from "@/features/spaces/queries";
 import { daysBetween } from "@/lib/dates";
-import { db, TAKEN, unwrap, unwrapRow } from "@/lib/db";
+import { addOnce, db, unwrap } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -41,7 +41,7 @@ type NewTrip = { id: string; start_date: string; end_date: string };
 /**
  * Saves a new trip with its first stop, or says what is wrong with it. Under
  * an id made on the phone (see `sendOnce`) it is saved once, however often it
- * is sent.
+ * is sent. A form brings that id along by itself.
  */
 export async function insertTrip(
   spaceKey: string,
@@ -54,51 +54,31 @@ export async function insertTrip(
   if ("failure" in stop) return stop;
   const space = await getSpace(spaceKey);
   const client = db(spaceKey);
-  const row = { ...parsed.data, space_id: space.id };
-  const insert = (trip: typeof row & { id?: string }) =>
-    client
-      .from("trips")
-      .insert(trip)
-      .select("id, start_date, end_date")
-      .single();
-  const first = await insert({ ...row, ...(as && { id: as }) });
-  const trip =
-    as && first.error?.code === TAKEN
-      ? ((await asSent(spaceKey, as, row)) ?? unwrapRow(await insert(row)))
-      : unwrapRow(first);
+  const { name, start_date, end_date } = parsed.data;
+  const { id } = await addOnce(
+    as ?? parsed.as,
+    (id) =>
+      client.from("trips").insert({ ...parsed.data, id, space_id: space.id }),
+    (id) =>
+      client
+        .from("trips")
+        .select("id")
+        .match({ id, name, start_date, end_date })
+        .maybeSingle(),
+  );
   if (stop.data.place) {
     unwrap(
       await client.from("stops").upsert(
         {
-          id: idFrom(`first stop of ${trip.id}`),
+          id: idFrom(`first stop of ${id}`),
           place: stop.data.place,
-          arrive_on: trip.start_date,
-          trip_id: trip.id,
+          arrive_on: start_date,
+          trip_id: id,
           space_id: space.id,
         },
         { ignoreDuplicates: true },
       ),
     );
   }
-  return { trip };
-}
-
-/** The trip that is there under this id, if it is still what was sent. */
-async function asSent(
-  spaceKey: string,
-  id: string,
-  sent: { name: string; start_date: string; end_date: string },
-): Promise<NewTrip | null> {
-  return unwrap(
-    await db(spaceKey)
-      .from("trips")
-      .select("id, start_date, end_date")
-      .match({
-        id,
-        name: sent.name,
-        start_date: sent.start_date,
-        end_date: sent.end_date,
-      })
-      .maybeSingle(),
-  );
+  return { trip: { id, start_date, end_date } };
 }

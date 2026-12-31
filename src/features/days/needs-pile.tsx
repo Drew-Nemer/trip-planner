@@ -28,6 +28,7 @@ import {
   toastUndo,
 } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
+import { sendForm } from "@/components/send-form";
 import { PACK_WITHIN } from "@/features/board/stops";
 import { choose, REFUSED_WORDS, turnOn } from "@/features/here/choice";
 import { openRunningLate } from "@/features/late/open";
@@ -117,8 +118,10 @@ export function NeedsPile({
     today,
   );
   const [begun, setBegun] = useState<readonly string[]>([]);
-  const round = roundOf(pile, begun, aside, today);
+  const [undone, setUndone] = useState<readonly string[]>([]);
+  const round = roundOf(pile, begun, aside, today, undone);
   if (round.begun.join() !== begun.join()) setBegun(round.begun);
+  if (undone.length > 0 && round.begun === undone) setUndone([]);
   const shown = round.cards;
   const top = pile[0]?.id;
   const isThere = shown.length > 0;
@@ -155,8 +158,12 @@ export function NeedsPile({
   }, [top]);
 
   const settle = (id: string) => setSettled((before) => [...before, id]);
-  const bringBack = (id: string) =>
+  /** Every Undo calls this: the cards are to be what they are now. */
+  const asNow = () => setUndone(round.begun);
+  const bringBack = (id: string) => {
+    asNow();
     setSettled((before) => before.filter((one) => one !== id));
+  };
 
   function fly(need: Need, way: Way, dx: number) {
     if (!calm && !sideBySide) setFlown({ need, way, dx });
@@ -168,7 +175,13 @@ export function NeedsPile({
       choose("off");
       fly(need, "left", dx);
       toast("Stays off. It’s in Settings on your profile", {
-        action: { label: "Undo", onClick: () => choose(null) },
+        action: {
+          label: "Undo",
+          onClick: () => {
+            asNow();
+            choose(null);
+          },
+        },
       });
       return;
     }
@@ -183,7 +196,13 @@ export function NeedsPile({
         ? "Put off until tomorrow"
         : "Put at the back of the pile";
     putOff.current = toast(act.does === "open" && once ? "Put away" : words, {
-      action: { label: "Undo", onClick: () => keepAside(trip.id, aside) },
+      action: {
+        label: "Undo",
+        onClick: () => {
+          asNow();
+          keepAside(trip.id, aside);
+        },
+      },
     });
   }
 
@@ -196,13 +215,23 @@ export function NeedsPile({
         kind: "packed",
         words: (count) =>
           count === 1 ? `${piece.name}: packed` : `${count} packed`,
-        undo,
+        undo: () => {
+          asNow();
+          undo();
+        },
       });
     } else if (act.does === "say") {
       const { plan: planId, step, day, words } = act;
       const say = (reached: boolean) => onSay({ day, planId, step, reached });
       say(true);
-      toastUndo({ kind: id, words: () => words, undo: () => say(false) });
+      toastUndo({
+        kind: id,
+        words: () => words,
+        undo: () => {
+          asNow();
+          say(false);
+        },
+      });
     } else if (act.does === "todo") {
       settle(id);
       const setDone = (done: boolean) =>
@@ -255,7 +284,10 @@ export function NeedsPile({
     form.set("place", place);
     form.set("arrive_on", trip.start_date);
     return saved(async () => {
-      const result = await addStop(spaceKey, trip.id, form);
+      const result = await sendForm(
+        addStop.bind(null, spaceKey, trip.id),
+        form,
+      );
       // Thrown, so the box keeps what was typed and says it did not save.
       if (!result.ok) throw new Error(result.error);
       settle(need.id);

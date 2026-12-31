@@ -92,7 +92,11 @@ export async function addReadPlans(
     const settled =
       open && settle(open, fillPlan(open, found, trip).change, trip);
     if (open && settled?.ok) {
-      done.before.push({ id: open.id, was: wasBefore(open, settled.set) });
+      done.before.push({
+        id: open.id,
+        was: wasBefore(open, settled.set),
+        is: settled.set,
+      });
       await change(open.id, settled.set);
       done.filled.push({
         id: open.id,

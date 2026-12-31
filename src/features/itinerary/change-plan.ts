@@ -1,3 +1,4 @@
+import { takenOut } from "@/features/outfits/both-notes";
 import type { Activity, ActivityStatus, Trip } from "@/lib/database.types";
 import { addDays, daysBetween, formatTime, formatWeekday } from "@/lib/dates";
 import { apart } from "./goers";
@@ -36,8 +37,16 @@ export type PlanFields = Pick<
 /** One change, as a person makes it: only what they touched. */
 export type PlanChange = Partial<Omit<PlanFields, "skipped_from">>;
 
-/** What plans were before a change, for putting them back. */
-export type PlanBefore = { id: string; was: Partial<PlanFields> }[];
+/**
+ * What changes made of plans, the first one first, for putting them back:
+ * what each field `was` and what it `is` since. A phone that still has the app
+ * from before sends no `is`.
+ */
+export type PlanBefore = {
+  id: string;
+  was: Partial<PlanFields>;
+  is?: Partial<PlanFields>;
+}[];
 
 type Settled =
   | { ok: true; set: Partial<PlanFields> }
@@ -211,6 +220,9 @@ const plain = (value: unknown) =>
     ? value.slice(0, 5)
     : value;
 
+const isSame = (one: unknown, other: unknown) =>
+  JSON.stringify(plain(one)) === JSON.stringify(plain(other));
+
 /** Leaves out whatever the plan already says. */
 function onlyNew(
   plan: PlanFields,
@@ -219,9 +231,7 @@ function onlyNew(
   return Object.fromEntries(
     Object.entries(set).filter(
       ([field, value]) =>
-        value !== undefined &&
-        JSON.stringify(plain(value)) !==
-          JSON.stringify(plain(plan[field as keyof PlanFields])),
+        value !== undefined && !isSame(value, plan[field as keyof PlanFields]),
     ),
   );
 }
@@ -251,13 +261,62 @@ export function takingBack(
   return wasBefore(was, Object.fromEntries(still));
 }
 
-/** Several changes put together: the oldest answer for each field stands. */
-export function firstOf(changes: PlanBefore[]): PlanBefore {
-  const plans = new Map<string, Partial<PlanFields>>();
-  for (const { id, was } of changes.flat()) {
-    plans.set(id, { ...was, ...plans.get(id) });
+/**
+ * What a plan gets back when changes to it are undone, the last one first.
+ * Whatever somebody changed since then stays as it is, and is named in
+ * `stays`. What one change did belongs together, so it goes back as a whole
+ * or not at all: only of a note can a part be taken out.
+ */
+export function puttingBack(
+  plan: PlanFields,
+  changes: PlanBefore,
+): { set: Partial<PlanFields>; stays: "note" | "plan" | null } {
+  const oldest = Object.assign(
+    {},
+    ...changes.toReversed().map((one) => one.was),
+  );
+  // Undone already: the answer that said so got lost.
+  if (Object.keys(onlyNew(plan, oldest)).length === 0) {
+    return { set: {}, stays: null };
   }
-  return [...plans].map(([id, was]) => ({ id, was }));
+  let now = plan;
+  const left = new Set<"note" | "plan">();
+  for (const { was, is } of changes.toReversed()) {
+    if (!is) {
+      now = { ...now, ...was };
+      continue;
+    }
+    const { notes, ...others } = was;
+    const before = { ...now, ...others };
+    const isStill = Object.keys(others).every((field) =>
+      isSame(now[field as keyof PlanFields], is[field as keyof PlanFields]),
+    );
+    // Its nights may have been given another end meanwhile.
+    if (isStill && (!before.end_day || before.end_day >= before.day)) {
+      now = before;
+    } else left.add("plan");
+    if (notes === undefined) continue;
+    const note = takenOut(notes ?? "", is.notes ?? "", now.notes ?? "");
+    if (note === null) left.add("note");
+    else now = { ...now, notes: note || null };
+  }
+  return {
+    set: onlyNew(plan, now),
+    stays: left.has("plan") ? "plan" : left.has("note") ? "note" : null,
+  };
+}
+
+/** Says what an Undo left as it is. */
+export function staysWords(
+  title: string,
+  stays: "note" | "plan",
+  /** Whether it put something else back. */
+  isPartly: boolean,
+): string {
+  const what = stays === "note" ? `the note of ${title}` : title;
+  return isPartly
+    ? `Put back, but ${what} has changed since, so that part stays as it is now`
+    : `${what[0].toUpperCase()}${what.slice(1)} has changed since, so it stays as it is now`;
 }
 
 /**

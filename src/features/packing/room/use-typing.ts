@@ -309,7 +309,9 @@ export function useTyping(
   };
   useGoOn(line, () => start);
   const send = useSending(line, (words) =>
-    backInLine(line, words) ? { says: words, open: start } : null,
+    backInLine(line, words)
+      ? { says: words, open: open ? undefined : start }
+      : null,
   );
 
   const found = finding ? findThings(items, finding) : [];

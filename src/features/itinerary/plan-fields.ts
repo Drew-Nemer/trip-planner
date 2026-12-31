@@ -85,6 +85,7 @@ const asItWas: z.ZodType<Partial<PlanFields>> = z
   .partial();
 
 export const planBefore: z.ZodType<PlanBefore> = z
-  .array(z.object({ id, was: asItWas }))
+  .array(z.object({ id, was: asItWas, is: asItWas.optional() }))
   .min(1)
-  .max(20);
+  // Each change while a plan is open is one of them.
+  .max(500);

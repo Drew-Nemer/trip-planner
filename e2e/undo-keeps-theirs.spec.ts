@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+import { Newcomer, nextMonth } from "./newcomer";
+
+test("Undo of a note takes out only their own words", async ({
+  page,
+  browser,
+}) => {
+  const fay = new Newcomer(page);
+  await fay.startTrip("Bergen");
+  await fay.openAddPanel();
+  const day = nextMonth().secondWeekday;
+  await fay.type(fay.addPanel.getByLabel("A plan"), `dinner ${day} 7pm`);
+  await fay.tap(fay.addPanel.getByRole("button", { name: "Add", exact: true }));
+  await expect(page.getByText(`Dinner is on ${day} at 7 PM`)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // The other phone has the same private link.
+  const guest = await (await browser.newContext()).newPage();
+  const kim = new Newcomer(guest);
+  await guest.goto(page.url());
+
+  const noteOf = async (who: Newcomer) => {
+    const dinner = who.page.getByRole("button", { name: /Dinner/ }).first();
+    // The path rolls to its place first.
+    await expect(dinner).toBeInViewport();
+    await who.tap(dinner);
+    const panel = who.page.locator("dialog.plan-panel[open]");
+    await who.tap(panel.getByRole("button", { name: /^Add Note, picture/ }));
+    await who.tap(panel.getByRole("button", { name: "Note", exact: true }));
+    return { panel, note: panel.getByRole("textbox", { name: "Note" }) };
+  };
+  const hers = await noteOf(fay);
+  const theirs = await noteOf(kim);
+
+  await fay.type(hers.note, "Window table");
+  await fay.tap(hers.panel.getByRole("button", { name: "Done" }));
+  await fay.tap(hers.panel.getByRole("button", { name: "Close" }));
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+
+  await kim.type(theirs.note, "Kim has the tickets");
+  await kim.tap(theirs.panel.getByRole("button", { name: "Done" }));
+  await kim.tap(theirs.panel.getByRole("button", { name: "Close" }));
+  await expect(
+    guest.getByText(/Both of your notes are kept/).first(),
+  ).toBeVisible();
+
+  await fay.tap(undo);
+  await expect(page.getByText("Put back", { exact: true })).toBeVisible();
+
+  await page.reload();
+  const dinner = page.getByRole("button", { name: /Dinner/ }).first();
+  await expect(dinner).toBeInViewport();
+  await fay.tap(dinner);
+  const panel = page.locator("dialog.plan-panel[open]");
+  await expect(panel.getByText("Kim has the tickets")).toBeVisible();
+  await expect(panel.getByText("Window table")).toHaveCount(0);
+  expect([...fay.faults, ...kim.faults]).toEqual([]);
+});

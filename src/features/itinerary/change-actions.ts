@@ -10,13 +10,17 @@ import type { Activity } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { deletedMeanwhile, id, point, time } from "@/lib/forms";
 import { refresh } from "@/lib/refresh";
+import type { PutBack } from "@/lib/stays";
 import {
   endedBy,
   type PlanBefore,
   type PlanChange,
+  puttingBack,
   settle,
+  staysWords,
   wasBefore,
 } from "./change-plan";
+import { insertOnce } from "./insert-plan";
 import { planBefore, planChange } from "./plan-fields";
 
 export type Changed =
@@ -56,6 +60,22 @@ const LONGEST_NOTE = 2000;
 const LONGEST_CONDITION = 4000;
 /** How often a note is read again when somebody else was a moment quicker. */
 const TRIES = 3;
+
+type Narrowed<Query> = {
+  eq(column: "notes", value: string): Query;
+  is(column: "notes", value: null): Query;
+};
+
+/** Saves only if it is still the note just read. */
+function whileNoteIs<Query extends Narrowed<Query>>(
+  save: Query,
+  notes: string | null,
+): Query {
+  if (notes === null) return save.is("notes", null);
+  return encodeURIComponent(notes).length < LONGEST_CONDITION
+    ? save.eq("notes", notes)
+    : save;
+}
 
 /**
  * Changes a plan, field by field, and says what it was before. `settle`
@@ -124,20 +144,13 @@ async function changeOnce(
     return { ok: true, before: [], ended: [], ...note };
   }
   const found = at && set.location ? point.parse(at) : null;
-  let update = client
+  const update = client
     .from("activities")
     .update({ ...set, ...(found && { ...found, located_as: set.location }) })
     .eq("id", plan.id);
-  // Only if it is still the note just read.
-  if (isShared && plan.notes === null) update = update.is("notes", null);
-  else if (
-    isShared &&
-    plan.notes !== null &&
-    encodeURIComponent(plan.notes).length < LONGEST_CONDITION
-  ) {
-    update = update.eq("notes", plan.notes);
-  }
-  const kept = unwrap(await update.select("id"));
+  const kept = unwrap(
+    await (isShared ? whileNoteIs(update, plan.notes) : update).select("id"),
+  );
   if (kept.length === 0) return null;
 
   const now = { ...plan, ...set };
@@ -152,8 +165,12 @@ async function changeOnce(
   return {
     ok: true,
     before: [
-      { id: plan.id, was: wasBefore(plan, set) },
-      ...ended.map((stay) => ({ id: stay.id, was: { end_day: stay.end_day } })),
+      { id: plan.id, was: wasBefore(plan, set), is: set },
+      ...ended.map((other) => ({
+        id: other.id,
+        was: { end_day: other.end_day },
+        is: { end_day: now.day },
+      })),
     ],
     ended: ended.map((stay) => stay.title),
     ...note,
@@ -197,6 +214,8 @@ export async function addGetReady(
   planId: string,
   /** When to be ready: "HH:MM". */
   by: string,
+  /** The id it gets, made on the phone: see `sendOnce`. */
+  as?: string,
 ): Promise<string | null> {
   const client = db(spaceKey);
   const plan: Activity = unwrapRow(
@@ -214,41 +233,77 @@ export async function addGetReady(
     trip.get_ready_minutes;
   // Before midnight it would be on the day before, and in the wrong place.
   if (begins < 0) return null;
-  const [added] = unwrap(
-    await client
-      .from("activities")
-      .insert({
-        title: "Get ready",
-        category: "downtime",
-        status: "planned",
-        day: plan.day,
-        start_time: `${String(Math.floor(begins / 60)).padStart(2, "0")}:${String(begins % 60).padStart(2, "0")}`,
-        goers: plan.goers,
-        trip_id: plan.trip_id,
-        space_id: plan.space_id,
-      })
-      .select("id"),
+  const added = await insertOnce(
+    spaceKey,
+    {
+      title: "Get ready",
+      category: "downtime",
+      status: "planned",
+      day: plan.day,
+      start_time: `${String(Math.floor(begins / 60)).padStart(2, "0")}:${String(begins % 60).padStart(2, "0")}`,
+      goers: plan.goers,
+      trip_id: plan.trip_id,
+      space_id: plan.space_id,
+    },
+    id.optional().parse(as) ?? null,
   );
   refresh();
-  return added.id;
+  return added;
 }
 
-/** Undoes a change: each plan gets the fields back that it had. */
-export async function putBackPlans(spaceKey: string, before: PlanBefore) {
-  const client = db(spaceKey);
+/**
+ * Undoes changes: each plan gets back what it had. What somebody changed since
+ * then stays, and `stays` says so in words.
+ */
+export async function putBackPlans(
+  spaceKey: string,
+  before: PlanBefore,
+): Promise<PutBack> {
+  const plans = Map.groupBy(planBefore.parse(before), (change) => change.id);
+  const stays: string[] = [];
   let tripId: string | null = null;
-  for (const { id: planId, was } of planBefore.parse(before)) {
-    if (Object.keys(was).length === 0) continue;
-    const [plan] = unwrap(
-      await client
-        .from("activities")
-        .update(was)
-        .eq("id", planId)
-        .select("trip_id"),
-    );
-    tripId = plan?.trip_id ?? tripId;
+  for (const [planId, changes] of plans) {
+    const back = await putBackOne(spaceKey, planId, changes);
+    if (back.stays) stays.push(back.stays);
+    tripId = back.tripId ?? tripId;
   }
   const moved = tripId;
   if (moved) after(() => locateTrip(spaceKey, moved));
   refresh();
+  return { stays: stays.join(". ") || null };
+}
+
+async function putBackOne(
+  spaceKey: string,
+  planId: string,
+  changes: PlanBefore,
+): Promise<PutBack & { tripId: string | null }> {
+  const plans = () => db(spaceKey).from("activities");
+  for (let tries = 0; tries < TRIES; tries++) {
+    const [plan]: Activity[] = unwrap(
+      await plans().select("*").eq("id", planId),
+    );
+    if (!plan) {
+      const stays = "It was deleted since, so there is nothing to put back";
+      return { stays, tripId: null };
+    }
+    const { set, stays } = puttingBack(plan, changes);
+    const isPartly = Object.keys(set).length > 0;
+    if (isPartly) {
+      const update = plans().update(set).eq("id", planId);
+      const kept = unwrap(
+        await ("notes" in set
+          ? whileNoteIs(update, plan.notes)
+          : update
+        ).select("id"),
+      );
+      if (kept.length === 0) continue;
+    }
+    const title = set.title ?? plan.title;
+    return {
+      stays: stays && staysWords(title, stays, isPartly),
+      tripId: plan.trip_id,
+    };
+  }
+  throw new Error("The plan kept changing while it was being put back");
 }

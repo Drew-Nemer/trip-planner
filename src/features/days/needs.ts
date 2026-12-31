@@ -747,15 +747,23 @@ export function roundOf(
   begun: readonly string[],
   aside: Aside,
   today: string,
+  /** Those she had when she did what is taken back now, if anything is. */
+  undone: readonly string[] = [],
 ): { cards: Need[]; begun: readonly string[] } {
-  const isLeft = ({ id }: Need) =>
-    begun.includes(id) && aside[id]?.day !== today;
+  const isOneOf =
+    (ids: readonly string[]) =>
+    ({ id }: Need) =>
+      ids.includes(id) && aside[id]?.day !== today;
+  // The next ones may have come up since. Those would shut out the card that
+  // returns, so it is as it was before them.
+  const round = pile.some(isOneOf(undone)) ? undone : begun;
+  const isLeft = isOneOf(round);
   const last = pile.findLastIndex(isLeft);
   if (last >= 0) {
     const cards = pile
       .slice(0, last + 1)
       .filter((need) => isLeft(need) || !need.follows);
-    return { cards: cards.slice(0, AT_ONCE), begun };
+    return { cards: cards.slice(0, AT_ONCE), begun: round };
   }
   const cards = pile.slice(0, AT_ONCE);
   return { cards, begun: cards.map(({ id }) => id) };

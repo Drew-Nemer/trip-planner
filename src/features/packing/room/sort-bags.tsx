@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { sendOnce } from "@/components/send-once";
 import type { Bag } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import {
@@ -89,7 +90,9 @@ export function SortBags({
         `${newBag(kind, [...bags, ...more]).name} ${where}`,
         async () => {
           const to = { inside: bag.id, owner: bag.person_id };
-          ({ id: made } = await makeBag(spaceKey, tripId, kind, to));
+          ({ id: made } = await sendOnce(tripId, [{ kind, ...to }], ([as]) =>
+            makeBag(spaceKey, tripId, kind, { ...to, as }),
+          ));
         },
         () => deleteBag(spaceKey, made),
       );
