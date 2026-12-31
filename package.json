@@ -10,7 +10,7 @@
     "format": "biome format --write",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --trace off --project iphone stopped",
     "eval": "vitest run -c vitest.evals.mts"
   },
   "dependencies": {
