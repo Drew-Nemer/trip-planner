@@ -34,12 +34,25 @@ const NOT_YET =
   /^\W*(?:(?:okay|ok|so|and|but)\W+)*(?:when|whenever|once|after|if|before|until|till|unless|as soon as|by the time|remind|are|is|have|did)\b|\?\s*$/i;
 const ONE_SENTENCE = /(?:[^.!?\n]|\.(?=\d))+[.!?\n]*/g;
 
+const ALL_OF_IT =
+  "(?: (?:everything(?: else)?|all of it|it all|all|the rest|all (?:my|the|our) (?:things|stuff|clothes)))?";
+/** "Finish packing and leave the kite out": all is packed but the kite. */
+const BUT_LEAVE = new RegExp(
+  `${STARTS}(?:(?:please|just|now) )*(?:(?:${WE}${SO_FAR} |all )?(?:done|finish(?:ed)?)(?: with)?|finish) packing${ALL_OF_IT}${ALREADY},?(?: (?:and|but|then|just))* (?:leave|leaving|keep|keeping) (?:out ([^.;!?\\n]+?)|([^.;!?\\n]+?) out)(?=\\s*(?:[.;!\\n]|$))`,
+  "gi",
+);
+
 /** "I'm done packing" in the words that both readers know. */
 export const asAllPacked = (text: string) =>
   text.replace(ONE_SENTENCE, (one) =>
     NOT_YET.test(one)
       ? one
       : one
+          .replace(
+            BUT_LEAVE,
+            (_, before: string, last?: string, first?: string) =>
+              `${before}everything is packed except ${last ?? first}`,
+          )
           .replace(IS_DONE, "$1everything is packed")
           .replace(BAG_IS_DONE, "$1$2 is packed"),
   );

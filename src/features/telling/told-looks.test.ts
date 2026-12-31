@@ -5,6 +5,7 @@ import type { Facts } from "./facts";
 import { dressed, facts, look, PLANS, THINGS, thing } from "./test-trip";
 import { answerFor, savedWords, wordsFor } from "./words";
 import { workOut } from "./work-out";
+import { asDressed } from "./worn-words";
 
 const hear = (text: string, more: Partial<Facts> = {}) => {
   const all = facts({ ...dressed(), ...more });
@@ -70,6 +71,37 @@ describe("putting a look together", () => {
       "Red dress | Ann’s new outfit for Dinner, Sat, Mar 6",
       "  Red dress / Black dress / New: Dress?",
     ]);
+  });
+
+  it.each([
+    "Getting dressed for dinner Saturday, red dress, tights and a clutch",
+    "Okay getting dressed for dinner Saturday the red dress and tights and a clutch",
+    "Getting ready for dinner Saturday, red dress, tights and a clutch",
+  ])("hears what is worn after getting dressed: %s", (text) => {
+    const [first, ...others] = rows(text);
+    expect(first).toMatch(
+      /^Red dress, Tights, and Clutch \| Ann’s new outfit for Dinner, Sat, Mar 6/,
+    );
+    expect(others).toEqual([]);
+  });
+
+  it("leaves getting dressed alone where it is a plan", () => {
+    for (const text of [
+      "Getting dressed for dinner Saturday",
+      "Getting dressed for dinner at 5, red dress",
+      "Getting dressed for the show, tickets and cash",
+    ]) {
+      expect(asDressed(text)).toBe(text);
+    }
+    const text = "Get ready for dinner in the red dress";
+    expect(asDressed(text)).toBe(text);
+  });
+
+  it("says which pair each answer means, for an outfit she has", () => {
+    const text = "For dinner Friday the green dress and the boots";
+    expect(rows(text)[1]).toBe(
+      "  Change the outfit you have, with Black boots / Change the outfit you have, with Snow boots / Change the outfit you have, with new Boots / Make another outfit?",
+    );
   });
 
   it("dresses for a meal that is no plan that day", () => {

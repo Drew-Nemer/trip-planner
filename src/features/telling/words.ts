@@ -268,7 +268,22 @@ function answerForLook(step: Dressing, among: Step[]): string {
     const what = step.look
       ? "Change the outfit you have"
       : "Make another outfit";
-    return isElsewhere ? `${what} for ${to(step)}` : what;
+    // "The boots" may be two pairs as well: then each answer says which.
+    const alike = others.filter(
+      (one) => one.look?.id === step.look?.id && to(one) === to(step),
+    );
+    const isOff = (one: Dressing, name: string) =>
+      one.off.some((piece) => piece.name === name);
+    const kept = alike
+      .flatMap(({ off }) => off.map(({ name }) => name))
+      .filter((name, at, all) => all.indexOf(name) === at)
+      .filter((name) => step.look && !isOff(step, name));
+    const added = pieces.map(({ name, says }) =>
+      says === name ? name : `new ${name}`,
+    );
+    const names = alike.length > 1 ? [...kept, ...added] : [];
+    const which = names.length > 0 && `with ${list.format(names)}`;
+    return joined([isElsewhere ? `${what} for ${to(step)}` : what, which]);
   }
   const words = [
     list.format(pieces.map(({ says }) => says)),

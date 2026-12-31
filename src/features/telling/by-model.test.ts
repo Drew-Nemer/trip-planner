@@ -789,6 +789,17 @@ describe("what a model likes to take wrong", () => {
     expect(workOut(meant ?? [], facts()).heard).toHaveLength(1);
   });
 
+  it("tells what is worn after getting dressed as it is", async () => {
+    const model = answering({ items: [] });
+    await readByModel(
+      "Getting dressed for dinner, green dress and a clutch",
+      facts(),
+      model,
+    );
+    const sent = JSON.stringify(model.doGenerateCalls[0].prompt);
+    expect(sent).toContain("wearing green dress, a clutch for dinner");
+  });
+
   it("never ticks what is named after an except", async () => {
     const umbrella = { do: "packed", what: "umbrella" };
     expect(
