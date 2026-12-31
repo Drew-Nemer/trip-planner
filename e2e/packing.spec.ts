@@ -155,10 +155,17 @@ test("a newer version lets Undo go first, then says so again", async ({
   await eve.tap(jacket);
   await expect(notice(page, "Packed Ski jacket in Carry-on")).toBeVisible();
   await expect(newer).toBeHidden();
+  // On an iPhone a tapped button doesn't get the focus. What it lies in does.
+  await page.evaluate(() =>
+    addEventListener("mousedown", (tap) => {
+      tap.preventDefault();
+      const spot = tap.target as HTMLElement;
+      spot.closest<HTMLElement>("[tabindex]")?.focus();
+    }),
+  );
   await eve.tap("Undo");
   await expect(notice(page, "Put back")).toBeVisible();
-  // A mouse that rests on a notice keeps it.
-  await page.mouse.move(1, 1);
+  await expect(notice(page, "Put back")).toBeHidden();
   await expect(newer).toBeVisible();
   expect(eve.faults).toEqual([]);
 });

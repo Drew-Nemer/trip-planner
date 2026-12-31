@@ -190,6 +190,43 @@ function useKeepsPlace(button: RefObject<HTMLButtonElement | null>) {
   }, [button]);
 }
 
+/** Whether someone is at its buttons: with the keyboard, or a mouse on them. */
+function isAtHand({ action, more }: ToastItem) {
+  if (!action && !more) return false;
+  const notice = document.querySelector("[data-notice]");
+  if (isByKeys && notice?.contains(document.activeElement)) return true;
+  // A phone says of what was tapped last that something is still over it.
+  const hasMouse = window.matchMedia("(hover: hover)").matches;
+  return hasMouse && notice?.matches(":hover") === true;
+}
+
+/**
+ * Lets it go when its time is up. Radix would do that, but stops the clock
+ * while the focus is on its list. A tap on Undo puts it there, and on an
+ * iPhone a tap elsewhere doesn't take it away: "Put back" stayed for good.
+ */
+function useGoes(item: ToastItem) {
+  useEffect(() => {
+    if (item.isWaiting) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(go, item.duration);
+    };
+    const go = () => {
+      if (document.hidden || isAtHand(item)) wait();
+      else dismissToast(item.id);
+    };
+    wait();
+    // Whoever comes back from another app gets the whole time to read it.
+    document.addEventListener("visibilitychange", wait);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wait);
+    };
+  }, [item]);
+}
+
 function Strip({ item, side }: { item: ToastItem; side: Side }) {
   const undo = useRef<HTMLButtonElement>(null);
   const [isNew, setNew] = useState(true);
@@ -197,6 +234,7 @@ function Strip({ item, side }: { item: ToastItem; side: Side }) {
     const timer = setTimeout(() => setNew(false), IGNORES_MS);
     return () => clearTimeout(timer);
   }, []);
+  useGoes(item);
   useLeftBehind(item.id);
   useWhileAway();
   useKeepsPlace(undo);
@@ -207,11 +245,7 @@ function Strip({ item, side }: { item: ToastItem; side: Side }) {
         ref={isUndo ? undo : undefined}
         type="button"
         className="press min-h-11 shrink-0 cursor-pointer rounded-full bg-background/15 px-4 font-semibold hover:bg-background/25"
-        onClick={({ currentTarget }) => {
-          // Else the focus moves on to the list, and holds up what is said next.
-          if (!isByKeys) currentTarget.blur();
-          onClick();
-        }}
+        onClick={() => void onClick()}
       >
         {label}
       </button>
@@ -221,7 +255,8 @@ function Strip({ item, side }: { item: ToastItem; side: Side }) {
   return (
     <Toast.Root
       data-notice
-      duration={item.isWaiting ? Number.POSITIVE_INFINITY : item.duration}
+      // It goes by itself: see `useGoes`.
+      duration={Number.POSITIVE_INFINITY}
       type={item.tone === "problem" ? "foreground" : "background"}
       onOpenChange={(open) => {
         if (!open) dismissToast(item.id);
