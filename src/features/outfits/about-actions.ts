@@ -9,6 +9,8 @@ import type {
 } from "@/lib/database.types";
 import { addOnce, db, unwrap, unwrapRow } from "@/lib/db";
 import { id } from "@/lib/forms";
+import type { PutBack } from "@/lib/stays";
+import { takenOut } from "./both-notes";
 import { type Choices, joinChoices, MAX_CHOICES } from "./choices";
 import { inDay } from "./in-day";
 import { changeChoices } from "./save-choices";
@@ -191,7 +193,13 @@ export async function bringBackLook(spaceKey: string, look: WholeLook) {
 
 /** Everything that joining two looks changed. */
 type Joined = {
-  into: { id: string; choices: Choices; notes: string | null };
+  into: {
+    id: string;
+    choices: Choices;
+    notes: string | null;
+    /** The note once both were in it. */
+    joined?: string | null;
+  };
   /** The plans it was not worn for before. */
   plans: string[];
   gone: WholeLook;
@@ -230,18 +238,25 @@ export async function joinLook(
         .insert(plans.map((plan) => ({ ...plan, outfit_id: into.outfit.id }))),
     );
   }
+  let joined = into.outfit.notes;
   if (gone.outfit.notes) {
     const notes = [into.outfit.notes, gone.outfit.notes]
       .filter(Boolean)
       .join("\n")
       .slice(0, 2000);
+    joined = notes;
     unwrap(
       await client.from("outfits").update({ notes }).eq("id", into.outfit.id),
     );
   }
   unwrap(await client.from("outfits").delete().eq("id", gone.outfit.id));
   return {
-    into: { id: into.outfit.id, choices: before, notes: into.outfit.notes },
+    into: {
+      id: into.outfit.id,
+      choices: before,
+      notes: into.outfit.notes,
+      joined,
+    },
     plans: plans.map((plan) => plan.activity_id),
     gone,
   };
@@ -251,15 +266,24 @@ export async function joinLook(
 export async function takeApart(
   spaceKey: string,
   { into, plans, gone }: Joined,
-) {
+): Promise<PutBack> {
   const client = db(spaceKey);
   await changeChoices(client, id.parse(into.id), () => into.choices);
-  unwrap(
-    await client
-      .from("outfits")
-      .update({ notes: into.notes })
-      .eq("id", into.id),
+  const { notes } = unwrapRow(
+    await client.from("outfits").select("notes").eq("id", into.id).single(),
   );
+  // An app from before doesn't say what the note was: then it is put back.
+  const { joined = notes } = into;
+  // What someone wrote in it since stays. Null: it can't be told apart.
+  const back = takenOut(into.notes ?? "", joined ?? "", notes ?? "");
+  if (back !== null) {
+    unwrap(
+      await client
+        .from("outfits")
+        .update({ notes: back || null })
+        .eq("id", into.id),
+    );
+  }
   if (plans.length > 0) {
     unwrap(
       await client
@@ -270,4 +294,10 @@ export async function takeApart(
     );
   }
   await insertWhole(client, gone);
+  return {
+    stays:
+      back === null
+        ? "Two outfits again. The note has changed since, so it stays as it is now"
+        : null,
+  };
 }

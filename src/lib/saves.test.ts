@@ -780,6 +780,76 @@ describe("two people editing at once", () => {
   });
 });
 
+describe("Undo after somebody else changed it", () => {
+  const stop = { id: LUNCH, trip_id: TRIP, place: "Oslo" };
+  const days = { start_date: "2027-01-01", end_date: "2027-01-05" };
+  const longer = {
+    was: { start_date: "2027-01-01", end_date: "2027-01-03" },
+    is: days,
+  };
+  const change = {
+    id: LUNCH,
+    was: { place: "Oslo", arrive_on: "2027-01-02" },
+    is: { place: "Oslo", arrive_on: "2027-01-05" },
+  };
+
+  it.each([
+    ["puts a stop back", "Oslo", "2027-01-05", "2027-01-02", null],
+    ["is done when it was undone", "Oslo", "2027-01-02", "2027-01-02", null],
+    [
+      "leaves a stop they changed, and says so",
+      "Bergen",
+      "2027-01-05",
+      "2027-01-05",
+      "The stop has changed since, so it stays as it is now",
+    ],
+  ])("%s", async (_, place, arrive_on, then, stays) => {
+    const row: Record<string, unknown> = { ...stop, place, arrive_on };
+    const asked = fakeApi((one) => {
+      if (!one.did.endsWith(" stops")) return [];
+      const fits = [...one.where].every(
+        ([field, want]) => field === "select" || want === `eq.${row[field]}`,
+      );
+      if (!fits) return [];
+      return [Object.assign(row, one.body)];
+    });
+    const { undoStop } = await import("@/features/stops/actions");
+    expect(await undoStop("key", TRIP, { longer, stop: change })).toEqual({
+      stays,
+    });
+    expect(row).toMatchObject({ place, arrive_on: then });
+    const trips = asked.filter(({ did }) => did === "PATCH trips");
+    expect(trips).toHaveLength(stays ? 0 : 1);
+  });
+
+  it.each([
+    ["Low bun\nRed lip", "Low bun", null],
+    ["Low bun\nRed lip\nBring pins", "Low bun\nBring pins", null],
+    ["Braid", "Braid", expect.stringContaining("has changed since")],
+  ])("takes two looks apart, their note being %j", async (now, then, stays) => {
+    const row = { id: LOOK, notes: now, choice_count: 2, chosen: null };
+    fakeApi((one) => {
+      if (one.did === "PATCH outfits") Object.assign(row, one.body);
+      return one.did.endsWith(" outfits") ? [{ ...row }] : [];
+    });
+    const { takeApart } = await import("@/features/outfits/about-actions");
+    const gone = { outfit: { ...row, id: COAT }, items: [], plans: [] };
+    const choices = { count: 1, chosen: null, pieces: [] };
+    const did = await takeApart("key", {
+      into: {
+        id: LOOK,
+        choices,
+        notes: "Low bun",
+        joined: "Low bun\nRed lip",
+      },
+      plans: [],
+      gone: gone as never,
+    });
+    expect(did).toEqual({ stays });
+    expect(row.notes).toBe(then);
+  });
+});
+
 describe("a change to what the other phone just deleted", () => {
   const changes: [string, () => Promise<unknown>][] = [
     [
