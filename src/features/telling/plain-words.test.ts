@@ -255,6 +255,53 @@ describe("done packing but for the morning", () => {
   });
 });
 
+describe("all but one thing, said with a bar", () => {
+  it.each([
+    "Everything's packed bar the hair dryer",
+    "Everything is packed, bar my hair dryer",
+    "Everything bar the hair dryer is packed",
+    "I'm done packing bar the hair dryer",
+    "I've packed everything bar hair dryer",
+    "All packed up bar the hair dryer",
+    "Everything's packed. Bar the hair dryer",
+    "Everything is packed barring the hair dryer",
+  ])("ticks the rest and not that: %s", (text) => {
+    const [first, ...others] = rows(text);
+    expect(first).toMatch(/ \| Packed, without Hair dryer$/);
+    expect(others).toEqual([]);
+  });
+
+  it("is what the model reads too, and she sees her own words", async () => {
+    const text = "Everything's packed bar the hair dryer";
+    const { plain, turns } = inPlainWords(text);
+    expect(plain).toBe("Everything's packed except the hair dryer");
+    expect(inHerWords([{ said: plain }], turns)).toEqual([{ said: text }]);
+    const { rows: read } = await answered(
+      text,
+      {
+        said: "everything's packed",
+        may: [{ do: "packed", what: "everything" }],
+      },
+      { said: "the hair dryer", may: [{ do: "packed", what: "hair dryer" }] },
+    );
+    expect(read).toHaveLength(1);
+    expect(read[0]).toMatch(/ \| Packed, without Hair dryer$/);
+  });
+
+  it.each([
+    "Everything is packed bar tonight at 8",
+    "We're all packed bar at 9 with Sam",
+    "Done packing bar crawl on Saturday",
+    "All packed bar and dinner Saturday",
+    "Drinks at the hotel bar the night we get there",
+    "Everything for the bar the kids like",
+    "Pack the bar soap",
+    "Tiki bar my treat Saturday",
+  ])("is a bar otherwise: %s", (text) => {
+    expect(inPlainWords(text).plain).not.toMatch(/except/i);
+  });
+});
+
 describe("what is left out and was ticked before", () => {
   const OFF = "Night cream | Not packed";
   const ALL = /^(?!.*Night cream.*\| Packed).* \| Packed, without Night cream$/;
