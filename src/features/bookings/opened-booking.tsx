@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Camera, Check, Phone, X } from "lucide-react";
+import { ArrowUpRight, Check, Phone, X } from "lucide-react";
 import {
   type CSSProperties,
   type ReactNode,
@@ -11,14 +11,13 @@ import {
 import { saved } from "@/components/save-failed";
 import type { Now } from "@/components/use-now";
 import { setEntryReady } from "@/features/itinerary/actions";
-import { usePhoto } from "@/features/photos/use-photo";
 import { lightAt, sceneFiles } from "@/features/pictures/scene-files";
 import type { Activity } from "@/lib/database.types";
 import { BookingNumber } from "./booking-number";
 import type { Ticket } from "./booking-ticket";
 import { openedFacts } from "./opened-facts";
 import { PlanStand } from "./plan-stand";
-import { AddPicture, TicketPicture } from "./ticket-code";
+import { TicketPicture } from "./ticket-code";
 import { bookingName, momentLine, placeLine } from "./ticket-facts";
 
 /** Bites out of both sides where the ticket tears, on one of its halves. */
@@ -57,7 +56,6 @@ export function OpenedBooking({
 }) {
   const { plan, picture, who, directions } = ticket;
   const code = plan.confirmation?.trim();
-  const own = usePhoto(spaceKey, plan.id, picture, "ticket");
   const top = useRef<HTMLElement>(null);
 
   // Whoever has the page read aloud, or uses it by keyboard, starts at the
@@ -95,10 +93,10 @@ export function OpenedBooking({
         </div>
       </div>
       <div className="bg-[#fdf6e6]" style={torn("100%")}>
-        {own.shown ? (
+        {picture ? (
           // A scanner reads it from here, so it is as large as it goes.
           <div className="flex justify-center bg-white px-4.5 pt-16 pb-4">
-            <TicketPicture src={own.shown} busy={own.busy} />
+            <TicketPicture src={picture} />
           </div>
         ) : (
           <Scenery ticket={ticket} />
@@ -158,7 +156,7 @@ export function OpenedBooking({
               <BookingNumber code={code} />
             </li>
           ) : (
-            !own.shown && (
+            !picture && (
               <li>
                 <button
                   type="button"
@@ -173,26 +171,6 @@ export function OpenedBooking({
           <Facts plan={plan} who={who} now={now} spaceKey={spaceKey} />
           <OpenTheBooking url={plan.url} />
         </ul>
-        <div className={`flex ${SMALL}`}>
-          {own.shown ? (
-            <button
-              type="button"
-              disabled={own.busy}
-              className="flex min-h-11 cursor-pointer items-center gap-2 text-[15px] font-bold"
-              onClick={own.takeOff}
-            >
-              <Camera className="size-4.5" aria-hidden />
-              Take the picture off
-            </button>
-          ) : (
-            <AddPicture busy={own.busy} onPick={own.add} />
-          )}
-        </div>
-        {own.problem && (
-          <p role="alert" className="pb-2 text-sm text-destructive">
-            {own.problem}
-          </p>
-        )}
       </div>
     </article>
   );

@@ -7,6 +7,9 @@ import {
   landsOn,
   leanToward,
   moveRow,
+  pageGoes,
+  pageSwipeDone,
+  pageSwipeStart,
   placeForSlot,
   placeOf,
   pullDecision,
@@ -149,6 +152,52 @@ describe("swiping a row", () => {
   it("finishes on a quick flick, but not a twitch", () => {
     expect(swipeDone(60, 300, 80)).toBe(true);
     expect(swipeDone(20, 300, 20)).toBe(false);
+  });
+});
+
+describe("swiping a whole page", () => {
+  it("waits while it could still be a tap", () => {
+    expect(pageSwipeStart(6, 4, false)).toBe("wait");
+  });
+
+  it("starts when a finger goes clearly sideways, either way", () => {
+    expect(pageSwipeStart(-14, 3, false)).toBe("swipe");
+    expect(pageSwipeStart(14, -3, false)).toBe("swipe");
+  });
+
+  it("leaves the page to scroll when it goes up, down or slantwise", () => {
+    expect(pageSwipeStart(2, 20, false)).toBe("scroll");
+    expect(pageSwipeStart(-14, 12, false)).toBe("scroll");
+  });
+
+  it("never starts with something in the hand", () => {
+    expect(pageSwipeStart(-30, 1, true)).toBe("scroll");
+  });
+
+  it("follows the finger, but gives only a little with nothing there", () => {
+    expect(pageGoes(-150, 390, true)).toBe(-150);
+    expect(pageGoes(500, 390, true)).toBe(390);
+    expect(pageGoes(40, 390, false)).toBeGreaterThan(5);
+    expect(pageGoes(-390, 390, false)).toBeGreaterThan(-44);
+  });
+
+  const letGo = (dx: number, speed = 0, most = dx) =>
+    pageSwipeDone({ dx, most, speed }, 390);
+
+  it("turns after a third of the screen, however slowly", () => {
+    expect(letGo(-130)).toBe(true);
+    expect(letGo(130)).toBe(true);
+    expect(letGo(-100)).toBe(false);
+  });
+
+  it("turns after a flick, but not after a twitch", () => {
+    expect(letGo(-70, -0.8)).toBe(true);
+    expect(letGo(-40, -1.5)).toBe(false);
+  });
+
+  it("stays when the finger was on its way back", () => {
+    expect(letGo(-200, 0.5)).toBe(false);
+    expect(letGo(-200, 0, -260)).toBe(false);
   });
 });
 

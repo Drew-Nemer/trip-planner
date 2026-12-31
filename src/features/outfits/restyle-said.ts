@@ -40,6 +40,17 @@ const NEXT_CHANGE = /^(.+?)\s+to\s+(.+)$/i;
 /** "The uggs instead of the boots", and no "make it black instead of blue". */
 const INSTEAD_OF =
   /^(?!(?:make|turn|change|paint|take|remove)\s)(.+?)\s+instead\s+of\s+(.+?)(?:\s+please)?[\s.!?]*$/i;
+/** "Swap the boots and the uggs", with nothing more to it. */
+const ONE = `${THE}\\s+(?:(?!\\b(?:and|for|to|with)\\b).)+`;
+const SWAP_TWO = new RegExp(
+  `^((?:swap|switch|exchange|trade)\\s+(?:out\\s+)?)(${ONE}?)\\s+(?:and|with)\\s+(${ONE})$`,
+  "i",
+);
+/** "Swap the boots", and not for what. */
+const SWAP_ONE = new RegExp(
+  `^(?:swap|switch|replace|exchange|trade)\\s+(?:out\\s+)?(${PIECE})$`,
+  "i",
+);
 /** The outfit is for dinner already. */
 const FOR_WHEN = /\s+(?:for|at|on|tonight|tomorrow)\b.*$/i;
 const TAKES_OFF = /^take\s+off\s+(.+)$|^take\s+(.+?)\s+off$|^remove\s+(.+)$/i;
@@ -195,6 +206,23 @@ function restyle(
     : notThere(said);
 }
 
+/** Two of hers to swap, with the one she has on first, as it is said mostly. */
+function inOrder(said: string, closet: Closet): string {
+  const [, swap, one, two] =
+    said.replace(AFTER, "").replace(AFTER, "").match(SWAP_TWO) ?? [];
+  if (!swap || ![one, two].every((what) => called(what, closet)[0])) {
+    return said;
+  }
+  const [first, second] = [one, two].map(
+    (what) => called(what, { ...closet, closet: [] })[0],
+  );
+  // With both on her there is nothing to swap, so it is asked for what.
+  if (first && second && first.id !== second.id) return `${swap}${one}`;
+  return second && !first
+    ? `${swap}${two} for ${one}`
+    : `${swap}${one} for ${two}`;
+}
+
 /**
  * What changes, or why it can't. Null when the words say nothing of the kind
  * and name a new piece.
@@ -209,7 +237,7 @@ export function restyleSaid(text: string, closet: Closet): Said | null {
   let verb = "change";
   /** "The jeans" of "make the jeans and the boots black". */
   let named: string[] = [];
-  const parts = text.trim().replace(FILLERS, "").split(NEXT);
+  const parts = inOrder(text.trim().replace(FILLERS, ""), closet).split(NEXT);
   for (const [at, part] of parts.entries()) {
     const said = part
       .replace(FILLERS, "")
@@ -247,6 +275,11 @@ export function restyleSaid(text: string, closet: Closet): Said | null {
       if (!other) return at === 1 ? null : byItself;
       on.set(other.id, other);
       continue;
+    }
+    const [, alone] = said.match(SWAP_ONE) ?? [];
+    if (alone) {
+      const what = withoutThe(alone);
+      return { why: `${NOT_YET} Say what goes on instead of “${what}”.` };
     }
     const [, ...taken] = said.match(TAKES_OFF) ?? [];
     const looks = said.match(MAKE);

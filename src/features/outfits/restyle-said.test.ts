@@ -135,6 +135,10 @@ describe("restyleSaid", () => {
       `${BLACK}, off Brown boots, on Uggs`,
     ],
     ["change the boots to the uggs for dinner", "off Brown boots, on Uggs"],
+    // The one she has on makes room, whichever is said first.
+    ["swap the boots and the uggs", "off Brown boots, on Uggs"],
+    ["swap the uggs and the boots", "off Brown boots, on Uggs"],
+    ["switch the uggs with my boots please", "off Brown boots, on Uggs"],
     [
       "take off the jacket and change the boots to the uggs",
       "off Red ski jacket, off Brown boots, on Uggs",
@@ -202,6 +206,11 @@ describe("restyleSaid", () => {
     "make the jacket for dinner",
     "make the whole outfit black",
     "take off the dress",
+    "swap the boots",
+    "switch out the boots please",
+    "swap the boots and the kimono",
+    // Both are on her.
+    "swap the jeans and the boots",
     "make the jeans black with white boots",
     "make the jeans black and add a red scarf",
   ])("“%s” says why, and neither changes nor adds a thing", (said) => {

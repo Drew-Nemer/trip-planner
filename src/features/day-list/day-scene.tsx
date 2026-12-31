@@ -613,6 +613,7 @@ export function DayScene({
   firstSteps,
   weather,
   above,
+  deleted,
   below,
   night,
   late,
@@ -630,6 +631,8 @@ export function DayScene({
   weather: string | null;
   /** Under the day's name, such as the stops of the trip or a new town. */
   above?: ReactNode;
+  /** What was deleted from this day, after its last plan. */
+  deleted?: ReactNode;
   /** At the very end of the trip, on the land. */
   below?: ReactNode;
   /** The place they sleep in that night. */
@@ -657,6 +660,7 @@ export function DayScene({
       first={first}
       firstSteps={firstSteps}
       above={above}
+      deleted={deleted}
       night={night}
       late={late}
       nowOnServer={nowOnServer}

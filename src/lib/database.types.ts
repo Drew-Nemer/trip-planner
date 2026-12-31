@@ -434,6 +434,18 @@ export type PlanPhoto = {
   left_at: string | null;
 };
 
+/** A plan that was deleted, and everything it needs to come back. */
+export type DeletedPlan = {
+  /** The id the plan had, and gets again. */
+  id: string;
+  space_id: string;
+  trip_id: string;
+  plan: Omit<Activity, "space_id">;
+  /** The outfits that were picked for it. */
+  outfits: string[];
+  deleted_at: string;
+};
+
 /** Columns the database fills in when an insert leaves them out. */
 type Table<Row, Defaulted extends keyof Row> = {
   Row: Row;
@@ -624,6 +636,7 @@ export type Database = {
         PlanPhoto,
         "kind" | "source" | "changed_at" | "left_at"
       >;
+      deleted_plans: Table<DeletedPlan, "outfits" | "deleted_at">;
       push_devices: Table<
         PushDevice,
         | Generated

@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useSwipeSections } from "@/components/kit/motion";
 import { useNow } from "@/components/use-now";
 import { isAtEnd, shownPart } from "@/features/navigation/shown-part";
 import { besideDay, TitleStrip } from "@/features/navigation/title-strip";
@@ -36,7 +37,8 @@ const dayAtLine = (days: ListedDay[]) =>
 
 /**
  * The strip above the day list. It names the day being read, changes as the
- * list is scrolled, and goes to the day before or after with a tap.
+ * list is scrolled, and goes to the day before or after with a tap, or with a
+ * swipe across the days.
  */
 export function DayStrip({
   menu,
@@ -104,6 +106,7 @@ export function DayStrip({
       }
     );
   };
+  useSwipeSections(() => days.flatMap(({ day }) => sectionOf(day) ?? []), at);
   const date = day === today ? "Today" : formatMonthDay(day);
   return (
     <TitleStrip

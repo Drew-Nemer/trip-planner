@@ -203,13 +203,22 @@ describe("things", () => {
     [
       "put the boots in the carry-on",
       [
-        "Black boots to Carry-on | Snow boots to Carry-on | pack Boots, ann, Carry-on",
+        "Black boots to Carry-on | Snow boots to Carry-on | Black boots + Snow boots to Carry-on | pack Boots, ann, Carry-on",
       ],
     ],
     ["I packed the red dress", ["in Red dress"]],
     [
       "I packed my boots",
       ["in Black boots | in Snow boots | in Black boots + Snow boots"],
+    ],
+    // Still asked: "but not the snow boots" may have got lost on the way.
+    [
+      "Both boots are packed",
+      ["in Black boots + Snow boots | in Black boots | in Snow boots"],
+    ],
+    [
+      "I packed all of my boots",
+      ["in Black boots + Snow boots | in Black boots | in Snow boots"],
     ],
     ["I packed the swimsuit", ["? Packed already."]],
     [

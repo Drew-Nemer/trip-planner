@@ -119,16 +119,18 @@ export function Sheet({
 }
 
 /**
- * The panel itself. With `usePanel` it keeps what was typed when it closes.
- * Without it, it is open for as long as it is rendered, for a screen where
- * many things open the same panel, so none of them has to hold it. That one
- * cannot keep anything, so with something typed and not saved, a tap beside
- * it, Escape or the cross asks first.
+ * The panel itself. It stands on a phone's keyboard while that is up, so what
+ * is typed in and the button that saves stay in sight.
+ *
+ * With `usePanel` it keeps what was typed when it closes. Without it, it is
+ * open for as long as it is rendered, for a screen where many things open the
+ * same panel, so none of them has to hold it. That one cannot keep anything,
+ * so with something typed and not saved, a tap beside it, Escape or the cross
+ * asks first.
  */
 export function SheetPanel({
   title,
   isOpen,
-  staysOnKeys = false,
   isLong = false,
   onClose,
   children,
@@ -136,11 +138,6 @@ export function SheetPanel({
   title: string;
   /** Goes on for several screens, so its title and cross stay in sight. */
   isLong?: boolean;
-  /**
-   * For a panel to type in whose height changes while someone types: it
-   * stands on a phone's keyboard instead of behind it.
-   */
-  staysOnKeys?: boolean;
   /** From `usePanel`: out of sight while false, with everything in it kept. */
   isOpen?: boolean;
   /** Told whether something typed is waiting in it to be saved. */
@@ -148,8 +145,8 @@ export function SheetPanel({
   children: ReactNode;
 }) {
   const dialog = useModal(isOpen);
-  useAboveKeyboard(dialog, staysOnKeys && isOpen !== false);
-  useFieldInSight(dialog, staysOnKeys && isOpen !== false);
+  useAboveKeyboard(dialog, isOpen !== false);
+  useFieldInSight(dialog, isOpen !== false);
   const keys = useKeysFirst();
   const name = useId();
   const waits = useRef(false);
@@ -180,7 +177,7 @@ export function SheetPanel({
       ref={dialog}
       aria-labelledby={name}
       className="sheet text-left"
-      data-stays-on-keys={staysOnKeys || undefined}
+      data-stays-on-keys
       onClose={(event) => {
         if (!hasClosed(event)) return;
         onClose(waits.current);

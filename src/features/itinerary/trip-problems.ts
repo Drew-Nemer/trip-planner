@@ -338,6 +338,26 @@ export function twoStays(
   );
 }
 
+/** Another place to sleep on a night this stay covers, or null. */
+export function otherStay(
+  stay: Activity,
+  plans: Activity[],
+  apart: (a: Activity, b: Activity) => boolean,
+): Activity | null {
+  if (!isStay(stay) || !isFirm(stay)) return null;
+  const last = addDays(stay.end_day ?? addDays(stay.day, 1), -1);
+  const nights = eachDay(stay.day, last);
+  return (
+    plans.find(
+      (other) =>
+        other.id !== stay.id &&
+        isFirm(other) &&
+        !other.on_shelf &&
+        twoStays([stay, other], nights, apart).length > 0,
+    ) ?? null
+  );
+}
+
 /** Nobody books a night at a friend's, or at home. */
 const WITH_SOMEONE =
   /\b(?:friends?|family|parents|mom|mum|dad|brother|sister|aunt|uncle|cousins?|grand(?:ma|pa|parents)|home)\b|['’]s? (?:house|place|apartment|couch|condo)\b/i;

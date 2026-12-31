@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { settleTaps, watchTaps } from "./double-tap";
+import { forgetTap, settleTaps, watchTaps } from "./double-tap";
 
 describe("a double tap", () => {
   const location = { pathname: "/board" };
@@ -51,6 +51,18 @@ describe("a double tap", () => {
     settleTaps();
     now += 100;
     expect(tap(100, 380)).toBe(true);
+  });
+
+  it("is over once a pull has closed the panel, and counts once after it", () => {
+    tap(100, 300);
+    now += 5000;
+    forgetTap();
+    settleTaps();
+    now += 100;
+    expect(tap(100, 300)).toBe(true);
+    settleTaps();
+    now += 100;
+    expect(tap(100, 300)).toBe(false);
   });
 
   it("doesn't press anything on the page it led to", () => {

@@ -52,6 +52,8 @@ const NAMES = [
   "Undo",
   "One day",
   "Delete",
+  "Deleted",
+  "Bring back",
   "Each of us",
   "Pick several things",
   "Move to…",

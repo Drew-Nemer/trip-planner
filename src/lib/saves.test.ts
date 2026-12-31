@@ -4,6 +4,7 @@ import { type Asked, fakeApi } from "./fake-api";
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({
   refresh: () => {},
+  io: async () => {},
   cacheLife: () => {},
   cacheTag: () => {},
 }));
@@ -126,6 +127,110 @@ describe("Undo of a deleted plan", () => {
     });
     fakeApi(rows({ "POST activities": broken }));
     await expect(restorePlan("key", removed)).rejects.toThrow("no room");
+  });
+});
+
+describe("a deleted plan", () => {
+  const { space_id: _, ...gone } = plan;
+  const looks = { "GET outfit_activities": [{ outfit_id: LOOK }] };
+
+  it("is written down with its outfits before it is deleted", async () => {
+    const asked = fakeApi(rows(looks));
+    const { removePlan } = await import("@/features/itinerary/actions");
+    expect(await removePlan("key", DINNER)).toEqual({
+      plan: gone,
+      outfits: [LOOK],
+    });
+    expect(writes(asked).map(({ did }) => did)).toEqual([
+      "POST deleted_plans",
+      "DELETE activities",
+    ]);
+    expect(writes(asked)[0].body).toEqual({
+      id: DINNER,
+      space_id: SPACE,
+      trip_id: TRIP,
+      plan: gone,
+      outfits: [LOOK],
+      deleted_at: "now",
+    });
+  });
+
+  it("is deleted all the same when it can't be written down", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const asked = fakeApi(rows({ "POST deleted_plans": broken }));
+    const { removePlan } = await import("@/features/itinerary/actions");
+    expect(await removePlan("key", DINNER)).toMatchObject({ plan: gone });
+    expect(writes(asked).at(-1)?.did).toBe("DELETE activities");
+    expect(said).toHaveBeenCalledOnce();
+    said.mockRestore();
+  });
+
+  it("isn't written down when it had only just been added", async () => {
+    const asked = fakeApi(rows());
+    const { deleteActivity } = await import("@/features/itinerary/actions");
+    await deleteActivity("key", DINNER);
+    expect(writes(asked).map(({ did }) => did)).toEqual(["DELETE activities"]);
+  });
+
+  it("comes back from the end of its day with its outfits", async () => {
+    const asked = fakeApi(
+      rows({
+        "GET deleted_plans": [{ plan: gone, outfits: [LOOK] }],
+        "GET outfits": [{ id: LOOK }],
+      }),
+    );
+    const { bringBackPlan } = await import("@/features/itinerary/actions");
+    await bringBackPlan("key", DINNER);
+    expect(writes(asked).map(({ did }) => did)).toEqual([
+      "POST activities",
+      "POST outfit_activities",
+    ]);
+    expect(writes(asked)[0].body).toMatchObject({
+      id: DINNER,
+      notes: "Window",
+    });
+  });
+
+  it("shows on its day, unless it is back or was only an idea", async () => {
+    const line = {
+      id: LUNCH,
+      title: "Lunch",
+      day: "2027-01-02",
+      start_time: null,
+      place_at: 540,
+      on_shelf: false,
+    };
+    const asked = fakeApi(
+      rows({
+        "GET deleted_plans": [
+          line,
+          { ...line, id: DINNER },
+          { ...line, id: COAT, on_shelf: true },
+        ],
+      }),
+    );
+    const { listDeletedPlans } = await import(
+      "@/features/itinerary/deleted-plans"
+    );
+    expect([...(await listDeletedPlans("key", TRIP))]).toEqual([
+      [
+        "2027-01-02",
+        [{ id: LUNCH, title: "Lunch", start_time: null, part: "Morning" }],
+      ],
+    ]);
+    const since = asked[0].where.get("deleted_at")?.replace("gte.", "") ?? "";
+    const days = (Date.now() - Date.parse(since)) / 86_400_000;
+    expect(Math.round(days)).toBe(30);
+  });
+
+  it("leaves the days as they are when the list can't be read", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    fakeApi(rows({ "GET deleted_plans": broken }));
+    const { listDeletedPlans } = await import(
+      "@/features/itinerary/deleted-plans"
+    );
+    expect((await listDeletedPlans("key", TRIP)).size).toBe(0);
+    said.mockRestore();
   });
 });
 
