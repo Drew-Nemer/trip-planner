@@ -371,6 +371,13 @@
        than the phone. */
     overflow-wrap: break-word;
   }
+  /* Our pictures are there to tap. An iPhone offers to share or save one that
+     is held, or lifts it off the page. A photo of her own that she may want to
+     save gets the menu back with `[-webkit-touch-callout:default]`. */
+  img {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+  }
   /* One line weight for every icon, lucide's and the ones drawn for the app.
      A stroke-* class on the icon still wins. */
   :where(.lucide) {
