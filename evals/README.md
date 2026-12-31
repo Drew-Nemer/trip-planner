@@ -82,6 +82,7 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | c66ea54, all 52, two runs | 35 | **51 and 49** | 50 and 48 |
 | 5c62491, all 52, two runs | 35 | **49 and 49** | 47 and 47 |
 | 4f4c04a, all 52, two runs | 35 | **48 and 49** | 47 and 47 |
+| 066cd02, all 52, two runs | 35 | **50 and 51** | 49 and 50 |
 
 The second set, whose sentences nobody had repaired anything for. 80% would be 27
 of 33:
@@ -98,6 +99,7 @@ of 33:
 | c66ea54, two runs | 18 | 28 and 28 | 29 and 29 |
 | 5c62491, two runs | 18 | 28 and 27 | 29 and 27 |
 | 4f4c04a, two runs | 18 | 27 and 29 | 27 and 30 |
+| 066cd02, two runs | 18 | 27 and 29 | 29 and 30 |
 
 The third set, 80% would be 28 of 35:
 
@@ -112,6 +114,7 @@ The third set, 80% would be 28 of 35:
 | c66ea54, two runs | 21 | 29 and 29 | 29 and 29 |
 | 5c62491, two runs | 21 | 30 and 30 | 30 and 30 |
 | 4f4c04a, two runs | 21 | 29 and 31 | 29 and 31 |
+| 066cd02, two runs | 21 | 29 and 29 | 29 and 29 |
 
 The surprises, 80% would be 16 of 20. The same line can also be typed on the
 packing screen, where a line is things to pack:
@@ -128,6 +131,7 @@ packing screen, where a line is things to pack:
 | c66ea54, two runs | 17 | 17 and 18 | 17 and 18 | 18 and 18 |
 | 5c62491, two runs | 17 | 16 and 17 | 16 and 17 | 16 and 17 |
 | 4f4c04a, two runs | 17 | 17 and 17 | 17 and 17 | 17 and 17 |
+| 066cd02, two runs | 17 | 18 and 18 | 18 and 18 | 18 and 18 |
 
 Of 40 things in them, 5 to 7 were lost or turned into something else without a
 word, on the packing screen 8 or 9, with either version. Brands nobody knows were
@@ -147,6 +151,7 @@ The fourth set, 80% would be 25 of 31. In 1d73bb2 nothing of it was built yet:
 | 74e1f58, two runs | 19 | 30 and 27 | 11 and 9 of 11 | 30 and 27 |
 | 5c62491, two runs | 19 | 29 and 27 | 11 and 9 of 11 | 28 and 27 |
 | 4f4c04a, two runs | 19 | 29 and 28 | 10 and 11 of 11 | 29 and 28 |
+| 066cd02, two runs | 19 | 29 and 28 | 11 and 10 of 11 | 29 and 28 |
 
 The two whole weekends (19 and 17 plans) took 4.6 to 8.2 seconds; the app waits 8
 for the AI.
@@ -201,6 +206,13 @@ the hat now and then, 3 times of 34. Nothing got worse in the test about leaving
 something out (0 of 178 tries). "Everything is packed and we leave at eight" is not
 understood: "leave" is taken for a second thought, a rule that c66ea54 has as well.
 Nothing is ticked then.
+
+066cd02 knows when a coach leaves from when it gets in. In 25 new sentences about
+coaches, buses, trains and flights, asked four times each, the two were never
+swapped. But an hour said with "lands", "pulls in", "is due in" or "gets back" is
+often lost without a word, as in 0f35904: the plan is there, the hour isn't. Where no
+place was said, about one journey in five is called "Coach to destination" or the
+like. Nothing left out was ticked, in 195 tries.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
