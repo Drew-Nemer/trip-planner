@@ -290,7 +290,12 @@ describe("changing a look", () => {
       rows("Add a scarf to Friday's outfit", {
         looks: [look("Doc Ponds", [docPonds], [[red]], { locked: true })],
       }),
-    ).toEqual(["? That outfit is locked. Open its lock in Outfits first."]);
+    ).toEqual(["? That outfit is locked. Open its lock, then say it there."]);
+    expect(
+      hear("Add a scarf to Friday's outfit", {
+        looks: [look("Doc Ponds", [docPonds], [[red]], { locked: true })],
+      }).rest,
+    ).toMatchObject([{ locked: "doc-ponds" }]);
     expect(rows("I'm wearing the red dress")).toEqual([
       "? Say what it is for, such as “to dinner on Friday”.",
     ]);

@@ -116,6 +116,8 @@ export type Unread = {
   isSo?: boolean;
   /** It was asked. With `isSo`, `why` is the answer. */
   isQuestion?: boolean;
+  /** The outfit it is about, whose lock has to be opened first. */
+  locked?: string;
 };
 
 export type Told = { heard: Heard[]; rest: Unread[] };
