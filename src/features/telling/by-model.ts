@@ -20,7 +20,7 @@ import { plansCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
 import { asAllPacked, withNoneLeftOut } from "./done-packing";
 import type { Facts } from "./facts";
-import { withItsArrival } from "./gets-in";
+import { withItsArrival, withoutGettingIn } from "./gets-in";
 import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
@@ -302,6 +302,10 @@ const hoursIn = (text: string) =>
  */
 function noteFor(read: Reading, said: string, { around }: Facts): string {
   const note = read.note?.trim() ?? "";
+  // When it gets in stays, whatever else is said there: nothing else has it.
+  const [arrives = ""] = note.match(ARRIVES) ?? [];
+  const beside = note.slice(arrives.length).trim();
+  const told = arrives ? withoutGettingIn(said) : said;
   const kept = [read.what, note, read.newName].filter(Boolean).join(" ");
   const times = [read.startsAt, read.endsAt].flatMap((at) =>
     at ? `at ${at}` : [],
@@ -310,12 +314,13 @@ function noteFor(read: Reading, said: string, { around }: Facts): string {
   const hours = hoursIn(said);
   const isHourLost =
     !TOOK_BACK.test(said) && hours.some((hour) => !known.has(hour));
-  if (!isHourLost && !saysMore(said, kept)) return note;
+  if (!isHourLost && !saysMore(told, kept)) return note;
   const own = withoutFillers(plainTimes(said));
   const words = isHourLost
     ? own
     : (parseQuickActivity(readDay(own, around).rest)?.title ?? own);
-  return notesOf(saysMore(note, words) ? [note, words] : [words]) ?? note;
+  const theirs = saysMore(beside, words) ? [beside, words] : [words];
+  return notesOf(arrives ? [arrives, ...theirs] : theirs) ?? note;
 }
 
 /** What the model answered, as what the rules would have said for it. */
@@ -504,23 +509,34 @@ function withExceptions(items: Item[], text: string): Item[] {
 const FIXED_NAME =
   /^(?:breakfast|lunch|dinner|getting ready(?: for .+)?|packing|sleep|travel home|check[\s-]?(?:in|out)|somewhere to eat)$/i;
 
+/** "We land at 3" is told of a flight, though nobody said the word. */
+const isTheirFlight = (what: string, said: string) =>
+  /^(?:flight|plane)\b/i.test(what.trim()) &&
+  /\b(?:land(?:s|ing)?|touch(?:es|ing)? down|fl(?:y|ies|ying)|tak(?:es?|ing) off|planes?)\b/i.test(
+    said,
+  );
+
 /** Anything in it that an hour could have been worked out from. */
 const HAS_AN_HOUR =
   /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|midday|sunrise|sunset|half|quarter|hours?|minutes?|later|earlier|after|before|until|till|same time)\b/i;
 
+const lineFor = ({ day, start_time, title }: Facts["plans"][number]) =>
+  [day, start_time?.slice(0, 5), title].filter(Boolean).join(" ");
+
 /** All that is sent along: the days, and which plans there are. */
-const aboutTrip = ({ around, now, plans }: Facts) =>
+const aboutTrip = ({ around, now, plans, about }: Facts) =>
   [
     `Today is ${now.today}. The trip: ${around.days
       .map((one) => `${one} ${formatWeekday(one)}`)
       .join(", ")}.`,
     `They are looking at ${around.near}, which is the day they mean if they name none.`,
+    ...(about
+      ? [
+          `They picked one plan from the list and say what is different about it: "${lineFor(about)}". A bare day, time, place or name is a change of that plan, and so is all that names no other.`,
+        ]
+      : []),
     "Plans in the list:",
-    ...plans
-      .filter(({ status }) => status !== "skipped")
-      .map(({ day, start_time, title }) =>
-        [day, start_time?.slice(0, 5), title].filter(Boolean).join(" "),
-      ),
+    ...plans.filter(({ status }) => status !== "skipped").map(lineFor),
   ].join("\n");
 
 /**
@@ -556,6 +572,7 @@ export async function readByModel(
     const isTheirs = ({ what }: Reading, said: string) =>
       !what.trim() ||
       wordsOf(what).some((word) => known.has(word)) ||
+      isTheirFlight(what, said) ||
       (FIXED_NAME.test(what.trim()) &&
         wordsOf(said).some((word) => theirs.has(word)));
     // So is an hour, where nothing was said that has one.

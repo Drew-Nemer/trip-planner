@@ -6,6 +6,7 @@ import { PANEL_TITLE } from "@/components/kit/small-panel";
 import { useKeysFirst } from "@/components/use-keys-first";
 import { hasClosed, useModal } from "@/components/use-modal";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
+import { areaUnder } from "@/features/navigation/area-under";
 import { cn } from "@/lib/utils";
 import { CloseButton } from "./close-button";
 import { type Area, type Guide, helpList, needsTrip, TOUR } from "./guides";
@@ -49,7 +50,7 @@ export function HelpPanel({
       ref={dialog}
       // As tall as it may be while it searches: it stands on the bottom edge, so
       // a shorter list would move the line away from under her thumb.
-      className={cn("sheet", found && "max-lg:h-dvh")}
+      className={cn("sheet", found && "max-lg:h-dvh", tripOpen && "has-menu")}
       data-stays-on-keys
       aria-labelledby="help-title"
       onPointerDownCapture={keys.look}
@@ -59,7 +60,9 @@ export function HelpPanel({
       onClick={(event) => {
         // A click on the dialog element itself is a click on the backdrop.
         if (event.target !== dialog.current || keys.wereUp()) return;
+        const area = areaUnder(event);
         dialog.current.close();
+        area?.click();
       }}
     >
       {/* It fills the panel, or a tap below a short list would be one beside it. */}

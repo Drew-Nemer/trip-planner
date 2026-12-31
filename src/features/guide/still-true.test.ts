@@ -44,6 +44,8 @@ const NAMES = [
   "Calendar",
   "Bookings",
   "Paste a confirmation",
+  "Change a plan",
+  "Settle what’s open",
   "Add a picture of the ticket",
   "Add the booking",
   "Things to check",

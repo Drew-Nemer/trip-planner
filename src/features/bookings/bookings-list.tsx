@@ -52,6 +52,10 @@ type Shown = {
 const MAIN =
   "press flex min-h-14.5 w-full max-w-85.5 cursor-pointer items-center justify-center gap-2.5 rounded-[19px] bg-foreground px-7.5 text-lg font-extrabold text-background shadow-[0_10px_18px_-8px_rgb(44_40_60/0.5)] md:w-auto";
 
+/** A way to bring in one more, above the tickets that are there. */
+const WAY =
+  "press flex min-h-12 flex-1 cursor-pointer items-center gap-2.5 rounded-2xl border border-white/80 bg-white/75 px-3.5 py-1.5 text-left text-[15px]/4.5 font-extrabold text-[#2c2a7d] backdrop-blur-sm hover:bg-white/90";
+
 /** The bookings of a trip, each of which opens over the list. */
 export function BookingsList({
   spaceKey,
@@ -149,8 +153,13 @@ function Listed({
   }));
   return (
     <div className="space-y-3">
-      {canReadMail && days.length > 0 && (
-        <CheckAgain spaceKey={spaceKey} tripId={tripId} />
+      {days.length > 0 && (
+        <div className="flex gap-2 md:ml-23 md:max-w-88.5">
+          {canReadMail && (
+            <CheckAgain spaceKey={spaceKey} tripId={tripId} className={WAY} />
+          )}
+          <PasteBooking className={WAY} />
+        </div>
       )}
       <Days
         days={days}
@@ -295,11 +304,13 @@ function PasteBooking({ className }: { className: string }) {
   return (
     <button
       type="button"
+      data-tour="bookings-paste"
       aria-haspopup="dialog"
       onClick={() => startAdding({ adds: "plan", paste: true })}
       className={className}
     >
-      <ClipboardPaste className="size-4.5" aria-hidden /> Paste a confirmation
+      <ClipboardPaste className="size-4.5 shrink-0" aria-hidden />
+      Paste a confirmation
     </button>
   );
 }

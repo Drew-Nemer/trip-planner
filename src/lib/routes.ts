@@ -92,6 +92,12 @@ export const routes = {
   /** Outfits, with one look on the stage to be dressed. */
   outfit: (spaceKey: string, tripId: string, outfitId: string) =>
     `/s/${spaceKey}/t/${tripId}/outfits?look=${outfitId}`,
+  /** The same, with a plan it is worn to open over it. */
+  outfitsPlan: (
+    spaceKey: string,
+    tripId: string,
+    { outfitId, planId }: { outfitId: string; planId: string },
+  ) => `/s/${spaceKey}/t/${tripId}/outfits?look=${outfitId}&plan=${planId}`,
   calendar: (spaceKey: string, tripId: string) =>
     `/s/${spaceKey}/t/${tripId}/calendar.ics`,
   /**

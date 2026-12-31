@@ -79,6 +79,10 @@ export function stayPhrase(title: string): string {
   return /^place to stay$/i.test(name.trim()) ? "where you’re staying" : name;
 }
 
+/** "the lodge" for "The lodge", and any other name as it is. */
+export const stayInSentence = (title: string) =>
+  stayPhrase(title).replace(/^The /, "the ");
+
 /** "the lodge", "the hotel", or null when the name says neither. */
 export function stayWord(name: string): string | null {
   const kind =
