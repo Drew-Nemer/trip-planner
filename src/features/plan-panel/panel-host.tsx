@@ -27,6 +27,10 @@ import { whereTyped } from "./use-plan-edits";
 type Open = (planId: string, view?: PanelView, night?: string) => void;
 
 const OpenContext = createContext<Open | null>(null);
+const IsOpenContext = createContext(false);
+
+/** Whether the page's panel is open now, for what has to follow its closing. */
+export const usePlanIsOpen = () => useContext(IsOpenContext);
 
 /** For opening a plan from code, where the thing tapped does more than that. */
 export function useOpenPlan(): Open {
@@ -187,7 +191,7 @@ export function PanelHost({
   return (
     <OpenContext value={open}>
       <LooksHere looks={trip.looks} people={trip.people} plans={activities}>
-        {children}
+        <IsOpenContext value={Boolean(plan)}>{children}</IsOpenContext>
         {opened && plan && (
           // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; Escape closes a dialog natively
           <dialog
