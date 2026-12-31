@@ -41,13 +41,38 @@ test("a look at what was just packed leaves it packed", async ({ page }) => {
   expect(eve.faults).toEqual([]);
 });
 
+/** More than one screen of things. */
+const MANY =
+  "jeans, sweater, black dress, white shirt, pajamas, bras, socks, boots, heels, slippers, beanie, gloves, scarf, belt, hairbrush, shampoo, mascara, lipstick, perfume, sunscreen, toothbrush, floss, razor, passport, phone charger, headphones, camera, umbrella";
+
+test("back at the top nothing covers the bags", async ({ page }) => {
+  const eve = await packs(page, MANY);
+  const camera = page.getByRole("button", { name: /^Camera/ });
+  await expect(camera).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(eve.addPanel).toBeHidden();
+
+  await camera.evaluate((thing) =>
+    thing.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  const covered = page.locator("[data-head][data-over]");
+  await expect(covered).toBeVisible();
+  // Leads to the first thing, just where the names begin to stay in sight.
+  const far = await page.evaluate(() => window.scrollY);
+  await eve.tap("All");
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeLessThan(far);
+  await expect(covered).toBeVisible();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect(covered).toHaveCount(0);
+  expect(eve.faults).toEqual([]);
+});
+
 test("a thing from far down the page can be carried to a bag", async ({
   page,
 }) => {
-  const eve = await packs(
-    page,
-    "jeans, sweater, black dress, white shirt, pajamas, bras, socks, boots, heels, slippers, beanie, gloves, scarf, belt, hairbrush, shampoo, mascara, lipstick, perfume, sunscreen, toothbrush, floss, razor, passport, phone charger, headphones, camera, umbrella",
-  );
+  const eve = await packs(page, MANY);
   const camera = page.getByRole("button", { name: /^Camera/ });
   await expect(camera).toBeVisible();
   await page.keyboard.press("Escape");
