@@ -3,8 +3,9 @@ import { Newcomer } from "./newcomer";
 
 /**
  * On an iPhone the people on "Your trips" stood left of their own shadows by a
- * quarter of the screen (TST-11 run 5). Their boxes were 300 wide there, which
- * is how wide a drawing is that has no width of its own.
+ * quarter of the screen (TST-11 run 5). Safari made what holds them 300 wide,
+ * which is how wide a drawing is that has no width of its own. The Map and
+ * Outfits hold people the same way, by the drawing all screens share.
  */
 for (const width of [390, 402]) {
   test(`people stand on their shadows, ${width} wide`, async ({
