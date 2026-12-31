@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { asName, placeIn } from "@/features/first-look/place";
+import { asTripForm } from "@/features/first-look/place";
 import { tripHome } from "@/features/navigation/trip-home";
 import { saveBag } from "@/features/packing/actions";
 import { listHouseholdBags } from "@/features/packing/queries";
@@ -117,15 +117,8 @@ export async function startTrip(
   spaceKey: string,
   formData: FormData,
 ): Promise<ActionResult> {
-  const typed = formData.get("place");
-  if (typeof typed === "string") {
-    const name = asName(typed);
-    formData.set("name", name.slice(0, 80));
-    formData.set("place", placeIn(name));
-  }
-  formData.set("notes", "");
   const earlier = await listTrips(spaceKey);
-  const saved = await insertTrip(spaceKey, formData);
+  const saved = await insertTrip(spaceKey, asTripForm(formData));
   if ("failure" in saved) return saved.failure;
   if (earlier.length === 0) await bringEveryBag(spaceKey, saved.trip.id);
   redirect(await tripHome(spaceKey, saved.trip));

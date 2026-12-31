@@ -70,11 +70,34 @@ type Named = {
 const EVERY =
   /^(?:and\s+)?(?:both(?: of)?(?: (?:the|my|our|these|those))?|all(?: of)? (?:the|my|our|these|those)|all(?= (?:two|three|four|five|\d)\b))(?: (?:two|three|four|five|\d))?\s+(?=\S)/i;
 
+/** "Glue" for a "Lash glue", but no "ski" for a "Ski jacket". */
+function endsAName(words: string, facts: Facts): boolean {
+  const last = (name: string) => nameKey(name).split(" ").at(-1);
+  const { name } = whoseIs(words, facts);
+  return thingsCalled(name, facts.things, undefined).some(
+    (item) => last(item.name) === last(name),
+  );
+}
+
+/**
+ * "Swimsuit and glue" are two where each of them is on the list. The words
+ * for things alone don't tell: hers may be called "Lash glue".
+ */
+function partedByList(piece: string, facts: Facts): string[] {
+  const parts = piece.split(/\s+(?:and|&)\s+/i);
+  const areTwo =
+    parts.length > 1 &&
+    !endsAName(piece, facts) &&
+    parts.every((part) => endsAName(part, facts));
+  return areTwo ? parts : [piece];
+}
+
 /** Each thing in "my boots, two hats and Sam's jacket". */
 export function named(things: string, facts: Facts): Named[] {
   return withCommas(things)
     .replace(ONE_MORE, ", ")
     .split(/[,;\n]+/)
+    .flatMap((piece) => partedByList(piece, facts))
     .flatMap((piece): Named[] => {
       const all = piece.trim().match(EVERY)?.[0];
       if (all) {

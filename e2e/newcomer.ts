@@ -10,6 +10,8 @@ export function nextMonth() {
   return {
     first: long.format(day(10)),
     last: long.format(day(13)),
+    /** For a trip that is too long to stand side by side on a phone. */
+    ninth: long.format(day(18)),
     /** As it stands in an address: "2027-01-11". */
     second: day(11).toLocaleDateString("sv"),
     secondWeekday: weekday.format(day(11)),
@@ -99,7 +101,7 @@ export class Newcomer {
   }
 
   /** From the start page to an empty trip, answering only what is needed. */
-  async startTrip(place: string) {
+  async startTrip(place: string, last?: string) {
     await this.page.goto("/");
     await this.tap("Start planning");
     await this.tap("Skip");
@@ -107,17 +109,17 @@ export class Newcomer {
       this.page.getByRole("heading", { name: "What usually comes along?" }),
     ).toBeVisible();
     await this.tap("Skip");
-    await this.nameTrip(place);
+    await this.nameTrip(place, last);
   }
 
   /** "Where to?", with the days still open when they press Start. */
-  async nameTrip(place: string) {
+  async nameTrip(place: string, last = nextMonth().last) {
     const days = nextMonth();
     await this.type(this.page.getByLabel("Where", { exact: true }), place);
     await this.tap("Start");
     await this.tap("The month after");
     await this.tap(days.first);
-    await this.tap(days.last);
+    await this.tap(last);
     await this.tap("Start");
     await this.page.waitForURL(/\/t\/[^/]+/);
   }

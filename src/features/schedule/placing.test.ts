@@ -136,8 +136,9 @@ describe("placeDay", () => {
 
 describe("where the calendar opens", () => {
   // Eleven hours fit between the days' names and the menu.
-  const box = { strip: 36, room: 440, least: 32, now: null };
+  const box = { strip: 36, room: 440, least: 32, named: 70, now: null };
   const dinner = place([planOf("dinner", [20, 22])]);
+  const drink = place([planOf("drink", [20, 21])]);
   const skating = place([planOf("skating", [14, 16])]);
   const breakfast = place([planOf("breakfast", [8, 9])]);
   const morning = place([planOf("walk", null, { place: 9 * 60 })]);
@@ -145,7 +146,27 @@ describe("where the calendar opens", () => {
 
   it("goes down as far as an evening's only plan needs", () => {
     // 8 PM is 480 down, below the strip of 36.
-    expect(opensAt(0, [dinner, skating], box)).toBe(516 + 32 + 14 - 440);
+    expect(opensAt(0, [dinner, skating], box)).toBe(516 + 70 + 14 - 440);
+  });
+
+  it("needs no more than all of a short plan", () => {
+    const [{ height }] = drink.plans;
+    expect(height).toBeLessThan(box.named);
+    expect(opensAt(0, [drink], box)).toBe(516 + height + 14 - 440);
+    // Of two that begin together, the longer one says how far.
+    const both = place([
+      planOf("drink", [20, 21]),
+      planOf("concert", [20, 23]),
+    ]);
+    expect(opensAt(0, [both], box)).toBe(516 + 70 + 14 - 440);
+  });
+
+  it("shows some of a name where another day leaves no room for all of it", () => {
+    // The walk at 11 AM is 156 down and keeps 14 above it.
+    const late = place([planOf("walk", [11, 12])]);
+    expect(opensAt(0, [dinner, late], box)).toBe(156 - 14);
+    // With no room for its picture and its hour either, it stays.
+    expect(opensAt(0, [dinner, late], { ...box, room: 410 })).toBe(0);
   });
 
   it("stays when every day has something in sight", () => {
@@ -161,17 +182,17 @@ describe("where the calendar opens", () => {
   it("never hides what another day begins with", () => {
     expect(opensAt(0, [dinner, breakfast], box)).toBe(0);
     expect(opensAt(0, [dinner, morning], box)).toBe(0);
-    expect(opensAt(0, [dinner, morning], { ...box, room: 510 })).toBe(52);
+    expect(opensAt(0, [dinner, morning], { ...box, room: 510 })).toBe(62);
     expect(opensAt(0, [dinner, anyTime], box)).toBe(0);
   });
 
   it("keeps the present hour in sight, and what it opened on before", () => {
     expect(opensAt(0, [dinner], { ...box, now: 36 + 60 })).toBe(0);
-    expect(opensAt(0, [dinner], { ...box, now: 36 + 200 })).toBe(122);
+    expect(opensAt(0, [dinner], { ...box, now: 36 + 200 })).toBe(160);
     expect(opensAt(200, [dinner, skating], box)).toBe(200);
   });
 
   it("leaves the strip above the hours whole, or rolls it away", () => {
-    expect(opensAt(0, [dinner], { ...box, room: 550 })).toBe(36);
+    expect(opensAt(0, [dinner], { ...box, room: 580 })).toBe(36);
   });
 });

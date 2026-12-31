@@ -350,10 +350,11 @@ const AIR = 14;
 
 /**
  * How far down the calendar opens, in pixels. Usually where it is told to, and
- * further if a day in view would look empty because its first plan lies below
- * the edge. Only if that hides neither the present hour nor what another day
- * begins with, which for a day without hours is the strip above them. That
- * strip is never cut.
+ * further if a day in view would look empty because its first plan, down to its
+ * name, lies below the edge. Only if that hides neither the present hour nor
+ * what another day begins with, which for a day without hours is the strip
+ * above them. Where that leaves too little room, the end of a name gives way.
+ * The strip is never cut.
  */
 export function opensAt(
   usual: number,
@@ -362,15 +363,33 @@ export function opensAt(
     strip,
     room,
     least,
+    named,
     now,
-  }: { strip: number; room: number; least: number; now: number | null },
+  }: {
+    strip: number;
+    room: number;
+    /** The least of a plan that says something: its picture and its hour. */
+    least: number;
+    /** How far down its name reaches. */
+    named: number;
+    now: number | null;
+  },
 ): number {
   const firsts = inView.flatMap(({ plans, anyTime }) => {
-    if (plans.length) return [strip + Math.min(...plans.map(({ top }) => top))];
-    return anyTime.length ? [0] : [];
+    if (plans.length === 0)
+      return anyTime.length ? [{ top: 0, height: 0 }] : [];
+    const top = Math.min(...plans.map(({ top }) => top));
+    const heights = plans.flatMap((one) => (one.top === top ? one.height : []));
+    return [{ top: strip + top, height: Math.max(...heights) }];
   });
-  const needed = Math.max(...firsts) + least + AIR - room;
-  const allowed = Math.min(...firsts, now ?? Number.POSITIVE_INFINITY) - AIR;
-  const top = Math.max(needed, strip);
-  return needed > usual && top <= allowed ? top : usual;
+  const toShow = (most: number) =>
+    Math.max(...firsts.map(({ top, height }) => top + Math.min(height, most))) +
+    AIR -
+    room;
+  const allowed =
+    Math.min(...firsts.map(({ top }) => top), now ?? Number.POSITIVE_INFINITY) -
+    AIR;
+  const top = Math.min(Math.max(toShow(named), strip), allowed);
+  const isWorthIt = top >= Math.max(toShow(least), strip, usual);
+  return toShow(named) > usual && isWorthIt ? top : usual;
 }

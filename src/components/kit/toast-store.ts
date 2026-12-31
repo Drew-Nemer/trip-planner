@@ -28,6 +28,8 @@ export type ToastItem = {
   duration: number;
   /** It has something to press, and nothing else was tapped since it came. */
   isWaiting: boolean;
+  /** One was up already, so only the words change and nothing moves in. */
+  takesOver: boolean;
   action?: ToastAction;
   more?: ToastAction;
 };
@@ -73,6 +75,7 @@ export function toast(text: string, options: ToastOptions = {}): number {
     tone: options.tone ?? "plain",
     duration: options.duration ?? TOAST_MS,
     isWaiting: options.action !== undefined,
+    takesOver: current !== null,
     action: options.action,
     more: options.more,
   });

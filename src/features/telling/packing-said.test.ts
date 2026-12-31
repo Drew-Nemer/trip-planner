@@ -403,6 +403,43 @@ describe("said on the packing list", () => {
   });
 });
 
+describe("two things with an and between them", () => {
+  const list = facts({
+    things: [
+      ...THINGS,
+      ...["Lash glue", "White scarf", "Ski jacket", "Mac and cheese"].map(
+        (name) => thing(name),
+      ),
+    ],
+  });
+  const ticked = (named: string) => {
+    const { heard } = workOut(
+      [{ said: named, may: [{ do: "pack", things: named, isPacked: true }] }],
+      list,
+    );
+    return heard.map(({ may }) =>
+      may.map((one) => wordsFor(one, list.people).title).join(" or "),
+    );
+  };
+
+  it("are two where each is on the list, by its last word too", () => {
+    for (const said of ["the umbrella and glue", "umbrella & glue"]) {
+      expect(ticked(said), said).toEqual(["Umbrella", "Lash glue"]);
+    }
+    expect(ticked("my glue and umbrella")).toEqual(["Lash glue", "Umbrella"]);
+  });
+
+  it("are one name where they only describe it, or are on the list so", () => {
+    expect(ticked("mac and cheese")).toEqual(["Mac and cheese"]);
+    expect(ticked("the black and white scarf")).toEqual([
+      "White scarf or Black and white scarf",
+    ]);
+    expect(ticked("the ski and snow boots")).toEqual([
+      "Black boots or Snow boots or Ski and snow boots",
+    ]);
+  });
+});
+
 describe("nothing named gets lost", () => {
   it("wears every piece of it", () => {
     for (const said of [
