@@ -185,6 +185,8 @@ describe("said on the packing list", () => {
       // A whole group by its name.
       expect(does("everything is packed except my shoes")).toEqual([
         "tick Passport, Umbrella > undefined",
+        // Those that were ticked before come off.
+        "tick Slippers > undefined",
       ]);
       expect(rows("everything is packed except my shoes")[0]).toContain(
         "without Black boots and Snow boots",

@@ -103,6 +103,10 @@ describe("what stays out until they go", () => {
     "Pack the hair dryer right before we go",
     "Don't pack the hair dryer yet",
     "I still need the hair dryer in the morning",
+    "I took the hair dryer back out, I need it tonight",
+    "Took the hair dryer out again for tomorrow",
+    "Don't pack the hair dryer, I'll need it later",
+    "Not the hair dryer, I still use it",
   ])("is on the list and not packed yet: %s", (text) => {
     expect(rows(text)).toEqual(OPEN);
     for (const into of ["plan", "pack", "look"] as const) {
@@ -142,6 +146,10 @@ describe("what stays out until they go", () => {
     "Eat out tonight",
     "Leave the dog out",
     "Let the kids stay out until 9",
+    "Take the skis out for the afternoon",
+    "Take the dog out, she needs it",
+    "Not bringing the umbrella",
+    "Leave the suitcase out for the morning",
   ])("is something else: %s", (text) => {
     expect(inPlainWords(text)).toEqual({ plain: text, turns: [] });
   });
@@ -158,6 +166,53 @@ describe("what stays out until they go", () => {
         "I haven't packed the hair dryer yet",
       );
     }
+  });
+
+  it("comes along whenever there is a use for it", async () => {
+    for (const [text, said] of [
+      ["the hair dryer can't go in yet", "the hair dryer can't go in yet"],
+      ["hair dryer not yet", "hair dryer not yet"],
+      ["we don't need the hair dryer until Sunday", ""],
+      [
+        "hair dryer stays with me, I'm using it tonight",
+        "hair dryer stays with me",
+      ],
+      ["hair dryer isn't in, I'll need it tonight", "hair dryer isn't in"],
+    ]) {
+      for (const does of ["unpack", "leave-home"]) {
+        const { rows } = await answered(text, {
+          said: said || text,
+          may: [{ do: does, what: "hair dryer" }],
+        });
+        expect(rows, `${text}, ${does}`).toEqual(OPEN);
+      }
+    }
+  });
+
+  it("stays at home where that is what is said", async () => {
+    for (const text of [
+      "I'm not bringing the hair dryer",
+      "we won't need the hair dryer",
+      "leave the hair dryer at home, I need it there",
+      "not taking the hair dryer for the drive",
+    ]) {
+      for (const does of ["unpack", "leave-home"]) {
+        const { rows } = await answered(text, {
+          said: text,
+          may: [{ do: does, what: "hair dryer" }],
+        });
+        if (does === "unpack" && text.includes("at home")) continue;
+        expect(rows, `${text}, ${does}`).toEqual([
+          "Hair dryer | Stays at home",
+        ]);
+      }
+    }
+  });
+
+  it("may be a bag that things are kept in", () => {
+    expect(rows("Leave the makeup bag out for the morning")).toEqual([
+      "Makeup bag | To pack, for Ann",
+    ]);
   });
 
   it("is shown in her own words", () => {
@@ -197,6 +252,140 @@ describe("done packing but for the morning", () => {
     expect(rows("Pack both boots")).toEqual([
       "? On your packing list already.",
     ]);
+  });
+});
+
+describe("what is left out and was ticked before", () => {
+  const OFF = "Night cream | Not packed";
+  const ALL = /^(?!.*Night cream.*\| Packed).* \| Packed, without Night cream$/;
+
+  it.each([
+    "Everything is packed except the night cream",
+    "Everything but the night cream is packed",
+    "Everything is packed, only the night cream is still in the bathroom",
+    "I'm done packing, just not the night cream",
+    "Finish packing and leave the night cream out for the morning",
+  ])("comes off again: %s", (text) => {
+    const [first, ...others] = rows(text);
+    expect(first).toMatch(ALL);
+    expect(others).toEqual([OFF]);
+  });
+
+  it("comes off and has its to-do", () => {
+    const text = "Everything is packed, I still need to find the night cream";
+    const [first, ...others] = rows(text);
+    expect(first).toMatch(ALL);
+    expect(others).toEqual([OFF, "Find the night cream | To do"]);
+  });
+
+  it("comes off where all the rest is ticked as well", () => {
+    const packed = things.map((one) => ({ ...one, packed: true }));
+    const cream = thing("Night cream", { packed: true });
+    const full = facts({ things: [...packed, cream] });
+    const said = (text: string) => workOut(readTold(text, full.around), full);
+    const { heard } = said("Everything is packed except the night cream");
+    expect(heard.map(({ may }) => wordsFor(may[0], full.people))).toEqual([
+      expect.objectContaining({ title: "Night cream", detail: "Not packed" }),
+    ]);
+    const open = { ...cream, packed: false };
+    const but = facts({ things: [...packed, open] });
+    const { rest } = workOut(
+      readTold("Everything is packed except the night cream", but.around),
+      but,
+    );
+    expect(rest.map(({ why }) => why)).toEqual([
+      "Everything else is packed already.",
+    ]);
+  });
+
+  it("stays ticked where it is only spoken of", () => {
+    for (const text of [
+      "Everything is packed and the night cream is in the tote",
+      "Everything is packed, I'm wearing the swimsuit",
+    ]) {
+      expect(rows(text).join(), text).not.toContain("Not packed");
+    }
+  });
+
+  it("isn't taken off somebody else's list", () => {
+    const hat = thing("Sun hat", { person_id: "sam", packed: true });
+    const both = facts({ things: [...things, hat] });
+    const { heard } = workOut(
+      readTold("Everything is packed except the sun hat", both.around),
+      both,
+    );
+    expect(heard).toHaveLength(1);
+  });
+
+  it("comes off once, however the model answers", async () => {
+    const all = { do: "packed", what: "everything" };
+    const cream = { what: "night cream" };
+    const text = "Everything is packed but leave the night cream out";
+    const said = "Everything is packed";
+    const but = "leave the night cream out";
+    for (const items of [
+      [
+        {
+          said: text,
+          may: [{ ...all, what: "everything but the night cream" }],
+        },
+      ],
+      [{ said, may: [all] }],
+      [
+        { said, may: [all] },
+        { said: but, may: [] },
+      ],
+      [
+        { said, may: [all] },
+        { said: but, may: [{ ...cream, do: "unpack" }] },
+      ],
+      [
+        { said, may: [all] },
+        { said: but, may: [{ ...cream, do: "packed" }] },
+      ],
+      [
+        { said, may: [all] },
+        { said: but, may: [{ ...cream, do: "leave-home" }] },
+      ],
+    ]) {
+      const { rows } = await answered(text, ...items);
+      const [first, ...others] = rows;
+      expect(first, JSON.stringify(items)).toMatch(ALL);
+      expect(others, JSON.stringify(items)).toEqual([OFF]);
+    }
+  });
+});
+
+describe("what is packed but for something", () => {
+  it("isn't in, and still comes along", () => {
+    expect(rows("I packed the red scarf but not the night cream")).toEqual([
+      "Red scarf | Packed",
+      "Night cream | Not packed",
+    ]);
+    expect(
+      rows("Packed the red scarf but not the umbrella or the hair dryer"),
+    ).toEqual([
+      "Red scarf | Packed",
+      "? On your list, not packed yet: Umbrella, Hair dryer.",
+    ]);
+  });
+
+  it("stays at home where it is still to be packed", () => {
+    expect(rows("Pack the red scarf but not the umbrella")).toContain(
+      "Umbrella | Stays at home",
+    );
+  });
+
+  it("knows who stays out and who leaves at eight", () => {
+    for (const text of [
+      "Finish packing, the night cream stays out until we go",
+      "Done packing, night cream and hair dryer stay out",
+    ]) {
+      expect(rows(text)[1], text).toBe("Night cream | Not packed");
+    }
+    expect(
+      rows("Everything is packed, leave at 8 with the night cream").join(),
+    ).not.toContain("Night cream | Not packed");
   });
 });
 

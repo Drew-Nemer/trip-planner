@@ -27,7 +27,13 @@ export type Step =
   | { do: "drop"; plan: Activity }
   | ThingToPack
   /** In the bag, or out of it again. */
-  | ({ do: "tick"; isPacked: boolean; bag?: BagNamed } & AllBut)
+  | ({
+      do: "tick";
+      isPacked: boolean;
+      bag?: BagNamed;
+      /** Named as what isn't in, beside "everything". */
+      isLeftOut?: true;
+    } & AllBut)
   | ({ do: "place"; bag: BagNamed } & AllBut)
   /** Another number of it. */
   | { do: "amount"; item: PackingItem; quantity: number }

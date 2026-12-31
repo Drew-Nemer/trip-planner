@@ -42,7 +42,7 @@ const GO_ON =
   "(?:,|,? and|,? then)+ (?=(?:(?:i|we|let's|i'll|we'll) )?(?:head|go|get|leave|drive|meet|start|have|eat|take|put|call|check)\\b)";
 /** "Finish packing and leave the kite out": all is packed but the kite. */
 const BUT_LEAVE = new RegExp(
-  `${STARTS}(?:(?:please|just|now) )*(?:(?:${WE}${SO_FAR} |all )?(?:done|finish(?:ed)?)(?: with)?|finish) packing${ALL_OF_IT}${ALREADY},?(?: (?:and|but|then|just))* (?:leave|leaving|keep|keeping) (?:out ([^.;!?\\n]+?)|([^.;!?\\n]+?) out)(?:${FOR_LATER})?(?:(?=\\s*(?:[.;!\\n]|$))|(${GO_ON}))`,
+  `${STARTS}(?:(?:please|just|now) )*(?:(?:${WE}${SO_FAR} |all )?(?:done|finish(?:ed)?)(?: with)?|finish) packing${ALL_OF_IT}${ALREADY},?(?: (?:and|but|then|just))* (?:(?:leave|leaving|keep|keeping) (?:out ([^.;!?\\n]+?)|([^.;!?\\n]+?) out)|([^.;!?\\n]+?) (?:stays?|(?:is |are )?staying) out)(?:${FOR_LATER})?(?:(?=\\s*(?:[.;!\\n]|$))|(${GO_ON}))`,
   "gi",
 );
 
@@ -54,8 +54,8 @@ export const asAllPacked = (text: string) =>
       : one
           .replace(
             BUT_LEAVE,
-            (_, before: string, last = "", first = "", more = "") =>
-              `${before}everything is packed except ${last || first}${more && ". "}`,
+            (_, before: string, last = "", first = "", own = "", more = "") =>
+              `${before}everything is packed except ${last || first || own}${more && ". "}`,
           )
           .replace(IS_DONE, "$1everything is packed")
           .replace(BAG_IS_DONE, "$1$2 is packed"),
