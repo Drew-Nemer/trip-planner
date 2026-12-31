@@ -8,7 +8,8 @@
 export type Turn = { from: string; to: string };
 export type Turned = { plain: string; turns: Turn[] };
 
-const ASKS =
+/** How something is asked for, in front of what it is. */
+export const ASKS =
   "(?:(?:please|just|also|now|only|so|but|okay|ok|actually|maybe|can you|could you|let's|remember to|don't (?:let me )?forget to|remind me to|make sure (?:to|i|we)|(?:i|we)(?:'m|'ll|'d|'ve|'re)?(?: am| are| will| have| want to| need to| have to| should| would like to| going to| gonna)*),?\\s+)*";
 /** Where something new is said, and how it is asked for. */
 export const STARTS = `(^\\s*|[.,;!?\\n]\\s*(?:(?:and|but|so|then)\\s+)?|\\s(?:and|but|so|then)\\s+)(${ASKS})`;

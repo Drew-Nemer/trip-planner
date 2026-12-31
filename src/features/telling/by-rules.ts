@@ -26,6 +26,7 @@ import { ALL_OF_IT, EXCEPT, isPlainlyAll } from "./all-of-it";
 import { asAllPacked } from "./done-packing";
 import { moreIn } from "./how-many";
 import type { Meaning, Meant } from "./meant";
+import { hasSomeOut } from "./not-packed";
 import { mostlyThings, onlyThings } from "./only-things";
 import { inPlainWords } from "./plain-words";
 import { askOf, isPlainlyAsked } from "./questions";
@@ -977,6 +978,12 @@ function hourOfIt(sentence: string, last: Meant | undefined): Meaning[] | null {
   return [{ do: "change", what: "that", to: when }];
 }
 
+/** "Packed the kite and the wig stays out": which is which, no rule can tell. */
+const withoutMixedUp = (one: Meant): Meant =>
+  one.may.some((read) => "things" in read && hasSomeOut(read.things ?? ""))
+    ? { ...one, may: [] }
+    : one;
+
 /** Each thing that was told, in the order it was said. */
 export function readTold(text: string, around: Around): Meant[] {
   const told: Meant[] = [];
@@ -1146,7 +1153,7 @@ export function readTold(text: string, around: Around): Meant[] {
       });
     }
   }
-  return withWhatOneIs(told);
+  return withWhatOneIs(told.map(withoutMixedUp));
 }
 
 /** "Black dress and heels to dinner" is what is worn, unless it is to pack. */

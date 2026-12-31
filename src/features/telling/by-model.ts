@@ -26,7 +26,13 @@ import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
 import { ASKS_PRIVATELY, tellingModel } from "./model";
-import { BETWEEN, isForLater, saidToBeOut, withItsReason } from "./not-packed";
+import {
+  BETWEEN,
+  isForLater,
+  saidToBeOut,
+  saysItStaysOut,
+  withItsReason,
+} from "./not-packed";
 import { inPlainWords } from "./plain-words";
 import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 import { withItsPerson, withWhatOneIs } from "./spoken-of";
@@ -336,7 +342,10 @@ function withWhatIsOut(item: Item, text: string, { things }: Facts): Item[] {
     return { ...read, what, do: isListed ? "unpack" : "pack" };
   };
   const all = item.may.map((read): [Reading | null, Reading | null] => {
-    const isIn = read.do === "packed" || (read.do === "pack" && !read.bag);
+    const isIn =
+      read.do === "packed" ||
+      (read.do === "leave-home" && saysItStaysOut(text)) ||
+      (read.do === "pack" && !read.bag);
     const names = read.what.trim().split(BETWEEN);
     const out = isIn ? names.filter(isOut) : [];
     if (out.length === 0) return [read, null];

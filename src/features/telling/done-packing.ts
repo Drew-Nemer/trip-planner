@@ -6,7 +6,7 @@ import type { PackingItem } from "@/lib/database.types";
 import { EXCEPT, isAllOfIt, isAmong, thingsOnly } from "./all-of-it";
 import { thingsCalled } from "./called";
 import type { Meaning, Meant } from "./meant";
-import { FOR_LATER, WHAT_STAYS } from "./not-packed";
+import { areNames, FOR_LATER, WHAT_STAYS } from "./not-packed";
 
 const APOSTROPHE = "['’]";
 const SO_FAR = "(?: all| already| now| finally| both| just)*";
@@ -54,8 +54,17 @@ export const asAllPacked = (text: string) =>
       : one
           .replace(
             BUT_LEAVE,
-            (_, before: string, last = "", first = "", own = "", more = "") =>
-              `${before}everything is packed except ${last || first || own}${more && ". "}`,
+            (
+              all,
+              before: string,
+              last = "",
+              first = "",
+              own = "",
+              more = "",
+            ) =>
+              own && !areNames(own)
+                ? all
+                : `${before}everything is packed except ${last || first || own}${more && ". "}`,
           )
           .replace(IS_DONE, "$1everything is packed")
           .replace(BAG_IS_DONE, "$1$2 is packed"),
