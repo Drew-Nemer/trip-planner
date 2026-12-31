@@ -199,6 +199,24 @@ const fits = (accepts: string[] | undefined, piece: Carried) =>
   !piece.fast &&
   (!accepts || (piece.type !== undefined && accepts.includes(piece.type)));
 
+/** How far a piece held here moves the page, and the sideways row it is on. */
+function pushAt(at: Point, head: number) {
+  const row = sidewaysAt(at);
+  const box = row?.getBoundingClientRect();
+  return {
+    row,
+    down: edgePush(at.y, head, window.innerHeight, SCROLL_ZONE),
+    along: box
+      ? edgePush(
+          at.x,
+          Math.max(0, box.left),
+          Math.min(window.innerWidth, box.right),
+          SCROLL_ZONE,
+        )
+      : 0,
+  };
+}
+
 /**
  * A piece held near an edge brings along what is past it: the page up and
  * down, and a sideways row of days left and right. An edge only counts once
@@ -213,18 +231,8 @@ function scrollAlong(
   covered: number,
 ): boolean {
   const head = Math.max(now.head, covered);
-  const down = edgePush(now.at.y, head, window.innerHeight, SCROLL_ZONE);
+  const { row, down, along } = pushAt(now.at, head);
   now.head = down < 0 ? head : 0;
-  const row = sidewaysAt(now.at);
-  const box = row?.getBoundingClientRect();
-  const along = box
-    ? edgePush(
-        now.at.x,
-        Math.max(0, box.left),
-        Math.min(window.innerWidth, box.right),
-        SCROLL_ZONE,
-      )
-    : 0;
   if (down === 0) now.edges.y = true;
   if (along === 0) now.edges.x = true;
   const before = { x: row?.scrollLeft, y: window.scrollY };
@@ -410,6 +418,9 @@ export function DragArea({
         hand.current?.land?.();
         endFlight(piece.id);
         const time = performance.now();
+        // Taken from the middle of the page it is away from the edges already:
+        // a quick hand may be at one before the first frame is drawn.
+        const { down, along } = pushAt(press, headOf(page.current));
         hand.current = {
           piece,
           source,
@@ -429,7 +440,7 @@ export function DragArea({
           frame: 0,
           returning: false,
           land: null,
-          edges: { x: false, y: false },
+          edges: { x: along === 0, y: down === 0 },
           head: 0,
         };
         measure();
