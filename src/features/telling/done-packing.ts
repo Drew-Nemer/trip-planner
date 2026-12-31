@@ -6,7 +6,7 @@ import type { PackingItem } from "@/lib/database.types";
 import { EXCEPT, isAllOfIt, isAmong, thingsOnly } from "./all-of-it";
 import { thingsCalled } from "./called";
 import type { Meaning, Meant } from "./meant";
-import { FOR_LATER } from "./not-packed";
+import { FOR_LATER, WHAT_STAYS } from "./not-packed";
 
 const APOSTROPHE = "['’]";
 const SO_FAR = "(?: all| already| now| finally| both| just)*";
@@ -42,7 +42,7 @@ const GO_ON =
   "(?:,|,? and|,? then)+ (?=(?:(?:i|we|let's|i'll|we'll) )?(?:head|go|get|leave|drive|meet|start|have|eat|take|put|call|check)\\b)";
 /** "Finish packing and leave the kite out": all is packed but the kite. */
 const BUT_LEAVE = new RegExp(
-  `${STARTS}(?:(?:please|just|now) )*(?:(?:${WE}${SO_FAR} |all )?(?:done|finish(?:ed)?)(?: with)?|finish) packing${ALL_OF_IT}${ALREADY},?(?: (?:and|but|then|just))* (?:(?:leave|leaving|keep|keeping) (?:out ([^.;!?\\n]+?)|([^.;!?\\n]+?) out)|([^.;!?\\n]+?) (?:stays?|(?:is |are )?staying) out)(?:${FOR_LATER})?(?:(?=\\s*(?:[.;!\\n]|$))|(${GO_ON}))`,
+  `${STARTS}(?:(?:please|just|now) )*(?:(?:${WE}${SO_FAR} |all )?(?:done|finish(?:ed)?)(?: with)?|finish) packing${ALL_OF_IT}${ALREADY},?(?: (?:and|but|then|just))* (?:(?:leave|leaving|keep|keeping) (?:out ([^.;!?\\n]+?)|([^.;!?\\n]+?) out)|(?<=(?:,|\\b(?:and|but|then)) )${WHAT_STAYS} (?:stays?|(?:is |are )?staying) out)(?:${FOR_LATER})?(?:(?=\\s*(?:[.;!\\n]|$))|(${GO_ON}))`,
   "gi",
 );
 

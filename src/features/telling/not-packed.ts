@@ -3,7 +3,11 @@
  * and she still needs it, so it isn't in the bag yet. Heard as left at home it
  * would come off the list, and that is the one thing they'd be missing.
  */
-import { isKnownThing } from "@/features/packing/words";
+import {
+  isDescribedName,
+  isKnownName,
+  isKnownThing,
+} from "@/features/packing/words";
 import { type SaidSo, STARTS, type Turned, turnedBy } from "./turned";
 
 const DAY =
@@ -17,12 +21,13 @@ const NEEDED = `(?:(?:for|until|till|'?til|in|on|at) ${WHEN}|${DAY}(?: ${PART})?
 const SAYS_NEEDED = new RegExp(NEEDED, "i");
 /** "In the morning", and not "for Friday": that is when it is worn. */
 const LATER = `(?:in the morning|${DAY} ${PART}|today|tonight|tomorrow|(?:right |just )?(?:until|till|'?til|before|when) (?:${SOMEBODY} [^.,;!?\\n]*?|leaving|going|breakfast|bed|(?:${DAY} )?(?:the |this )?${PART}|${DAY}))`;
-const FOR_NOW = "(?:for (?:now|later|the time being)|here|there|still|please)";
+const FOR_NOW =
+  "(?:for (?:now|later|the time being)|(?:for|until|till) (?:then|that|after)|here|there|still|please)";
 /** What is said after "out", and is no part of what the thing is called. */
 export const FOR_LATER = `(?:,? (?:${FOR_NOW}|${NEEDED})){1,3}`;
 
 /** "I need it in the morning", said of what was named just before it. */
-const NEEDS_IT = `(?:i|we|she|he|they|you)(?:'ll|'m|'re| will| am| are| might| may| have| want| still| also)*(?: going to| gonna| to)?(?: still)? (?:need|use|wear|want|using|wearing|needing)(?: to (?:use|wear|have))? (?:it|them|that|those|this|these|one)\\b`;
+const NEEDS_IT = `(?:(?:i|we|she|he|they|you)(?:'ll|'m|'re| will| am| are| might| may| have| want| still| also)*(?: going to| gonna| to)?(?: still)? |(?<!(?:n't|not|never|longer) )(?:still |will |might )*)(?:need|use|wear|want|using|wearing|needing)(?: to (?:use|wear|have))? (?:it|them|that|those|this|these|one)\\b`;
 const BECAUSE = `(?:,? (?:and |so |as |but |because |since |'?cause )?${NEEDS_IT}[^.,;!?\\n]*)`;
 const NEEDS = new RegExp(`\\b${NEEDS_IT}`, "i");
 
@@ -30,12 +35,28 @@ const ENDS = "(?=\\s*(?:[.,;!?\\n]|$)|\\s+(?:and|but|then|so|also|plus)\\b)";
 const LEAVES = "(?:leave|leaving|left|keep|keeping|kept)";
 const OUT =
   "out(?: of (?:the|my|our) (?:\\w+ )?(?:bag|suitcase|case)s?|(?! of\\b))";
-const SOME = "((?:(?!\\bout\\b)[^.;!?\\n])+?)";
-/** One of them, right before what is said of it. */
-const ONE = "((?:(?!\\bout\\b)[^.,;!?\\n])+?)";
+/** Words that no thing is called by: something else is told there. */
+const TELLS =
+  "\\b(?:out|i|we|he|she|they|it|is|are|am|was|were|but|so|then|not|don't|pack|packed|packing(?! cubes?\\b)|put|puts|wear(?! (?:out|last|later|stays?)\\b)|wearing|take|taking|took|get|getting|got|leave|leaving|left|keep|keeping|kept|bring|bringing|need|have|go|going|done|finish|finished|at|with|until|till)\\b";
+const WHERE_OR_WHEN = `\\b(?:in|on|for|to|from|by|${DAY})\\b`;
+const named = (...no: string[]) =>
+  `((?:(?!${[TELLS, ...no].join("|")})[^.;!?\\n])+?)`;
+/** What is left out, right after "leave" or "pack". */
+const SOME = `(?!(?:in|on|for|to|from|by)\\b)${named()}`;
+export const WHAT_STAYS = named(WHERE_OR_WHEN);
+/**
+ * The same with nothing before it that tells where it begins: all of them, or
+ * only the last, as "I packed my hat and the wig stays out" goes in one breath.
+ */
+const FIRST = [
+  WHAT_STAYS,
+  named(WHERE_OR_WHEN, ","),
+  named(WHERE_OR_WHEN, ",", "\\band\\b"),
+];
 const said = (words: string) => new RegExp(`${STARTS}${words}`, "gi");
 
-const BETWEEN = /\s*,\s*(?:and\s+)?|\s+(?:and|n?or)\s+/i;
+/** Between things that are named one after another. */
+export const BETWEEN = /\s*,\s*(?:and\s+)?|\s+(?:and|n?or)\s+/i;
 /** "The bags" are not one more thing, and neither is "all of it". */
 const NO_THING =
   /\b(?:bags?|suitcases?|luggage|things|stuff|everything|rest|all|it|them|that|this|those|these|one|ones)$/i;
@@ -54,6 +75,29 @@ const IS_DONE =
   /^(?:take|taking|took|get|getting|got|pull|bring|put|go|going|head|drive|let|have|keep|leave|hang|eat|stay)\b/i;
 
 const bare = (name: string) => name.replace(/^(?:the|my|our|an?)\s+/i, "");
+const HOLDS =
+  /\b(?:bag|case|box|pouch|holder|stand|cleaner|spray|cover[- ]?up)s?$/i;
+/**
+ * Where a second thing begins in what sounds like one name: "clogs wig" and
+ * "scarf hair dryer" are two, "ski socks" and "hoop earrings" are one.
+ */
+function secondIn(name: string): { first: string; last: string } | null {
+  if (isDescribedName(bare(name)) || HOLDS.test(name)) return null;
+  const words = name.trim().split(" ");
+  for (let at = words.length - 1; at > 0; at--) {
+    const [, first, its = ""] =
+      words
+        .slice(0, at)
+        .join(" ")
+        .match(/^(.+?)( (?:the|my|our))?$/i) ?? [];
+    const last = `${its.trim()} ${words.slice(at).join(" ")}`.trim();
+    const isApart = its || /s$/i.test(first) || last.includes(" ");
+    if (isApart && isKnownName(bare(last)) && isKnownThing(bare(first))) {
+      return { first, last };
+    }
+  }
+  return null;
+}
 const areKnown = (things: string) =>
   !IS_DONE.test(things.trim()) &&
   things
@@ -85,7 +129,7 @@ const TAKEN_OUT = `${SOME} (?:back |right )?out(?: again)?(?: of (?:the|my|our) 
 
 const WAYS: SaidSo[] = [
   [
-    said(`${LEAVES} ${SOME} ${OUT}(${FOR_LATER})?${ENDS}`),
+    said(`${LEAVES} ${SOME} ${OUT}(${FOR_LATER})?(?:${BECAUSE})?${ENDS}`),
     (things, later = "") => notPacked(things, SAYS_NEEDED.test(later)),
   ],
   [
@@ -101,8 +145,11 @@ const WAYS: SaidSo[] = [
     (things) => notPacked(things),
   ],
   // "The wig stays out", and "wig out for the morning" as a phone hears it.
-  ...[SOME, ONE].flatMap((some): SaidSo[] => [
-    [said(`${some} ${STAYS} out(?:${FOR_LATER})?${ENDS}`), ifKnown],
+  ...FIRST.flatMap((some): SaidSo[] => [
+    [
+      said(`${some} ${STAYS} out(?:${FOR_LATER})?(?:${BECAUSE})?${ENDS}`),
+      ifKnown,
+    ],
     [said(`${some} out ${UNTIL}${ENDS}`), ifKnown],
   ]),
   [
@@ -169,11 +216,12 @@ export function withItsReason(said: string, text: string): string {
   return `${words}${why}`;
 }
 
-const NOT_IN_YET = "(?:haven't|have not|hasn't|didn't|did not|not)";
+const NOT_IN_YET =
+  "(?:haven't|have not|hasn't|didn't|did not|don't|do not|not)";
 const PACKED = "(?: yet)? pack(?:ed)?";
 /** What a sentence is about, up to where it goes on with something else. */
 const NAMED =
-  "\\b((?:(?!\\b(?:i|we|it|is|are|but|out|put|pack|packed)\\b)[^.;!?\\n])+?)";
+  "\\b((?:(?!\\b(?:i|we|it|is|are|but|out|put|pack|packed|then|wear|keep|leave|not)\\b)[^.;!?\\n])+?)";
 const GOES_ON =
   "(?=\\s*(?:[.;!?\\n]|$)|,?\\s+(?:but|then|so|because|for|until|till|put|pack|packed|i|we|no|wait|actually|oops|sorry)\\b|\\s+and (?:i|we|the rest)\\b)";
 const NOT_IN = [
@@ -183,13 +231,16 @@ const NOT_IN = [
   `\\b${LEAVES} ${NAMED} out\\b`,
   `\\b${LEAVES} out (?!of\\b)${NAMED}(?:${FOR_LATER})?${GOES_ON}`,
   `${NAMED} ${STAYS} out\\b`,
+  `${NAMED},? (?:(?:is|are) )?not yet\\b`,
+  `\\b(?:take|taking|took|pull|pulled|get|got) ${NAMED} (?:back |right )?out\\b`,
 ].map((words) => new RegExp(words, "gi"));
-/** "I packed the wig, the boots aren't": the wig belongs to what is before. */
+/** "I packed the wig, the boots aren't": the wig goes with "packed". */
 const OF_ANOTHER = /\b(?:pack|packed|put|puts|took|take|got)\s*$/i;
 /** "Don't leave the wig out." */
 const DONT = /(?:\bnot|n't|\bnever)\s*$/i;
-/** "No wait, I did pack it", said after that. */
-const PACKED_AFTER_ALL = /\b(?:no|wait|actually|oops|sorry)\b.*\bpack/i;
+/** "No wait, I did pack it", or "and packed it", said after that. */
+const PACKED_AFTER_ALL =
+  /\b(?:no|wait|actually|oops|sorry)\b.*\bpack|(?<!(?:n't|not|never) )\bpacked (?:it|them)\b/i;
 const SAYS_PACKED = /\bpacked\b/i;
 
 /** What these words say isn't in a bag, each as it was named. */
@@ -201,10 +252,11 @@ const outIn = (said: string): string[] =>
           const before = said.slice(0, found.index);
           const after = said.slice(found.index + found[0].length);
           if (DONT.test(before) || PACKED_AFTER_ALL.test(after)) return [];
-          const names = found[1];
-          return OF_ANOTHER.test(before)
-            ? names.split(BETWEEN).slice(-1)
-            : [names];
+          if (!OF_ANOTHER.test(before)) return [found[1]];
+          const names = found[1]
+            .split(BETWEEN)
+            .flatMap((name) => apart(name).split(". "));
+          return names.slice(1).slice(-1);
         }),
       );
 
@@ -235,8 +287,31 @@ const BUT_NOT: SaidSo = [
   ifKnown,
 ];
 
+/** "I packed my hat keep the wig out": two things, told in one breath. */
+const NEXT = new RegExp(
+  `(\\b(?:pack|packed|packing|put|wear|wearing|is|are|bring|bringing|took|take)\\b[^.,;!?\\n]*?)(?<!\\b(?:and|but|so|then|not|never|to|i|you|we|he|she|they|will|can|could|should|did|do|please|just|also)|n't|'\\w+) (?=(?:(?:leave|keep) (?:out (?!of\\b)${SOME}|${SOME} out)(?:${FOR_LATER})?(?:${BECAUSE})?|(?:(?:i|we) )?still need ${SOME} ${LATER})${ENDS})`,
+  "gi",
+);
+/** "I packed my hat the wig stays out", with nothing said between the two. */
+const RUN_ON = new RegExp(
+  `(^\\s*|[.,;!?\\n]\\s*|\\b(?:and|but|so|then|pack|packed|packing|wear|wearing|bring|bringing)\\s+)${named(WHERE_OR_WHEN, ",", "\\band\\b")}(?= (?:${STAYS} out\\b|out ${UNTIL}))`,
+  "gi",
+);
+function apart(name: string): string {
+  const two = secondIn(name);
+  return two ? `${two.first}. ${two.last}` : name;
+}
+const inSentences = (text: string) =>
+  text
+    .replace(/[’‘]/g, "'")
+    .replace(NEXT, "$1. ")
+    .replace(RUN_ON, (_, before: string, name: string) => before + apart(name));
+
 /** What stays out for now, as what isn't packed yet. */
-export function withNotPacked(text: string): Turned {
-  if (HAS_ALL.test(text)) return { plain: text, turns: [] };
-  return turnedBy(text, PACKED_BUT.test(text) ? [...WAYS, BUT_NOT] : WAYS);
+export function withNotPacked(spoken: string): Turned {
+  if (HAS_ALL.test(spoken)) return { plain: spoken, turns: [] };
+  const text = inSentences(spoken);
+  const ways = PACKED_BUT.test(text) ? [...WAYS, BUT_NOT] : WAYS;
+  const { plain, turns } = turnedBy(text, ways);
+  return { plain: turns.length > 0 ? plain : spoken, turns };
 }
