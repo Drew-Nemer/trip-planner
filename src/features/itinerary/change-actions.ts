@@ -39,6 +39,8 @@ export type Changed =
 const MOVES = [
   "day",
   "start_time",
+  // Which plan it comes after, while it has no hour.
+  "place_at",
   "end_day",
   "status",
   "category",

@@ -243,14 +243,7 @@ export function OpenedPlan({
               onChange={edits.change}
               leaves={shown.category === "travel" ? null : plan.timing?.leaveBy}
               onLeaves={() => open("getting")}
-              loose={
-                <LooseTimes
-                  plan={shown}
-                  spaceKey={trip.spaceKey}
-                  day={shown.day}
-                  onDone={back}
-                />
-              }
+              loose={<LooseTimes plan={shown} onChange={edits.change} />}
             />
           )}
           {view === "name" && <NamePart activity={shown} onDone={back} />}
