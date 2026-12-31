@@ -38,7 +38,6 @@ import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 import { withItsPerson, withWhatOneIs } from "./spoken-of";
 import { takesHome } from "./take-home";
 import { asCorrected } from "./taken-back";
-import { arrivalToCome } from "./to-come";
 import { withoutCanYou } from "./wishes";
 import { asDressed } from "./worn-words";
 
@@ -691,15 +690,6 @@ export async function readByModel(
     const each = items.flatMap((item) => withWhatIsOut(item, text, facts));
     const meant = each.flatMap(({ said: words, may, isQuestion }) => {
       const said = words.replace(/[’‘]/g, "'");
-      const isNext = isToldNext(said, text);
-      const toCome = isQuestion
-        ? null
-        : arrivalToCome(may, said, facts.around, { near, isNext });
-      if (toCome) {
-        near = readDay(said, facts.around).day ?? near;
-        isAfterLook = false;
-        return toCome;
-      }
       const reads = may
         .filter((read) => isTheirs(read, said))
         .map((read) => asPut(asSaid(read), said, text));
@@ -721,6 +711,7 @@ export async function readByModel(
         if (one && /^(?:change|book|reach)$/.test(one.do)) near = undefined;
         if (!one) return [];
         if (one.do !== "plan") return one;
+        const isNext = isToldNext(said, text);
         return { ...one, ...(near && { near }), ...(isNext && { isNext }) };
       });
       const told = (all: Meaning[]): Meant => ({
