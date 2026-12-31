@@ -60,6 +60,16 @@
   backdrop-filter: blur(22px) saturate(1.6);
 }
 
+/* Rows to pick from. They slide under the heading, which stays with its way
+   back. */
+.list {
+  min-height: 0;
+  margin: 0 -0.75rem -0.75rem;
+  padding: 0 0.75rem 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .line {
   display: flex;
   flex: none;
@@ -126,8 +136,7 @@
   white-space: nowrap;
   opacity: 1;
 }
-.add,
-.paste {
+.add {
   flex: none;
   min-width: 4rem;
   height: 2.75rem;
@@ -136,16 +145,11 @@
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
-}
-.add {
   background: var(--primary);
   color: var(--primary-foreground);
 }
 .add:disabled {
   opacity: 0.6;
-}
-.paste {
-  background: var(--secondary);
 }
 .pick {
   position: relative;
@@ -165,7 +169,6 @@
   height: 1.5rem;
 }
 .add:focus-visible,
-.paste:focus-visible,
 .pick:has(:focus-visible),
 .adds button:focus-visible {
   outline: 2px solid var(--ring);

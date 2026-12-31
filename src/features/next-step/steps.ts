@@ -8,6 +8,7 @@
  * never asked twice. What was waved away is kept in `skipped.ts`.
  */
 import type { Asks, Start } from "@/features/add-plan/adding";
+import { stayWord } from "@/features/itinerary/days";
 import { goesHome } from "@/features/itinerary/fits";
 import { isReturn, isTimeIn, planKind } from "@/features/itinerary/kinds";
 import { nightsWithoutAStay } from "@/features/itinerary/trip-problems";
@@ -50,11 +51,17 @@ const FROM_THERE = /\b(?:airport|station|terminal|depot)\b/i;
 /** A ride within a place, unless it goes to where the big ones leave. */
 const LOCAL = new Set(["Shuttle", "Ride", "Walk"]);
 
+/** "Drive back to the lodge", which is not on its way home. */
+const isBackToBed = ({ title }: Activity) =>
+  /\bback to\b/i.test(title) && stayWord(title) !== null;
+
 /** The way there or home, and not a ride to dinner or back to the hotel. */
-function isJourney(plan: Activity): boolean {
+export function isJourney(plan: Activity): boolean {
   if (plan.category !== "travel") return false;
   if (goesHome(plan)) return true;
-  if (isReturn(plan) || CITY_RIDE.test(plan.title)) return false;
+  if (isReturn(plan) || isBackToBed(plan) || CITY_RIDE.test(plan.title)) {
+    return false;
+  }
   return !LOCAL.has(planKind(plan).label) || FROM_THERE.test(plan.title);
 }
 
@@ -132,24 +139,27 @@ export function stepsOf({ trip, places, plans, today }: Facts): NextStep[] {
       (day) => day < until,
     );
     const bare = nightsWithoutAStay(nights, beds);
-    const [first] = bare;
-    if (!first) continue;
-    const gap = bare.findIndex((day, at) => day !== addDays(first, at));
-    const out = addDays(first, gap === -1 ? bare.length : gap);
-    add(
-      "stay",
-      `stay ${first}`,
-      {
-        title:
-          bare.length < nights.length
-            ? `Where do you sleep on ${on(first)}?`
-            : legs.length > 1 && leg.name
-              ? `Where are you staying in ${short(leg.name)}?`
-              : "Where are you staying?",
-        example: `Pine Lodge, ${on(first)} to ${on(out)}`,
-      },
-      { day: first, stayUntil: out },
-    );
+    // Each run of nights without a bed, since one stay can fill one of them.
+    for (const first of bare.filter(
+      (day) => !bare.includes(addDays(day, -1)),
+    )) {
+      let out = addDays(first, 1);
+      while (bare.includes(out)) out = addDays(out, 1);
+      add(
+        "stay",
+        `stay ${first}`,
+        {
+          title:
+            bare.length < nights.length
+              ? `Where do you sleep on ${on(first)}?`
+              : legs.length > 1 && leg.name
+                ? `Where are you staying in ${short(leg.name)}?`
+                : "Where are you staying?",
+          example: `Pine Lodge, ${on(first)} to ${on(out)}`,
+        },
+        { day: first, stayUntil: out },
+      );
+    }
   }
 
   const home = journeys.some(

@@ -446,11 +446,12 @@ const ASKINGS: Asking[] = [
     (what, to) => [{ do: "change", what, to }],
   ],
   [
-    /^(?:move|push|shift|bump|slide|make(?! (?:(?:my|our|the) )?way\b)) (.+?)(?: (?:back|out))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: later)?)$/i,
+    /^(?:move|push|shift|bump|slide|make(?! (?:(?:my|our|the) )?way\b)) (?!.* (?:up|forward) (?:by )?(?:an?|half|\d+|two|three)\b)(.+?)(?: (?:back|out))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: later)?)$/i,
     (what, by) => [
       { do: "change", what, to: / later$/i.test(by) ? by : `${by} later` },
     ],
   ],
+  // "Move the spa up an hour" is an hour earlier.
   [
     /^(?:move|push|shift|bump|slide|make) (.+?)(?: (?:up|forward))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: earlier| sooner)?)$/i,
     (what, by) => [
@@ -1397,3 +1398,19 @@ export const isInOwnWords = (text: string) =>
   MINE.test(text.replace(/[’‘]/g, "'")) &&
   !LETTER.test(text) &&
   text.trim().split(/\n+/).length <= LINES;
+
+/** Stands in no sentence about one's own trip. */
+const ONLY_IN_LETTERS =
+  /\b(?:dear|unsubscribe|receipt|invoice|e-?ticket)\b|\bthank(?:s| you) for (?:your|booking|choosing|staying)\b|https?:|\S@\S/i;
+/** Stands in one now and then, but not in that many lines. */
+const IN_BOOKINGS =
+  /\b(?:confirmation|reservation|booking|itinerary|total)\b|[$€£] ?\d/i;
+
+/**
+ * True for a letter or a booking that was copied whole. Such a text is read
+ * on the phone and by the rules, and never goes to the model.
+ */
+export const isLetter = (text: string) =>
+  ONLY_IN_LETTERS.test(text) ||
+  (text.trim().split(/\n+/).length > LINES &&
+    (LETTER.test(text) || IN_BOOKINGS.test(text)));

@@ -1,7 +1,6 @@
 "use client";
 
 import { ImageUp } from "lucide-react";
-import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import {
   type ReactNode,
@@ -14,6 +13,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { settleTaps } from "@/components/double-tap";
 import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
 import { late } from "@/components/late";
@@ -21,10 +21,12 @@ import { isSignalGone, saved, withSignal } from "@/components/save-failed";
 import { useGoOn, useSending } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
 import { SLOW_MS, useLasting } from "@/components/use-lasting";
-import { hasClosed, useModal } from "@/components/use-modal";
+import { hasClosed, isPulledDown, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { countShown, hasSeen, markSeen } from "@/features/guide/seen";
 import { areaUnder } from "@/features/navigation/area-under";
+import { SettleList, type ToSettle } from "@/features/next-step/settle-list";
+import { useSkipped } from "@/features/next-step/skipped";
 import { pictureIn } from "@/features/photos/copied";
 import { mapLinkIn } from "@/features/places/map-link";
 import { withItsPlan } from "@/features/still-open/unbooked";
@@ -33,6 +35,7 @@ import {
   inFullFor,
   isAsking,
   isInOwnWords,
+  isLetter,
   isTelling,
 } from "@/features/telling/by-rules";
 import type { Named } from "@/features/telling/called";
@@ -50,17 +53,40 @@ import {
   useStartAdding,
 } from "./adding";
 import { AddsRow } from "./adds-row";
+import { BackHeading } from "./back-heading";
+import { ChangeOne } from "./change-one";
 import { fromClipboard } from "./clipboard";
 import { FirstQuestion } from "./first-question";
+import { FirstRows, type ToPack } from "./first-rows";
 import type { OnTrip } from "./in-trip";
 import { type Lines, linesOf, packLines, unpackLines } from "./kept-lines";
+import { CheckList, fetchList } from "./late-list";
 import { NotHereYet } from "./not-here-yet";
+import {
+  IS_FULL,
+  LONG_READ_MS,
+  NO_SIGNAL,
+  NOT_A_BOOKING,
+  NOT_READ,
+  type Note,
+  NoteLine,
+  OpenOutfit,
+  readingWords,
+  SAID_MORE,
+  whyNot,
+} from "./note-line";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
 import { goesOn, isSameWords } from "./same-words";
 import { changeToSay } from "./say-change";
 import { isHalfSaid } from "./shorten";
 import type { StayToFill } from "./stay-to-fill";
+import {
+  isShortPaste,
+  LONG_PASTE,
+  MOST_LETTERS,
+  TypedLine,
+} from "./typed-line";
 import { useAboveKeyboard } from "./use-keyboard";
 import { useLookWay } from "./use-look-way";
 import { type PackingTo, usePackWay } from "./use-pack-way";
@@ -68,6 +94,7 @@ import { usePicture } from "./use-picture";
 import { usePlanWay } from "./use-plan-way";
 import { useTodoWay } from "./use-todo-way";
 import type { Saved, Way } from "./way";
+import { WhichPlan } from "./which-plan";
 
 /** The tickets are only fetched once a journey of several is pasted. */
 const SeveralBookings = late(
@@ -75,27 +102,10 @@ const SeveralBookings = late(
   NotHereYet,
 );
 
-/** So is the list of what was told, with the drawings of things on it. */
-const fetchList = () => import("@/features/telling/check-list");
-const CheckList = late(
-  () => fetchList().then((module) => module.CheckList),
-  NotHereYet,
-);
-
 /** That the line also changes plans, as `guide/seen.ts` remembers it. */
 const CAN_CHANGE = "change-in-words";
 /** How long something can be taken back. */
 const UNDO_MS = 10_000;
-/** Most things are read in three seconds. After this it is said to go on. */
-const LONG_READ_MS = 4000;
-/** From this many letters on, the line needs a smaller size to show them. */
-const LONG_LINE = 18;
-/** More than this in one paste is a booking or a list, not a name. */
-const LONG_PASTE = 60;
-/** A paragraph said out loud, or a long list. `hear` takes as much. */
-const MOST_LETTERS = 4000;
-const NOT_A_BOOKING =
-  "Nothing in that looks like a booking. Paste the whole email, or type it in a few words.";
 const NO_BOOKING_IN_PICTURE =
   "No booking was found in that picture. Try one that shows the day and the name, or type it in a few words.";
 const PICTURE_NOT_READ =
@@ -104,13 +114,7 @@ const NOT_READ_YET =
   "No signal, so this can’t be read as a booking yet. Paste it again once you’re connected.";
 const FROM_PICTURE = "Read from your picture. Check the day, time and number.";
 const NOTHING_HEARD = "None of that was clear. Try it in other words.";
-const SAID_MORE = "The words changed while they were read. Tap Next again.";
 const SAID_AGAIN = "That was just added.";
-const NO_SIGNAL =
-  "No signal. Your words stay here and nothing is saved yet. Tap Next once you’re connected.";
-const NOT_READ =
-  "That couldn’t be read just now. Your words stay here and nothing is saved yet. Tap Next again.";
-const IS_FULL = "That’s a lot at once. Tap Next, and then go on.";
 
 /** What brings back the four kinds while there are words in the line. */
 const NOT_THAT: Record<Adds, string> = {
@@ -134,6 +138,11 @@ export type AddingTo = PackingTo & {
   placed: Activity[];
   /** The plans that have no booking yet, which one that is read may be for. */
   waiting: Activity[];
+  /** Every plan that is to happen, in the order of its day. */
+  planned: Activity[];
+  toPack: ToPack;
+  /** What is still to settle before they leave. */
+  toSettle: ToSettle[];
   /** What there is already, for what a line leaves out. */
   onTrip: (OnTrip & Named)[];
   home: string | null;
@@ -144,13 +153,10 @@ export type AddingTo = PackingTo & {
   canReadMail: boolean;
 };
 
-/** What went wrong, something to look at, or the answer to what was asked. */
-type Note =
-  | string
-  | { hint: string }
-  | { asked: string; answer: string }
-  /** With the outfit whose lock is in the way. */
-  | { hint: string; locked: string };
+/** What the panel shows: its line, a list to pick from, or one plan by id. */
+type Step = "line" | "which" | "settle" | { plan: string; from: List };
+/** What a plan was picked from, and where Back leads. */
+type List = "which" | "settle";
 
 type Done = Saved & {
   adds: Adds;
@@ -167,11 +173,12 @@ type Done = Saved & {
  */
 export function AddPanel(to: AddingTo) {
   const { spaceKey, tripId, days } = to;
-  const { asked, close, show } = useContext(HostContext);
+  const { asked, close, show, openPlan } = useContext(HostContext);
   const now = useNow(to.nowOnServer);
   const today = now?.today ?? days[0];
   const isNewTrip = to.plans.length + to.placed.length === 0;
 
+  const [step, setStep] = useState<Step>("line");
   const [adds, setAdds] = useState<Adds>("plan");
   const [text, setText] = useState("");
   /**
@@ -250,6 +257,15 @@ export function AddPanel(to: AddingTo) {
       ? plan.question
       : null;
   const canAdd = way.needsNoWords || text.trim() !== "";
+  /** It asks what she wants, as long as nothing else does. */
+  const asksWhat =
+    asked?.asksWhat === true && adds === "plan" && asking === null;
+  const skipped = useSkipped(tripId);
+  // From the day they leave, the trip never shows what wasn't done.
+  const toSettle =
+    today < days[0]
+      ? to.toSettle.filter(({ id }) => !skipped.includes(id))
+      : [];
   let hint: string | null = null;
   if (answered !== null) hint = null;
   else if (asking) hint = `Like “${asking.example}”, in your own words.`;
@@ -257,6 +273,14 @@ export function AddPanel(to: AddingTo) {
   else if (sayChange && !done) hint = `Or change a plan: “${sayChange}”`;
   // It makes room for the next plan as soon as she starts on it.
   const isFilling = toFill !== null && adds === "plan" && text === "";
+  /** Nothing is said yet, so what else she may have come for is offered. */
+  const isOpening = asksWhat && text === "" && !isTalk && !isFilling;
+  const picked =
+    typeof step === "object"
+      ? to.planned.find(({ id }) => id === step.plan)
+      : undefined;
+  // It was taken off the plan, here or by someone else.
+  if (typeof step === "object" && !picked) setStep("line");
 
   // Set up afresh each time it is opened, before it is drawn.
   const [opened, setOpened] = useState<Asked | null>(null);
@@ -274,13 +298,19 @@ export function AddPanel(to: AddingTo) {
       setNear(on ?? days[0]);
       setAsking(asked.asks ?? null);
       // Not where a time or a kind was tapped: that is to be a new plan.
-      const isOpenEnded = !(asked.asks || asked.gap || asked.kind);
+      const isOpenEnded = !(
+        asked.asks ||
+        asked.gap ||
+        asked.kind ||
+        asked.asksWhat
+      );
       setSayChange(
         isOpenEnded && !hasSeen(CAN_CHANGE)
           ? changeToSay(to.onTrip, days)
           : null,
       );
       setNote(null);
+      setStep("line");
       // The trip may be another by now, and the words are still in the line.
       setHearing(null);
       setHoldToPaste(false);
@@ -332,10 +362,10 @@ export function AddPanel(to: AddingTo) {
   useAboveKeyboard(dialog, isOpen);
   const keys = useKeysFirst();
   // In the same moment as the tap, or a phone won't bring its keyboard up.
-  const isPlacing = plan.where !== null;
+  const isAtLine = plan.where === null && step === "line";
   useEffect(() => {
-    if (isOpen && !isPlacing) line.current?.focus();
-  }, [isOpen, isPlacing]);
+    if (isOpen && isAtLine) line.current?.focus();
+  }, [isOpen, isAtLine]);
   // Here as well: a phone only lets a page paste in answer to a tap.
   const pasteAsked = useEffectEvent(pasteFromClipboard);
   const pastes = asked?.paste ?? false;
@@ -362,6 +392,14 @@ export function AddPanel(to: AddingTo) {
     // The days behind can follow a letter later than the line.
     startTransition(() => show(shown));
   }, [shown, show]);
+
+  function goTo(next: Step) {
+    // Another list is under the finger now, and so is the next tap.
+    settleTaps();
+    setNote(null);
+    setStep(next);
+  }
+  const goBack = () => goTo(typeof step === "object" ? step.from : "line");
 
   /** What just left the line, until a key is pressed. */
   const sent = useRef<string | null>(null);
@@ -426,15 +464,10 @@ export function AddPanel(to: AddingTo) {
           if (heard.heard.some(isChange)) markSeen(CAN_CHANGE);
           return startTransition(() => setHearing(heard));
         }
-        const why = new Set(heard.rest.flatMap((one) => one.why ?? []));
-        const said = [...why].join("\n") || NOTHING_HEARD;
-        const isAnswer =
-          why.size > 0 && heard.rest.every((one) => one.isQuestion);
-        const locked = heard.rest.find((one) => one.locked)?.locked;
-        if (locked) return setNote({ hint: said, locked });
-        if (!isAnswer) return setNote(said);
+        const said = whyNot(heard, typedLine, NOTHING_HEARD);
+        setNote(said);
+        if (typeof said === "string" || !("answer" in said)) return;
         // It leaves the line, or the next one is typed on the end of it.
-        setNote({ asked: typedLine, answer: said });
         setText("");
         line.current?.focus();
       } catch (error) {
@@ -550,7 +583,7 @@ export function AddPanel(to: AddingTo) {
     } else if (
       adds !== "plan" ||
       raw.trim().length <= LONG_PASTE ||
-      isTelling(raw, "plan", around)
+      (isTelling(raw, "plan", around) && !isLetter(raw))
     ) {
       // A list from her notes: every line is one more thing.
       typeIn(raw);
@@ -561,6 +594,14 @@ export function AddPanel(to: AddingTo) {
       setNote(NOT_A_BOOKING);
       line.current?.focus();
     }
+  }
+
+  /** What is pasted while one plan is changed. False when it is no booking. */
+  async function pasteOnPlan(raw: string) {
+    const read = await readPasted(raw, days).catch(() => null);
+    if (!read?.booking && !read?.several) return false;
+    goTo("line");
+    return take(read);
   }
 
   async function pasteFromClipboard() {
@@ -582,6 +623,13 @@ export function AddPanel(to: AddingTo) {
       aria-label="Add"
       className={styles.panel}
       data-beside-list
+      onCancel={(event) => {
+        // Escape, and Back on a phone that has one: one step at a time.
+        if (event.target !== event.currentTarget || step === "line") return;
+        if (isPulledDown(event)) return;
+        event.preventDefault();
+        goBack();
+      }}
       onClose={(event) => {
         if (!hasClosed(event)) return;
         close();
@@ -659,15 +707,56 @@ export function AddPanel(to: AddingTo) {
             }
             onLeave={() => setHearing(null)}
           />
+        ) : step === "which" ? (
+          <WhichPlan
+            plans={to.planned}
+            days={days}
+            today={today}
+            onPick={(id) => goTo({ plan: id, from: "which" })}
+            onBack={goBack}
+          />
+        ) : step === "settle" ? (
+          <>
+            <BackHeading takesFocus onBack={goBack}>
+              Still to settle
+            </BackHeading>
+            <SettleList
+              points={toSettle}
+              className={styles.list}
+              onAdd={({ start }) => startAdding({ ...start, asksWhat: true })}
+              onOpen={(id) => {
+                if (!openPlan(id)) return goTo({ plan: id, from: "settle" });
+                dialog.current?.close();
+              }}
+            />
+          </>
+        ) : picked ? (
+          <ChangeOne
+            {...to}
+            key={picked.id}
+            plan={picked}
+            around={around}
+            now={{ today, minutes: now?.minutes ?? 0 }}
+            who={pack.who}
+            hasUndo={done !== null}
+            onDone={(did, bringBack) =>
+              setDone({ ...did, adds: "plan", typed: "", bringBack })
+            }
+            onBack={goBack}
+            onPasted={pasteOnPlan}
+            onLeave={() => dialog.current?.close()}
+          />
         ) : adds === "plan" && plan.where ? (
           plan.where
         ) : (
           <>
-            {adds === "plan" && asking && (
-              <h2 className="px-1 pt-1 text-xl/6 font-extrabold">
-                {asking.title}
-              </h2>
-            )}
+            {adds === "plan" &&
+              (asking || (asksWhat && !question)) &&
+              !isFilling && (
+                <h2 className="px-1 pt-1 text-xl/6 font-extrabold">
+                  {asking?.title ?? "What do you want to do?"}
+                </h2>
+              )}
             <form
               className={styles.line}
               onSubmit={(event) => {
@@ -676,74 +765,57 @@ export function AddPanel(to: AddingTo) {
               }}
             >
               {!isTold && way.picture}
-              {/* Grows with what is typed: the same words behind it, unseen,
-                  give it its height. */}
-              <div
-                data-words={text}
-                className={`as-typed ${styles.words} ${text.length >= LONG_LINE ? styles.long : ""}`}
-              >
-                <textarea
-                  ref={line}
-                  rows={1}
-                  value={text}
-                  aria-label={way.label}
-                  placeholder={
-                    holdToPaste
-                      ? "Hold here and paste"
-                      : isSlow
-                        ? "Saving…"
-                        : adds === "plan" && asking
-                          ? "Type it or say it"
-                          : way.example
+              <TypedLine
+                ref={line}
+                text={text}
+                label={way.label}
+                placeholder={
+                  holdToPaste
+                    ? "Hold here and paste"
+                    : isSlow
+                      ? "Saving…"
+                      : adds === "plan" && (asking || asksWhat)
+                        ? "Type it or say it"
+                        : way.example
+                }
+                onKey={() => {
+                  sent.current = null;
+                }}
+                onDone={() => add()}
+                onChange={(event) => {
+                  const { value } = event.target;
+                  if (
+                    sent.current &&
+                    value &&
+                    isSameWords(sent.current, value)
+                  ) {
+                    // Nobody typed that: the microphone was still on.
+                    setText("");
+                    return setNote({ hint: SAID_AGAIN });
                   }
-                  autoComplete="off"
-                  enterKeyHint="done"
-                  maxLength={MOST_LETTERS}
-                  onKeyDown={(event) => {
-                    sent.current = null;
-                    // The Enter that ends a word in Japanese is not a Done.
-                    if (event.key !== "Enter" || event.nativeEvent.isComposing)
-                      return;
+                  setText(value);
+                  setSwitching(false);
+                  setSettling(false);
+                  if (value === "") plan.forget();
+                  // Past this a phone goes on writing, and none of it lands.
+                  const isFull = value.length >= MOST_LETTERS;
+                  setNote(isFull ? { hint: IS_FULL } : null);
+                  seen.drop();
+                }}
+                onPaste={(event) => {
+                  sent.current = null;
+                  const raw = event.clipboardData.getData("text");
+                  const picture = pictureIn(event.clipboardData.files);
+                  if (picture && !raw.trim()) {
                     event.preventDefault();
-                    if (!event.repeat) add();
-                  }}
-                  onChange={(event) => {
-                    const { value } = event.target;
-                    if (
-                      sent.current &&
-                      value &&
-                      isSameWords(sent.current, value)
-                    ) {
-                      // Nobody typed that: the microphone was still on.
-                      setText("");
-                      return setNote({ hint: SAID_AGAIN });
-                    }
-                    setText(value);
-                    setSwitching(false);
-                    setSettling(false);
-                    if (value === "") plan.forget();
-                    // Past this a phone goes on writing, and none of it lands.
-                    const isFull = value.length >= MOST_LETTERS;
-                    setNote(isFull ? { hint: IS_FULL } : null);
-                    seen.drop();
-                  }}
-                  onPaste={(event) => {
-                    sent.current = null;
-                    const raw = event.clipboardData.getData("text");
-                    const picture = pictureIn(event.clipboardData.files);
-                    if (picture && !raw.trim()) {
-                      event.preventDefault();
-                      setNote(null);
-                      return void seen.read(picture);
-                    }
-                    const isShort =
-                      raw.trim().length <= LONG_PASTE && !/\n./.test(raw);
-                    if (isShort && !mapLinkIn(raw)) return;
-                    event.preventDefault();
-                    void paste(raw);
-                  }}
-                />
-              </div>
+                    setNote(null);
+                    return void seen.read(picture);
+                  }
+                  if (isShortPaste(raw) && !mapLinkIn(raw)) return;
+                  event.preventDefault();
+                  void paste(raw);
+                }}
+              />
               {question ? null : canAdd ? (
                 <button
                   type="submit"
@@ -755,31 +827,22 @@ export function AddPanel(to: AddingTo) {
                 </button>
               ) : (
                 adds === "plan" && (
-                  <>
-                    <label className={styles.pick}>
-                      <ImageUp aria-hidden />
-                      <input
-                        type="file"
-                        accept="image/*"
-                        aria-label="Read a screenshot of a booking"
-                        className="sr-only"
-                        onChange={(event) => {
-                          const picture = pictureIn(event.target.files ?? []);
-                          // So choosing the same one again counts as choosing.
-                          event.target.value = "";
-                          setNote(null);
-                          if (picture) void seen.read(picture);
-                        }}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className={styles.paste}
-                      onClick={() => void pasteFromClipboard()}
-                    >
-                      Paste
-                    </button>
-                  </>
+                  <label className={styles.pick}>
+                    <ImageUp aria-hidden />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      aria-label="Read a screenshot of a booking"
+                      className="sr-only"
+                      onChange={(event) => {
+                        const picture = pictureIn(event.target.files ?? []);
+                        // So choosing the same one again counts as choosing.
+                        event.target.value = "";
+                        setNote(null);
+                        if (picture) void seen.read(picture);
+                      }}
+                    />
+                  </label>
                 )
               )}
             </form>
@@ -821,15 +884,13 @@ export function AddPanel(to: AddingTo) {
             ) : isTalk ? (
               <p className="as-typed px-1 text-sm font-semibold text-muted-foreground">
                 {isListening
-                  ? isLongRead
-                    ? "Still reading. Your words stay here…"
-                    : "Reading…"
+                  ? readingWords(isLongRead)
                   : (answered ??
                     (isAsked
                       ? "Answered from what is on this trip."
                       : "You look it over before anything is saved."))}
               </p>
-            ) : (
+            ) : isOpening ? null : (
               <div className="flex flex-wrap gap-1.5">{way.chips}</div>
             )}
             {seen.isReading && (
@@ -842,18 +903,28 @@ export function AddPanel(to: AddingTo) {
             )}
             {note && <NoteLine note={note} />}
             {note && typeof note !== "string" && "locked" in note && (
-              <Link
+              <OpenOutfit
                 href={routes.outfit(spaceKey, tripId, note.locked)}
-                onNavigate={() => dialog.current?.close()}
-                className="press grid min-h-11 place-items-center self-start rounded-2xl bg-[#302c7c]/8 px-4 text-[15px] font-extrabold text-[#302c7c]"
-              >
-                Open that outfit
-              </Link>
+                onLeave={() => dialog.current?.close()}
+              />
             )}
-            {!isTalk && !question && way.below}
+            {!isTalk && !question && !isOpening && way.below}
+            {isOpening && (
+              <FirstRows
+                spaceKey={spaceKey}
+                tripId={tripId}
+                today={today}
+                toPack={to.toPack}
+                canChange={to.planned.length > 0}
+                toSettle={toSettle.length}
+                onChange={() => goTo("which")}
+                onSettle={() => goTo("settle")}
+              />
+            )}
             {/* It stands right on the keyboard, so it goes away while there
                 are words: a slip there turned a plan into a to-do. */}
-            {question || isFilling ? null : text === "" || isSwitching ? (
+            {question || isFilling || isOpening ? null : text === "" ||
+              isSwitching ? (
               <AddsRow
                 legend="What to add"
                 adds={adds}
@@ -876,7 +947,13 @@ export function AddPanel(to: AddingTo) {
                 {NOT_THAT[adds]}
               </button>
             )}
-            {adds === "plan" && !text && !isTalk && !isFilling && to.mail}
+            {adds === "plan" &&
+              !text &&
+              !isTalk &&
+              !isFilling &&
+              // On a trip with plans it is with the bookings.
+              !(isOpening && !isNewTrip) &&
+              to.mail}
           </>
         )}
         <button
@@ -899,20 +976,6 @@ export function AddPanel(to: AddingTo) {
         )}
       </div>
     </dialog>
-  );
-}
-
-function NoteLine({ note }: { note: Note }) {
-  const [words, look] =
-    typeof note === "string"
-      ? [note, "text-sm text-clay"]
-      : "hint" in note
-        ? [note.hint, "text-sm font-semibold text-muted-foreground"]
-        : [note.answer, "text-base font-semibold whitespace-pre-line"];
-  return (
-    <p aria-live="polite" className={`as-typed px-1 ${look}`}>
-      {words}
-    </p>
   );
 }
 
