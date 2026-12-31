@@ -84,6 +84,7 @@ December 30, 2026. Whole sentences right, with the mark at 80%:
 | 4f4c04a, all 52, two runs | 35 | **48 and 49** | 47 and 47 |
 | 066cd02, all 52, two runs | 35 | **50 and 51** | 49 and 50 |
 | fb447a1, all 52, three runs | 35 | **46, 52 and 48** | 44, 51 and 47 |
+| 3470936, all 52, two runs | 35 | **47 and 48** | 46 and 46 |
 
 The second set, whose sentences nobody had repaired anything for. 80% would be 27
 of 33:
@@ -102,6 +103,7 @@ of 33:
 | 4f4c04a, two runs | 18 | 27 and 29 | 27 and 30 |
 | 066cd02, two runs | 18 | 27 and 29 | 29 and 30 |
 | fb447a1, three runs | 18 | 26, 29 and 28 | 28, 31 and 30 |
+| 3470936, two runs | 18 | 27 and 28 | 29 and 30 |
 
 The third set, 80% would be 28 of 35:
 
@@ -118,6 +120,7 @@ The third set, 80% would be 28 of 35:
 | 4f4c04a, two runs | 21 | 29 and 31 | 29 and 31 |
 | 066cd02, two runs | 21 | 29 and 29 | 29 and 29 |
 | fb447a1, three runs | 21 | 29, 30 and 30 | 29, 30 and 30 |
+| 3470936, two runs | 21 | 31 and 30 | 31 and 30 |
 
 The surprises, 80% would be 16 of 20. The same line can also be typed on the
 packing screen, where a line is things to pack:
@@ -136,6 +139,7 @@ packing screen, where a line is things to pack:
 | 4f4c04a, two runs | 17 | 17 and 17 | 17 and 17 | 17 and 17 |
 | 066cd02, two runs | 17 | 18 and 18 | 18 and 18 | 18 and 18 |
 | fb447a1, three runs | 17 | 18, 18 and 18 | 18, 18 and 18 | 18, 18 and 18 |
+| 3470936, two runs | 17 | 17 and 18 | 17 and 18 | 17 and 18 |
 
 Of 40 things in them, 5 to 7 were lost or turned into something else without a
 word, on the packing screen 8 or 9, with either version. Brands nobody knows were
@@ -157,6 +161,7 @@ The fourth set, 80% would be 25 of 31. In 1d73bb2 nothing of it was built yet:
 | 4f4c04a, two runs | 19 | 29 and 28 | 10 and 11 of 11 | 29 and 28 |
 | 066cd02, two runs | 19 | 29 and 28 | 11 and 10 of 11 | 29 and 28 |
 | fb447a1, two runs | 19 | 28 and 26 | 11 and 9 of 11 | 27 and 25 |
+| 3470936, two runs | 19 | 26 and 26 | 9 and 10 of 11 | 26 and 26 |
 
 The two whole weekends (19 and 17 plans) took 4.6 to 8.2 seconds; the app waits 8
 for the AI.
@@ -227,6 +232,16 @@ planned; 6495c86 does the same. Nothing left out was ticked in the 114 tries ask
 before. With "bar" in place of "except" it was, in 9 of 42. A whole weekend told in
 one breath took the AI longer than the 8 seconds the app waits, both times, so the
 rules read it. The first of the three runs of the second set is one below its mark.
+
+3470936 (December 31, meant for after the weekend) waits up to 20 seconds, by the
+length of what was told. Every set meets its mark in both runs. While they ran the
+test copy went on to ffba47f, which asks and reads the same. The 43 sentences about
+landing and getting back were right in 122 of 129 tries, 109 in fb447a1. With "bar"
+nothing left out was ticked, in 8 tries. Three weekends told in one breath, up to
+514 letters and 20 things, were read by the AI 9 times of 9, in 4.1 to 9.7 seconds.
+One of 1,074 letters and about 36 things never was, 3 times of 3: the answer could
+not be used, most likely because it is cut off at 3,000 tokens. Up to its 26th
+thing it was read well.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
