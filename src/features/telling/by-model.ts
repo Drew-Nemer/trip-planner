@@ -20,7 +20,7 @@ import { plansCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
 import { asAllPacked, withNoneLeftOut } from "./done-packing";
 import type { Facts } from "./facts";
-import { withItsArrival } from "./gets-in";
+import { withItsArrival, withoutGettingIn } from "./gets-in";
 import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
@@ -302,6 +302,10 @@ const hoursIn = (text: string) =>
  */
 function noteFor(read: Reading, said: string, { around }: Facts): string {
   const note = read.note?.trim() ?? "";
+  // When it gets in stays, whatever else is said there: nothing else has it.
+  const [arrives = ""] = note.match(ARRIVES) ?? [];
+  const beside = note.slice(arrives.length).trim();
+  const told = arrives ? withoutGettingIn(said) : said;
   const kept = [read.what, note, read.newName].filter(Boolean).join(" ");
   const times = [read.startsAt, read.endsAt].flatMap((at) =>
     at ? `at ${at}` : [],
@@ -310,12 +314,13 @@ function noteFor(read: Reading, said: string, { around }: Facts): string {
   const hours = hoursIn(said);
   const isHourLost =
     !TOOK_BACK.test(said) && hours.some((hour) => !known.has(hour));
-  if (!isHourLost && !saysMore(said, kept)) return note;
+  if (!isHourLost && !saysMore(told, kept)) return note;
   const own = withoutFillers(plainTimes(said));
   const words = isHourLost
     ? own
     : (parseQuickActivity(readDay(own, around).rest)?.title ?? own);
-  return notesOf(saysMore(note, words) ? [note, words] : [words]) ?? note;
+  const theirs = saysMore(beside, words) ? [beside, words] : [words];
+  return notesOf(arrives ? [arrives, ...theirs] : theirs) ?? note;
 }
 
 /** What the model answered, as what the rules would have said for it. */

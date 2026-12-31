@@ -23,6 +23,14 @@ describe("an hour that an AI took for the wrong end of a journey", () => {
       { startsAt: "18:10" },
     ],
     ["we arrive saturday at ten past 6 on the coach", { endsAt: "18:10" }],
+    ["the coach pulls in at 6:10", { startsAt: "18:10" }],
+    ["coach is due in saturday at 6:10 pm", { startsAt: "18:10" }],
+    ["the coach gets back to Dorset at 6:10", { startsAt: "18:10" }],
+    ["the coach gets back into Dorset at 6:10", { startsAt: "18:10" }],
+    ["the coach gets us home by 6:10", { startsAt: "18:10" }],
+    ["we get back at 6:10 on the coach", { startsAt: "18:10" }],
+    ["our coach gets to Dorset at 6:10 pm", {}],
+    ["the coach pulls in at 6:10", { note: "Pulls in at 6:10 PM" }],
     [
       "coach to Dorset arriving saturday 6:10 pm",
       { note: "Arrives Saturday at 6:10 PM" },
@@ -48,12 +56,23 @@ describe("an hour that an AI took for the wrong end of a journey", () => {
     ["once we arrive at 3 take the coach to Dorset", "15:00"],
     ["arrive at the bus station by 9:30 for the coach to Dorset", "09:30"],
     ["the coach arrives at the stop at 9:30", "09:30"],
+    ["the coach pulls into the bus station at 9:30", "09:30"],
+    ["we arrive at 9:30 for the coach to Dorset", "09:30"],
+    ["get back at 9:30 to catch the coach to Dorset", "09:30"],
+    ["get back on the coach at 9:30", "09:30"],
+    ["we get in the coach at 9:30", "09:30"],
+    ["when we get back at 9:30 take the coach to Dorset", "09:30"],
     ["coach to Dorset arrives in the evening, leaves at 3", "15:00"],
     // Another hour than the one it handed over.
     ["the coach arrives at 6:10, then a coach to Dorset", "19:00"],
   ])("stays when it leaves: %s", (said, startsAt) => {
     const one = read("Coach to Dorset", { startsAt });
     expect(withItsArrival(one, said)).toEqual(one);
+  });
+
+  it("makes up no half of the day that wasn't said", () => {
+    const coach = read("Coach to Dorset");
+    expect(withItsArrival(coach, "the coach pulls in at 6:10")).toEqual(coach);
   });
 
   it("doesn't take a shuttle for the coach that it waits for", () => {

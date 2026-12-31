@@ -309,6 +309,38 @@ describe("a coach of which only the arrival is said", () => {
       ).toEqual(["Coach, Sat, Mar 6, Afternoon (Arrives at 3:25 PM)"]);
     }
   });
+
+  it("keeps its hour, in whatever words it was said", async () => {
+    for (const said of [
+      "our flight lands at 11:20 am on saturday",
+      "the flight touches down saturday at 11:20 am",
+      "our flight is due in at 11:20 am saturday",
+      "saturday the flight gets back at 11:20 am",
+    ]) {
+      for (const over of [
+        { note: "Arrives at 11:20 AM" },
+        { startsAt: "11:20" },
+        { endsAt: "11:20" },
+        {},
+      ]) {
+        const read = { do: "plan", what: "Flight", day: "2027-03-06", ...over };
+        expect(await rowsFor(said, item(said, read)), said).toEqual([
+          "Flight, Sat, Mar 6, Morning (Arrives at 11:20 AM)",
+        ]);
+      }
+    }
+  });
+
+  it("keeps it beside what else was said of it", async () => {
+    const said = "our flight lands at 11:20 am saturday, June picks us up";
+    const read = { do: "plan", what: "Flight", day: "2027-03-06" };
+    const [row] = await rowsFor(
+      said,
+      item(said, { ...read, note: "Arrives at 11:20 AM" }),
+    );
+    expect(row).toContain("Arrives at 11:20 AM");
+    expect(row).toContain("June picks us up");
+  });
 });
 
 describe("asking a model", () => {
