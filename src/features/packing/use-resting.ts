@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 import type { PackingItem } from "@/lib/database.types";
 import {
   asItLay,
+  BARE_MS,
   type Laid,
   MOVED_MS,
   NONE,
@@ -22,6 +23,19 @@ import { useTap } from "./room/use-tap";
 
 /** What is tapped to pack a thing, and lies elsewhere once others have left. */
 const MOVES = "[data-thing], label:has([type=checkbox])";
+
+/** Whether the shelf of the open bag shows only the places of what went in. */
+function isShelfBare(): boolean {
+  const shelf = document.querySelector("[data-gap]")?.closest("section");
+  if (!shelf) return false;
+  const { left, right, top, bottom } = shelf.getBoundingClientRect();
+  return ![...shelf.querySelectorAll("[data-thing]")].some((thing) => {
+    const at = thing.getBoundingClientRect();
+    const x = (at.left + at.right) / 2;
+    const y = (at.top + at.bottom) / 2;
+    return x > left && x < right && y > top && y < bottom;
+  });
+}
 
 /**
  * Keeps a thing where it lies for a moment after its tick. Would it leave at
@@ -42,7 +56,7 @@ export function useResting() {
   const touched = useCallback(() => {
     if (timer.current === undefined) return;
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
+    const tidy = () => {
       timer.current = undefined;
       const laid = [...document.querySelectorAll(MOVES)].map((row) => ({
         row,
@@ -51,7 +65,12 @@ export function useResting() {
       // With a keyboard, the one it is on may leave now.
       tap(() => flushSync(() => setResting(NONE)));
       moved.current = { at: performance.now(), laid };
-    }, RESTS_MS);
+    };
+    timer.current = setTimeout(() => {
+      // No next thing is in sight there, so no tap can be meant for one.
+      if (isShelfBare()) tidy();
+      else timer.current = setTimeout(tidy, RESTS_MS - BARE_MS);
+    }, BARE_MS);
   }, [tap]);
   /** These are being ticked, and lie where they are given. */
   const rest = useCallback(
