@@ -8,7 +8,6 @@ import {
   useEffect,
   useMemo,
   useState,
-  useTransition,
 } from "react";
 import { ShelfThing } from "@/components/kit/day";
 import { SheetPanel } from "@/components/sheet";
@@ -282,7 +281,6 @@ export function All({
   const [groups] = useState(() => groupsOf(found));
   const [added, setAdded] = useState<string[]>([]);
   const [opened, setOpened] = useState<string[]>([]);
-  const [isAdding, startAdding] = useTransition();
   const left = (some: Suggestion[]) =>
     some.filter(
       ({ name }) => !added.includes(name) && !turnedDown.includes(name),
@@ -292,16 +290,17 @@ export function All({
   // Whoever picked a few is done, and needn't take the rest to get out.
   const hasAdded = onDone !== undefined && added.length > 0;
 
-  const addMany = (
+  const addMany = async (
     some: Suggestion[],
     how: (some: Suggestion[]) => Promise<boolean>,
-  ) =>
-    startAdding(async () => {
-      if (!(await how(some))) return;
-      startAdding(() =>
-        setAdded((now) => [...now, ...some.map(({ name }) => name)]),
-      );
-    });
+  ) => {
+    const names = some.map(({ name }) => name);
+    setAdded((now) => [...now, ...names]);
+    // What did not save goes back to being offered.
+    if (!(await how(some))) {
+      setAdded((now) => now.filter((name) => !names.includes(name)));
+    }
+  };
 
   const tile = (one: Suggestion) => (
     <li key={one.name} className={TILE}>
@@ -367,7 +366,6 @@ export function All({
                     type="button"
                     aria-label={`Add these ${still.length} under ${label}`}
                     className={LINK}
-                    disabled={isAdding}
                     onClick={() => addMany(still, onAddMany)}
                   >
                     Add these {still.length}
@@ -412,10 +410,9 @@ export function All({
                 "btn flex-1",
                 hasAdded ? "btn-quiet" : "btn-primary",
               )}
-              disabled={isAdding}
               onClick={() => addMany(rest, onAddRest)}
             >
-              {isAdding ? "Adding…" : `Add all ${rest.length}`}
+              Add all {rest.length}
             </button>
           )}
           {hasAdded && (

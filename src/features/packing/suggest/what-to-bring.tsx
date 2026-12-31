@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, startTransition, use, useMemo } from "react";
+import { Suspense, use, useMemo } from "react";
 import { SheetPanel } from "@/components/sheet";
 import type { Person } from "@/lib/database.types";
 import { Whose } from "../room/type-in";
@@ -91,11 +91,9 @@ function Opened({ facts: reading, people, typing, onClose }: Props) {
           turnedDown={turnedDown}
           onAdd={(one) => typing.add(one.typed, { shared: one.shared })}
           onAddMany={addMany}
-          onAddRest={async (some) => {
-            const worked = await addMany(some);
-            // With the page behind it, which said there was nothing yet.
-            if (worked) startTransition(onClose);
-            return worked;
+          onAddRest={(some) => {
+            onClose();
+            return addMany(some);
           }}
           onDone={onClose}
           onTurn={turn}

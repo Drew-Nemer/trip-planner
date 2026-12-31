@@ -46,6 +46,7 @@ import { withNames } from "./rename";
 import { keepSaid, type SaidBags, saidBagFor } from "./room/said-bags";
 import { bagsToAsk, sureBagFor } from "./room/where";
 import { secondTaps } from "./second-tap";
+import { isDraft } from "./typing";
 import { useResting } from "./use-resting";
 import { isWearing } from "./wearing";
 
@@ -467,7 +468,7 @@ export function PackingSelection({
       packed?: boolean,
       isNextPart?: boolean,
     ) => {
-      const some = items.filter(({ id }) => ids.includes(id));
+      const some = items.filter(({ id }) => ids.includes(id) && !isDraft(id));
       if (some.length === 0) return;
       const pocket = to.pocket ?? null;
       const known = [...bags, ...more].find(({ id }) => id === to.bagId);
@@ -627,7 +628,7 @@ export function PackingSelection({
   const tick = useCallback<Selection["tick"]>(
     (id, packed) => {
       const item = items.find((one) => one.id === id);
-      if (!item || item.packed === packed) return;
+      if (!item || item.packed === packed || isDraft(id)) return;
       if (packed) pack([item]);
       else tickThese([item], false, `Took ${item.name} out`);
     },
@@ -636,7 +637,7 @@ export function PackingSelection({
   const tickAll = useCallback<Selection["tickAll"]>(
     (ids, where) => {
       const some = items.filter(
-        ({ id, packed }) => ids.includes(id) && !packed,
+        ({ id, packed }) => ids.includes(id) && !packed && !isDraft(id),
       );
       if (some.length > 0) pack(some, where);
       else stop();

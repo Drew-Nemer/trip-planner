@@ -251,7 +251,11 @@ async function add(
 
 const places = z
   .array(
-    z.object({ bagId: id.nullable(), things: z.string().max(LONGEST_LINE) }),
+    z.object({
+      bagId: id.nullable(),
+      things: z.string().max(LONGEST_LINE),
+      shared: z.boolean().optional(),
+    }),
   )
   .max(50);
 
@@ -259,7 +263,7 @@ const places = z
  * Adds what was typed or tapped, each part to the bag it goes in, and gives
  * back the ids of what is new so it can be undone. `who` is a person, nobody
  * (shared), or `EACH_PERSON` to give everyone their own: one line of "wallet,
- * ID" becomes a wallet and an ID each.
+ * ID" becomes a wallet and an ID each. A part can be shared whoever it is for.
  *
  * On the way home it was got on the trip, such as a souvenir, and goes only
  * on the list for going home.
@@ -268,16 +272,17 @@ export async function addThings(
   spaceKey: string,
   tripId: string,
   who: string | null,
-  to: { bagId: string | null; things: string }[],
+  to: { bagId: string | null; things: string; shared?: boolean }[],
   on: Leg = "out",
 ): Promise<string[]> {
   const trip = await getTrip(spaceKey, tripId);
   const onTrip = leg.parse(on) === "home";
   const added: string[] = [];
   // One after another, so a thing named twice is not listed twice.
-  for (const { bagId, things } of places.parse(to)) {
+  for (const { bagId, things, shared } of places.parse(to)) {
     const where = bagId ? await placeIn(spaceKey, trip, { bagId }) : null;
-    added.push(...(await add(spaceKey, tripId, who, things, where, onTrip)));
+    const whose = shared ? null : who;
+    added.push(...(await add(spaceKey, tripId, whose, things, where, onTrip)));
   }
   return added;
 }
