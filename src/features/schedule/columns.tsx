@@ -33,7 +33,7 @@ import {
 } from "./hours";
 import { MissingStay } from "./missing";
 import { type Landing, slotAt, withMoves } from "./moving";
-import { isAnyTime, placeDay, type Scale } from "./placing";
+import { isAnyTime, opensAt, placeDay, type Scale } from "./placing";
 import { MomentLine, PlanBlock } from "./plan-block";
 import { useDragPlan } from "./use-drag-plan";
 import { useWindowSize } from "./use-screen";
@@ -253,7 +253,8 @@ export function Columns({
     );
   };
 
-  // It opens at 8, or at what is on earlier in the days in view, or at now.
+  // It opens at 8, or at what is on earlier in the days in view, or at now,
+  // and further down if a day would look empty.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when it opens; after that the finger decides
   useLayoutEffect(() => {
     const box = scroller.current;
@@ -265,14 +266,22 @@ export function Columns({
     );
     const early = Math.min(8 * 60, ...starts);
     const isToday = now && seen.some(({ day }) => day === now.today);
-    const room = box.clientHeight - size.head;
+    // The menu at the foot of a phone lies over the hours.
+    const menu = Number.parseFloat(getComputedStyle(box).scrollPaddingBottom);
+    const room = box.clientHeight - size.head - (menu || 0);
     const line = isToday ? toY(now.minutes) - room * 0.4 : 0;
     const top = Math.max(early > from * 60 ? toY(early) - 14 : 0, line);
     // The rows above the hours are all there, or not at all: never cut.
     const whole = band > room / 3 ? band : 0;
+    const inView = placed.slice(first, first + across);
     box.scrollTo({
       left: first * column.getBoundingClientRect().width,
-      top: top < band ? whole : top,
+      top: opensAt(top < band ? whole : top, inView, {
+        strip: band,
+        room,
+        least: size.least,
+        now: isToday ? band + toY(now.minutes) : null,
+      }),
       behavior: "instant",
     });
   }, []);
