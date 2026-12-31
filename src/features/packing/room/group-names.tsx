@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Group } from "../group";
 import type { HeadingKey } from "../headings";
 import styles from "./room.module.css";
+
+/** From far down in the list, to where it begins under the names. */
+export function toFirst(start: HTMLElement | null) {
+  if (start && start.getBoundingClientRect().top < 0) start.scrollIntoView();
+}
 
 /**
  * The groups of what is left, in one row to swipe, each with how much of it is
@@ -12,16 +17,18 @@ import styles from "./room.module.css";
  * names are swiped: it is the way back.
  */
 export function GroupNames({
+  start,
   groups,
   shown,
   onShow,
 }: {
+  /** Leaves the screen when the row begins to stay at its head. */
+  start: RefObject<HTMLSpanElement | null>;
   groups: Group[];
   /** The one group that is shown, or null for all of them. */
   shown: HeadingKey | null;
   onShow: (key: HeadingKey | null) => void;
 }) {
-  const start = useRef<HTMLSpanElement>(null);
   const row = useRef<HTMLUListElement>(null);
   const [isOver, setOver] = useState(false);
   useEffect(() => {
@@ -31,12 +38,11 @@ export function GroupNames({
     );
     watch.observe(start.current);
     return () => watch.disconnect();
-  }, []);
+  }, [start]);
 
   const show = (key: HeadingKey | null, left: number) => {
     onShow(key);
-    // From far down in the long list, the short one begins under the row.
-    if (isOver) start.current?.scrollIntoView();
+    toFirst(start.current);
     row.current?.scrollTo({ left, behavior: "smooth" });
   };
 
@@ -45,7 +51,11 @@ export function GroupNames({
       <div className={styles.namesStart} aria-hidden>
         <span ref={start} />
       </div>
-      <div className={styles.names} data-over={isOver ? "" : undefined}>
+      <div
+        className={styles.names}
+        data-head
+        data-over={isOver ? "" : undefined}
+      >
         <button
           type="button"
           aria-pressed={shown === null}
