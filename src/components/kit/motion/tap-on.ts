@@ -29,9 +29,14 @@ function moveCursor(to: HTMLElement | null) {
   if (!to) return (from as HTMLElement | null)?.blur();
   to.focus({ preventScroll: true });
   // Or Safari marks all the words, and the next letter replaces them.
+  cursorLast(to);
+}
+
+/** Puts the cursor behind the last word, where most go on typing. */
+export function cursorLast(field: HTMLElement) {
   const isTyped =
-    to instanceof HTMLInputElement || to instanceof HTMLTextAreaElement;
-  if (isTyped && to.selectionStart !== null) {
-    to.setSelectionRange(to.value.length, to.value.length);
+    field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
+  if (isTyped && field.selectionStart !== null) {
+    field.setSelectionRange(field.value.length, field.value.length);
   }
 }
