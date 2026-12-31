@@ -209,6 +209,8 @@ describe("restyleSaid", () => {
     "swap the boots",
     "switch out the boots please",
     "swap the boots and the kimono",
+    // Both are on her.
+    "swap the jeans and the boots",
     "make the jeans black with white boots",
     "make the jeans black and add a red scarf",
   ])("“%s” says why, and neither changes nor adds a thing", (said) => {
