@@ -1,3 +1,4 @@
+import { startTransition } from "react";
 import { saved } from "@/components/save-failed";
 import { removeItems } from "../actions";
 import type { Typing } from "../room/use-typing";
@@ -22,7 +23,10 @@ export function useAddMany({ put, who }: Pick<Typing, "put" | "who">) {
       ];
     });
     if (worked) {
-      say(`Added ${ids.length} things`, () => removeItems(spaceKey, ids));
+      // Not before the page has them: an empty one says there is nothing yet.
+      startTransition(() =>
+        say(`Added ${ids.length} things`, () => removeItems(spaceKey, ids)),
+      );
     }
     return worked;
   };

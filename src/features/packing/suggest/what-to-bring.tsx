@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useMemo } from "react";
+import { Suspense, startTransition, use, useMemo } from "react";
 import { SheetPanel } from "@/components/sheet";
 import type { Person } from "@/lib/database.types";
 import { Whose } from "../room/type-in";
@@ -63,6 +63,7 @@ function Opened({ facts: reading, people, typing, onClose }: Props) {
   return (
     <SheetPanel
       title={facts ? headingFor(facts) : "What to bring"}
+      isLong
       onClose={onClose}
     >
       <div className="-mt-2 mb-4 grid gap-3">
@@ -92,9 +93,11 @@ function Opened({ facts: reading, people, typing, onClose }: Props) {
           onAddMany={addMany}
           onAddRest={async (some) => {
             const worked = await addMany(some);
-            if (worked) onClose();
+            // With the page behind it, which said there was nothing yet.
+            if (worked) startTransition(onClose);
             return worked;
           }}
+          onDone={onClose}
           onTurn={turn}
         />
       ) : (
