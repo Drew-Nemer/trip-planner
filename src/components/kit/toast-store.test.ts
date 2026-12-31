@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  AWAY_MS,
+  backAfter,
   currentToast,
   dismissToast,
   leaveToastBehind,
@@ -142,5 +144,36 @@ describe("dismissToast", () => {
     toast("Passport packed");
     dismissToast(older);
     expect(currentToast()?.text).toBe("Passport packed");
+  });
+});
+
+describe("backAfter", () => {
+  const undo = { label: "Undo", onClick: () => {} };
+
+  it("puts an Undo away that waited while people were elsewhere", () => {
+    toast("Ski bag is coming", { action: undo });
+    backAfter(AWAY_MS - 1);
+    expect(currentToast()?.text).toBe("Ski bag is coming");
+    backAfter(AWAY_MS);
+    expect(currentToast()).toBeNull();
+  });
+
+  it("keeps an Undo that found no signal", () => {
+    toast("No signal, so this isn’t saved.", { tone: "problem", action: undo });
+    backAfter(10 * AWAY_MS);
+    expect(currentToast()?.action?.label).toBe("Undo");
+  });
+
+  it("keeps the way back to words that are not saved yet", () => {
+    toast("Not saved yet, but kept", {
+      action: { label: "Go on", onClick: () => {} },
+    });
+    backAfter(10 * AWAY_MS);
+    expect(currentToast()?.action?.label).toBe("Go on");
+  });
+
+  it("has nothing to do without a notice", () => {
+    backAfter(AWAY_MS);
+    expect(currentToast()).toBeNull();
   });
 });
