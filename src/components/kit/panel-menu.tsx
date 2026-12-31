@@ -135,7 +135,7 @@ export function PanelMenu({
               tabIndex={-1}
               className={cn(
                 MENU_ROW,
-                "flex w-full items-center rounded-lg text-left font-semibold outline-none hover:bg-accent focus-visible:bg-accent active:bg-accent",
+                "flex w-full items-center rounded-lg py-2 text-left font-semibold outline-none hover:bg-accent focus-visible:bg-accent active:bg-accent",
               )}
               onClick={() => {
                 button.current?.focus({ preventScroll: true });
@@ -143,7 +143,7 @@ export function PanelMenu({
                 onChoose();
               }}
             >
-              <Icon className="size-4.5" aria-hidden />
+              <Icon className="size-4.5 shrink-0" aria-hidden />
               {label}
             </button>
           ))}

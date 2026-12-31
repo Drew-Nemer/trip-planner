@@ -68,7 +68,8 @@ jobs:
   newcomer:
     name: Someone new sets up a trip, in a browser
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Some days the parts for Safari's engine take GitHub ten minutes and more.
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17

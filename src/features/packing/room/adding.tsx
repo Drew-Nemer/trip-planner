@@ -37,6 +37,9 @@ const AddingContext = createContext<Typing | null>(null);
 /** Opens the panel with everything this trip asks for. */
 const IdeasContext = createContext<() => void>(() => {});
 export const useIdeas = () => useContext(IdeasContext);
+/** What the trip asks for, not awaited. */
+const FactsContext = createContext<Promise<TripFacts | null> | null>(null);
+export const useFacts = () => useContext(FactsContext);
 
 /** `?start=ideas` in the address opens it right away. */
 const START = "start";
@@ -94,7 +97,7 @@ export function Adding({
   return (
     <AddingContext value={typing}>
       <IdeasContext value={open}>
-        {children}
+        <FactsContext value={facts}>{children}</FactsContext>
         {isOpen && (
           <WhatToBring
             facts={facts}
@@ -254,7 +257,11 @@ export function StartBasics({
             ids = await addBasics(spaceKey, tripId, who);
           });
           if (worked) {
-            say(`Added ${ids.length} things`, () => removeItems(spaceKey, ids));
+            startTransition(() =>
+              say(`Added ${ids.length} things`, () =>
+                removeItems(spaceKey, ids),
+              ),
+            );
           }
         })
       }

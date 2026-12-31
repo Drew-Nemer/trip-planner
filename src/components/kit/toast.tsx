@@ -4,9 +4,8 @@ import { CircleAlert } from "lucide-react";
 import { Toast } from "radix-ui";
 import {
   type RefObject,
-  useCallback,
   useEffect,
-  useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -49,39 +48,42 @@ const lift = (list: HTMLElement | null) => {
   if (!list.matches(":popover-open")) list.showPopover();
 };
 
+/** Holds the list of notices, and is carried about the page with it. */
+function makeHolder() {
+  if (typeof document === "undefined") return null;
+  const holder = document.createElement("div");
+  holder.style.display = "contents";
+  return holder;
+}
+const never = () => () => {};
+
 /**
  * Where the notice stands: see `toast-place.ts`. An open panel covers the page
  * and mutes all that is behind it, so the notice joins the panel in front, and
  * goes back to the page when that one closes. As a popover it is lifted over
  * the panel and keeps to the screen, whatever the panel looks like.
+ *
+ * The list is made once and then carried along, also while there is no notice.
+ * Radix takes in a new list only within a transition, and React holds that one
+ * back while anything is being saved: on a slow line the notice of what was
+ * just done came seconds late.
  */
-function Stand({ side, className }: { side: Side; className?: string }) {
-  const place = useSyncExternalStore(onStage, inFront, () => null);
-  const stand = useCallback(
-    (list: HTMLElement | null) => {
-      if (!list) return;
-      lift(list);
-      return keepClear(list, side);
-    },
-    [side],
+function useStand(isUp: boolean, side: Side) {
+  const [holder] = useState(makeHolder);
+  const list = useRef<HTMLOListElement>(null);
+  const place = useSyncExternalStore(
+    isUp ? onStage : never,
+    () => (isUp ? inFront() : null),
+    () => null,
   );
-  return (
-    place &&
-    createPortal(
-      <Toast.Viewport
-        popover="manual"
-        ref={stand}
-        className={cn(
-          "pointer-events-none fixed inset-x-2.5 z-[60] m-0 mx-auto flex w-auto max-w-md list-none flex-col overflow-visible border-0 bg-transparent p-0 outline-none",
-          side === "foot"
-            ? "top-auto bottom-[calc(max(var(--frame-bottom),var(--covered,0px),var(--row-top,0px))+0.625rem)] lg:bottom-[calc(var(--tray,0rem)+1.5rem)]"
-            : "top-[calc(var(--frame-top)+var(--pushed,0px)+0.625rem)] bottom-auto",
-          className,
-        )}
-      />,
-      place,
-    )
-  );
+  useLayoutEffect(() => {
+    if (!holder || !list.current) return;
+    if (!place) return holder.remove();
+    if (holder.parentNode !== place) place.append(holder);
+    lift(list.current);
+    return keepClear(list.current, side);
+  }, [holder, place, side]);
+  return { holder, list };
 }
 
 /**
@@ -149,21 +151,6 @@ function useWhileAway() {
   }, []);
 }
 
-/**
- * For Packing, which still draws its own notice, so that there is only ever
- * one: it takes the place of the one here, and goes when a new one comes.
- */
-export function useOnlyNotice(notice: object | null, hide: () => void) {
-  const onNew = useEffectEvent(() => {
-    if (currentToast()) hide();
-  });
-  useEffect(() => {
-    if (!notice) return;
-    dismissToast();
-    return subscribeToasts(() => onNew());
-  }, [notice]);
-}
-
 /** Whether people use the keyboard just now, and not a finger or a mouse. */
 let isByKeys = false;
 function useWatchKeys() {
@@ -203,6 +190,43 @@ function useKeepsPlace(button: RefObject<HTMLButtonElement | null>) {
   }, [button]);
 }
 
+/** Whether someone is at its buttons: with the keyboard, or a mouse on them. */
+function isAtHand({ action, more }: ToastItem) {
+  if (!action && !more) return false;
+  const notice = document.querySelector("[data-notice]");
+  if (isByKeys && notice?.contains(document.activeElement)) return true;
+  // A phone says of what was tapped last that something is still over it.
+  const hasMouse = window.matchMedia("(hover: hover)").matches;
+  return hasMouse && notice?.matches(":hover") === true;
+}
+
+/**
+ * Lets it go when its time is up. Radix would do that, but stops the clock
+ * while the focus is on its list. A tap on Undo puts it there, and on an
+ * iPhone a tap elsewhere doesn't take it away: "Put back" stayed for good.
+ */
+function useGoes(item: ToastItem) {
+  useEffect(() => {
+    if (item.isWaiting) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(go, item.duration);
+    };
+    const go = () => {
+      if (document.hidden || isAtHand(item)) wait();
+      else dismissToast(item.id);
+    };
+    wait();
+    // Whoever comes back from another app gets the whole time to read it.
+    document.addEventListener("visibilitychange", wait);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wait);
+    };
+  }, [item]);
+}
+
 function Strip({ item, side }: { item: ToastItem; side: Side }) {
   const undo = useRef<HTMLButtonElement>(null);
   const [isNew, setNew] = useState(true);
@@ -210,6 +234,7 @@ function Strip({ item, side }: { item: ToastItem; side: Side }) {
     const timer = setTimeout(() => setNew(false), IGNORES_MS);
     return () => clearTimeout(timer);
   }, []);
+  useGoes(item);
   useLeftBehind(item.id);
   useWhileAway();
   useKeepsPlace(undo);
@@ -230,15 +255,18 @@ function Strip({ item, side }: { item: ToastItem; side: Side }) {
   return (
     <Toast.Root
       data-notice
-      duration={item.isWaiting ? Number.POSITIVE_INFINITY : item.duration}
+      // It goes by itself: see `useGoes`.
+      duration={Number.POSITIVE_INFINITY}
       type={item.tone === "problem" ? "foreground" : "background"}
       onOpenChange={(open) => {
         if (!open) dismissToast(item.id);
       }}
       className={cn(
-        "as-typed flex min-h-14.5 animate-in items-center gap-1.5 rounded-2xl bg-foreground py-1.5 pr-2 pl-4 text-sm font-medium text-background shadow-lg duration-200 fade-in-0 data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform data-[swipe=move]:translate-y-(--radix-toast-swipe-move-y)",
+        "as-typed flex min-h-14.5 items-center gap-1.5 rounded-2xl bg-foreground py-1.5 pr-2 pl-4 text-sm font-medium text-background shadow-lg data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform data-[swipe=move]:translate-y-(--radix-toast-swipe-move-y)",
         // Nothing lies over the place something is carried to.
         "[:root:has([data-carrying])_&]:invisible",
+        // Several ticks in a row would have it blink with each of them.
+        !item.takesOver && "animate-in duration-200 fade-in-0",
         side === "foot" ? "slide-in-from-bottom-3" : "slide-in-from-top-3",
         !isNew && "pointer-events-auto",
       )}
@@ -256,19 +284,6 @@ function Strip({ item, side }: { item: ToastItem; side: Side }) {
   );
 }
 
-function Notice({ item, className }: { item: ToastItem; className?: string }) {
-  const side = useSyncExternalStore(onStage, sideNow, () => "foot" as const);
-  return (
-    <Toast.Provider
-      swipeDirection={side === "foot" ? "down" : "up"}
-      label="Notice"
-    >
-      <Strip key={item.id} item={item} side={side} />
-      <Stand side={side} className={className} />
-    </Toast.Provider>
-  );
-}
-
 /**
  * Draws the app's notices. Mounted once, near the root of the page. There is
  * one place and one look for all of them: a dark strip just above the menu,
@@ -283,6 +298,41 @@ function Notice({ item, className }: { item: ToastItem; className?: string }) {
  */
 export function Toaster({ className }: { className?: string }) {
   const item = useSyncExternalStore(subscribeToasts, currentToast, () => null);
+  const isUp = item !== null;
+  const side = useSyncExternalStore(
+    isUp ? onStage : never,
+    () => (isUp ? sideNow() : "foot"),
+    () => "foot" as const,
+  );
+  const { holder, list } = useStand(isUp, side);
+  // The server knows of no notices, so the first look at the page has none.
+  const isLive = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
   useWatchKeys();
-  return item && <Notice item={item} className={className} />;
+  if (!isLive || !holder) return null;
+  return (
+    <Toast.Provider
+      swipeDirection={side === "foot" ? "down" : "up"}
+      label="Notice"
+    >
+      {item && <Strip key={item.id} item={item} side={side} />}
+      {createPortal(
+        <Toast.Viewport
+          popover="manual"
+          ref={list}
+          className={cn(
+            "pointer-events-none fixed inset-x-2.5 z-[60] m-0 mx-auto flex w-auto max-w-md list-none flex-col overflow-visible border-0 bg-transparent p-0 outline-none",
+            side === "foot"
+              ? "top-auto bottom-[calc(max(var(--frame-bottom),var(--covered,0px),var(--row-top,0px))+var(--gap,0.625rem))] lg:bottom-[calc(var(--tray,0rem)+1.5rem)]"
+              : "top-[calc(var(--frame-top)+var(--pushed,0px)+0.625rem)] bottom-auto",
+            className,
+          )}
+        />,
+        holder,
+      )}
+    </Toast.Provider>
+  );
 }

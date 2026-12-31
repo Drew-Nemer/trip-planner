@@ -17,8 +17,8 @@ let last: { x: number; y: number; at: number; page: string } | null = null;
 let until = 0;
 
 /** Something has just opened, closed or changed under the finger. */
-export function settleTaps() {
-  until = performance.now() + SETTLES_MS;
+export function settleTaps(lasts = SETTLES_MS) {
+  until = Math.max(until, performance.now() + lasts);
 }
 
 /** After a panel was closed without a tap, the next tap is a new one. */
@@ -52,5 +52,5 @@ export function watchTaps() {
   // The press as well as the click: it is what puts the cursor in a field.
   window.addEventListener("mousedown", look, true);
   window.addEventListener("click", look, true);
-  document.addEventListener("close", settleTaps, true);
+  document.addEventListener("close", () => settleTaps(), true);
 }

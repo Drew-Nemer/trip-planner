@@ -21,12 +21,15 @@ const THINGS = [
 const lay = (
   things: PackingItem[],
   {
+    // What is on the list, packed or not.
+    all = things,
     me = "ava" as string | null,
     fresh = [] as string[],
     open = null as HeadingKey | null,
   } = {},
 ) => {
   const laid = layOnBed(things, {
+    all,
     me,
     isNew: ({ id }) => fresh.includes(id),
     open,
@@ -94,10 +97,63 @@ describe("layOnBed", () => {
     expect(lay(THINGS.slice(1))).toEqual({
       names: [],
       piles: [
-        [null, "Wallet", "Winter coat", "Snow boots", "Razor", "Sweaters"],
+        [null, "Winter coat", "Sweaters", "Snow boots", "Razor", "Wallet"],
       ],
     });
     expect(lay([])).toEqual({ names: [], piles: [] });
+  });
+
+  // Or the next tap would land on something else.
+  describe("keeps the others in order while things are packed one by one", () => {
+    const NEW = [
+      thing("Red scarf", "ava", "accessories"),
+      thing("Mascara", "ava", "beauty"),
+      thing("Snow boots", "ava", "shoes"),
+      thing("Ski goggles", "ava", "gear"),
+      thing("Rain jacket"),
+      thing("Toothpaste", "ava", "toiletries"),
+      thing("Phone charger", "ava", "electronics"),
+      thing("Passport", "ava", "documents"),
+      thing("Belt", "ava", "accessories"),
+      thing("Mittens", "ben", "accessories"),
+    ];
+    const OLD = [
+      thing("Sweaters", "ben"),
+      thing("Winter coat"),
+      thing("Snacks", null, "other"),
+    ];
+
+    it.each([
+      ["nine new ones, first to last", NEW.slice(0, 9), [], 0],
+      ["nine new ones, last to first", NEW.slice(0, 9), [], -1],
+      ["nine new ones, from the middle", NEW.slice(0, 9), [], 3],
+      ["nine new ones among others", NEW.slice(0, 9), OLD, 1],
+      ["ten new ones among others", NEW, OLD, 2],
+      ["eight new ones among others", NEW.slice(0, 8), OLD, 0],
+      [
+        "three new ones among others",
+        NEW.slice(0, 3),
+        [...OLD, ...NEW.slice(3)],
+        0,
+      ],
+      ["none new", [], NEW, 0],
+    ])("%s", (_, added, before, at) => {
+      const all = [...before, ...added];
+      const fresh = added.map(({ id }) => id);
+      const order = (left: PackingItem[]) =>
+        lay(left, { all, fresh }).piles.flatMap(([, ...names]) => names);
+      const isOnTop = (left: PackingItem[]) =>
+        lay(left, { all, fresh }).piles.some(([name]) => name === "Just added");
+
+      let left = all;
+      while (left.length > 0) {
+        const lay = order(left);
+        const packed = lay.at(at) ?? lay[0];
+        left = left.filter(({ name }) => name !== packed);
+        expect(order(left)).toEqual(lay.filter((name) => name !== packed));
+        if (added.length > 8) expect(isOnTop(left)).toBe(false);
+      }
+    });
   });
 
   it("needs no groups when all of it is of one kind", () => {
@@ -122,6 +178,7 @@ describe("layOnBed", () => {
   it("leaves nothing out and shows nothing twice", () => {
     for (const fresh of [[], ["Razor"], THINGS.map(({ id }) => id)]) {
       const shown = layOnBed(THINGS, {
+        all: THINGS,
         me: null,
         isNew: ({ id }) => fresh.includes(id),
       }).piles.flatMap(({ items }) => items.map(({ id }) => id));

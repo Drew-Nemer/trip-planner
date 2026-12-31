@@ -12,10 +12,18 @@ const WIDE = "(min-width: 64rem)";
 const AT_FOOT = ["shelf", "typing", "picking", "strip"]
   .map((what) => `[data-foot="${what}"]`)
   .join(",");
+/** The same on a phone. On a wide screen this one lies in the corner. */
+const AT_PHONE_FOOT = '[data-foot="count"]';
 /** What a page has the notice stand above, because its head is taken. */
 const ROW = '[data-foot="row"]';
+/** The line to add something in. At the top of a list it has to stay free. */
+const LINE = "[data-type-in]";
+/** A page keeps an empty edge above the menu for it, and it fills just that. */
+const HEM = '[data-foot="hem"]';
 /** Between the notice and the panel it stands above. */
 const GAP = 10;
+/** Between the notice and a line to type in, so it takes little of the list. */
+const CLOSE = 6;
 /** How far the head of the page is from the edge of the screen, less a gap. */
 const HEADROOM = 64;
 /** How far down a panel its buttons in the corner reach: the X, the dots. */
@@ -54,6 +62,7 @@ export function sideNow(): Side {
   if (inSight(AT_FOOT).length > 0) return "head";
   if (window.matchMedia(WIDE).matches) return "foot";
   if (inFront() !== document.body) return "head";
+  if (inSight(AT_PHONE_FOOT).length > 0) return "head";
   if (inSight(ROW).length > 0) return "foot";
   const page = getComputedStyle(document.documentElement);
   return Number.parseFloat(page.getPropertyValue("--tray")) > 0
@@ -75,6 +84,18 @@ export function clearOf(
   return lowest >= top - HEADROOM ? lowest : panelTop + CORNER;
 }
 
+/**
+ * How far down it stands at the head of a page whose line to type in would lie
+ * under it, or null where that line is scrolled away or already clear of it.
+ */
+export function under(
+  line: { top: number; bottom: number },
+  { top, height }: { top: number; height: number },
+): number | null {
+  const isCovered = line.bottom > top && line.top < top + height;
+  return isCovered ? line.bottom + CLOSE : null;
+}
+
 /** What a phone's keyboard covers, and how far it pushed the page up. */
 function keys() {
   const seen = window.visualViewport;
@@ -89,6 +110,20 @@ function keys() {
 /** How far up from the foot of the screen the highest of these parts reaches. */
 export const reachOf = (tops: number[], screen: number) =>
   Math.max(0, ...tops.map((top) => screen - top));
+
+/**
+ * How far from each edge of the screen something has to stay that opens now,
+ * for the notice not to lie over it.
+ */
+export function freeOfNotice(gap: number) {
+  const edges = { top: gap, right: gap, bottom: gap, left: gap };
+  const own = document.querySelector("[data-notice]")?.getBoundingClientRect();
+  if (!own) return edges;
+  const isAtFoot = own.top > window.innerHeight / 2;
+  return isAtFoot
+    ? { ...edges, bottom: window.innerHeight - own.top + gap }
+    : { ...edges, top: own.bottom + gap };
+}
 
 /** Keeps the notice in sight and off the panel in front, until it is let go. */
 export function keepClear(notice: HTMLElement, side: Side) {
@@ -106,13 +141,18 @@ export function keepClear(notice: HTMLElement, side: Side) {
     width = window.innerWidth;
     reach = Math.max(least, reachOf(rows, window.innerHeight));
     notice.style.setProperty("--row-top", `${Math.round(reach)}px`);
+    const isHem = inSight(HEM).length > 0;
+    notice.style.setProperty("--gap", isHem ? "0.25rem" : "0.625rem");
     notice.style.top = "";
-    if (side === "foot" || front === document.body) return;
-    if (window.matchMedia(WIDE).matches) return;
-    const top = clearOf(
-      front.getBoundingClientRect().top,
-      notice.getBoundingClientRect(),
-    );
+    if (side === "foot" || window.matchMedia(WIDE).matches) return;
+    const own = notice.getBoundingClientRect();
+    const [line] = inSight(LINE);
+    const top =
+      front !== document.body
+        ? clearOf(front.getBoundingClientRect().top, own)
+        : line
+          ? under(line.getBoundingClientRect(), own)
+          : null;
     if (top !== null) notice.style.top = `${Math.round(top)}px`;
   };
   const watch = new ResizeObserver(settle);
@@ -121,12 +161,16 @@ export function keepClear(notice: HTMLElement, side: Side) {
   const stop = onStage(settle);
   // A panel that slides in is only in its place at the end.
   front.addEventListener("animationend", settle);
+  // The line to type in comes and goes with the page.
+  const isScrolled = side === "head" && front === document.body;
+  if (isScrolled) window.addEventListener("scroll", settle, { passive: true });
   window.visualViewport?.addEventListener("resize", settle);
   window.visualViewport?.addEventListener("scroll", settle);
   return () => {
     stop();
     watch.disconnect();
     front.removeEventListener("animationend", settle);
+    window.removeEventListener("scroll", settle);
     window.visualViewport?.removeEventListener("resize", settle);
     window.visualViewport?.removeEventListener("scroll", settle);
   };

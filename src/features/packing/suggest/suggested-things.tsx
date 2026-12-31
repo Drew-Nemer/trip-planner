@@ -201,7 +201,7 @@ export function HeadingLink({
  * For someone on a keyboard: what they chose is about to go, so the next offer
  * takes the focus. After a tap the focus is still in the field, and stays.
  */
-function focusNext() {
+export function focusNext() {
   const here = document.activeElement?.closest("[data-offers] li");
   const list = here?.closest("[data-offers]");
   if (!here || !list) return;
@@ -264,6 +264,7 @@ export function All({
   onAdd,
   onAddMany,
   onAddRest,
+  onDone,
   onTurn,
 }: {
   found: Suggestion[];
@@ -273,29 +274,33 @@ export function All({
   onAddMany: (some: Suggestion[]) => Promise<boolean>;
   /** The same for all that is left, with one button at the bottom. */
   onAddRest?: (some: Suggestion[]) => Promise<boolean>;
+  /** Closes it, for whoever has added what they wanted. */
+  onDone?: () => void;
   onTurn: (name: string, isDown: boolean) => void;
 }) {
   const [groups] = useState(() => groupsOf(found));
   const [added, setAdded] = useState<string[]>([]);
   const [opened, setOpened] = useState<string[]>([]);
-  const [isAdding, setAdding] = useState(false);
   const left = (some: Suggestion[]) =>
     some.filter(
       ({ name }) => !added.includes(name) && !turnedDown.includes(name),
     );
   const rest = left(groups.flatMap(({ most }) => most));
+  const canAddRest = onAddRest !== undefined && rest.length > 1;
+  // Whoever picked a few is done, and needn't take the rest to get out.
+  const hasAdded = onDone !== undefined && added.length > 0;
 
-  async function addMany(
+  const addMany = async (
     some: Suggestion[],
     how: (some: Suggestion[]) => Promise<boolean>,
-  ) {
-    setAdding(true);
-    const worked = await how(some);
-    setAdding(false);
-    if (worked) {
-      setAdded((now) => [...now, ...some.map(({ name }) => name)]);
+  ) => {
+    const names = some.map(({ name }) => name);
+    setAdded((now) => [...now, ...names]);
+    // What did not save goes back to being offered.
+    if (!(await how(some))) {
+      setAdded((now) => now.filter((name) => !names.includes(name)));
     }
-  }
+  };
 
   const tile = (one: Suggestion) => (
     <li key={one.name} className={TILE}>
@@ -361,7 +366,6 @@ export function All({
                     type="button"
                     aria-label={`Add these ${still.length} under ${label}`}
                     className={LINK}
-                    disabled={isAdding}
                     onClick={() => addMany(still, onAddMany)}
                   >
                     Add these {still.length}
@@ -397,16 +401,29 @@ export function All({
           </a>
         </p>
       </div>
-      {onAddRest && rest.length > 1 && (
-        <div className="sticky bottom-0 -mx-5 -mb-5 mt-4 border-t border-border bg-card px-5 py-3 sm:-mx-6 sm:-mb-6 sm:px-6">
-          <button
-            type="button"
-            className="btn btn-primary w-full"
-            disabled={isAdding}
-            onClick={() => addMany(rest, onAddRest)}
-          >
-            {isAdding ? "Adding…" : `Add all ${rest.length}`}
-          </button>
+      {(canAddRest || hasAdded) && (
+        <div className="sticky bottom-0 -mx-5 -mb-5 mt-4 flex gap-2 border-t border-border bg-card px-5 py-3 sm:-mx-6 sm:-mb-6 sm:px-6">
+          {canAddRest && (
+            <button
+              type="button"
+              className={cn(
+                "btn flex-1",
+                hasAdded ? "btn-quiet" : "btn-primary",
+              )}
+              onClick={() => addMany(rest, onAddRest)}
+            >
+              Add these {rest.length}
+            </button>
+          )}
+          {hasAdded && (
+            <button
+              type="button"
+              className="btn btn-primary flex-1"
+              onClick={onDone}
+            >
+              Done
+            </button>
+          )}
         </div>
       )}
     </>
@@ -414,7 +431,7 @@ export function All({
 }
 
 /** A thing that is no offer any more, in the place where it was one. */
-function Quiet({
+export function Quiet({
   one: { name, quantity },
   badge,
   says = quantity > 1 ? `Added ${quantity}` : "Added",

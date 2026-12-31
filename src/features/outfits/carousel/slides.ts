@@ -1,4 +1,5 @@
 import type { ToPack } from "@/features/board/stops";
+import { isToPack } from "@/features/packing/leg";
 import { type Figure, figureOf } from "@/features/spaces/avatar";
 import type { Activity, PackingItem, Person } from "@/lib/database.types";
 import { formatTime, formatWeekday } from "@/lib/dates";
@@ -76,13 +77,11 @@ const dress = (outfit: OutfitView, wearer: Person | null): Dressed => ({
   toPack: outfit.looks.map((pieces) =>
     isLocked(outfit)
       ? []
-      : pieces
-          .filter((piece) => !piece.packed)
-          .map((piece) => ({
-            ...drawn([piece])[0],
-            packed: false,
-            packed_at: piece.packed_at,
-          })),
+      : pieces.filter(isToPack).map((piece) => ({
+          ...drawn([piece])[0],
+          packed: false,
+          packed_at: piece.packed_at,
+        })),
   ),
 });
 

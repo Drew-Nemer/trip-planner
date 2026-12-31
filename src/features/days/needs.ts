@@ -31,6 +31,7 @@ import { rideWord } from "@/features/leaving/words";
 import type { Where } from "@/features/now/where";
 import { paintFor } from "@/features/outfits/croquis/croquis";
 import { slotByName } from "@/features/outfits/garments";
+import { isToPack } from "@/features/packing/leg";
 import { whatFor } from "@/features/reminders/wording";
 import { pointOf } from "@/features/travel/between";
 import { departsBy } from "@/features/travel/spare";
@@ -553,7 +554,7 @@ function pack(facts: NeedFacts): Need[] {
   if (onTrip && !used) return [];
   for (const stop of stopsAhead(facts)) {
     const missing = stop.outfit
-      ? looks[stop.outfit]?.bag.filter(({ packed }) => !packed)
+      ? looks[stop.outfit]?.bag.filter(isToPack)
       : undefined;
     if (!missing?.length) continue;
     const minutes = stop.time ? minutesOf(stop.time) : undefined;

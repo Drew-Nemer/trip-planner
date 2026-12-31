@@ -34,7 +34,8 @@
   height: 100dvh;
   overflow: auto;
   overscroll-behavior: none;
-  scroll-padding: calc(var(--banner) + var(--names) + 8px) 0 0 var(--gutter);
+  scroll-padding: calc(var(--banner) + var(--names) + 8px) 0 var(--frame-bottom)
+    var(--gutter);
   scrollbar-width: none;
   background: linear-gradient(#fbf3e6 40%, #332f78 60%);
   animation: arrive 240ms ease-out;
@@ -42,8 +43,17 @@
 .scroller::-webkit-scrollbar {
   display: none;
 }
-.scroller[data-slides] {
-  scroll-snap-type: x proximity;
+/* Under a finger the days come to rest by `useSlideDays`, which says why. */
+@media (pointer: fine) {
+  .scroller[data-slides] {
+    scroll-snap-type: x proximity;
+  }
+}
+.scroller[data-slides][data-sliding] {
+  scroll-snap-type: none;
+}
+.scroller[data-slides] .stage {
+  touch-action: pan-y pinch-zoom;
 }
 .scroller[data-held] {
   scroll-snap-type: none;

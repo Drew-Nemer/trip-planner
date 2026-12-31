@@ -8,7 +8,7 @@ import {
   getOutfitLinks,
   shownPieces,
 } from "@/features/outfits/queries";
-import { forLeg, legOf } from "@/features/packing/leg";
+import { forLeg, isToPack, legOf } from "@/features/packing/leg";
 import { listPackingItems } from "@/features/packing/queries";
 import type { BuildingName } from "@/features/pictures/building-files";
 import { planBuilding } from "@/features/pictures/buildings";
@@ -59,7 +59,7 @@ async function withPeople(
   return {
     ...trip,
     scene: sceneOfWhole(landsOf({ trip, stops, plans })),
-    left: forLeg(items, legOf(trip)).filter(({ packed }) => !packed).length,
+    left: forLeg(items, legOf(trip)).filter(isToPack).length,
     stay: stay ? planBuilding(stay) : null,
     going: whoComes(people, plans).map((person) => {
       const look = firstLook(outfits, person.id, lead);

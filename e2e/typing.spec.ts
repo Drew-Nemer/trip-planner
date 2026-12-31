@@ -43,6 +43,33 @@ function pretendKeyboard(keys: number) {
   window.addEventListener("focus", rise, true);
 }
 
+test("Start stays in sight above the keyboard while the place is typed", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "A computer has no keyboard on its screen");
+  const fay = new Newcomer(page);
+  await page.addInitScript(pretendKeyboard, KEYS);
+  await fay.startTrip("Bergen");
+  await page.goto(page.url().replace(/\/t\/.*/, "/new"));
+  const where = page.getByLabel("Where", { exact: true });
+  await page.evaluate(() => {
+    window.pushed = [];
+  });
+  await where.blur();
+  await fay.tap(where);
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  const keysFrom = (page.viewportSize()?.height ?? 0) - KEYS;
+  await expect(async () => {
+    const line = await where.boundingBox();
+    const button = await start.boundingBox();
+    if (!line || !button) throw new Error("The line or Start is gone");
+    expect(button.y + button.height).toBeLessThan(keysFrom);
+    expect(button.y).toBeGreaterThan(line.y + line.height);
+  }).toPass({ timeout: 5_000 });
+  expect(fay.faults).toEqual([]);
+});
+
 test("the line typed in, and Done, stay in sight above the keyboard", async ({
   page,
   isMobile,
@@ -80,6 +107,45 @@ test("the line typed in, and Done, stay in sight above the keyboard", async ({
       expect(typed.y + typed.height).toBeLessThan(keysFrom - KEYS);
     }).toPass({ timeout: 5_000 });
   }
+  expect(await page.evaluate(() => window.pushed)).toEqual([]);
+  expect(fay.faults).toEqual([]);
+});
+
+/** Trip settings is a long form: its title and the X rolled away with it. */
+test("the X of a long form stays in sight above the keyboard", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "A computer has no keyboard on its screen");
+  const fay = new Newcomer(page);
+  await page.addInitScript(pretendKeyboard, KEYS);
+  await fay.startTrip("Bergen");
+  await fay.tap("More of this trip, and other trips");
+  await fay.tap(page.getByRole("menuitem", { name: "Trip settings" }));
+
+  const panel = page.getByRole("dialog", { name: "Trip settings" });
+  const cross = panel.getByRole("button", { name: "Close", exact: true });
+  const save = panel.getByRole("button", { name: "Save", exact: true });
+  await expect(cross).toBeInViewport();
+  await page.evaluate(() => {
+    window.pushed = [];
+  });
+  for (const line of ["Trip name", "Time to get ready"]) {
+    const field = panel.getByLabel(line);
+    await fay.tap(field);
+    await expect(field).toBeFocused();
+    await expect(async () => {
+      const typed = await field.boundingBox();
+      const top = await cross.boundingBox();
+      const foot = await save.boundingBox();
+      if (!typed || !top || !foot) throw new Error(`${line} is gone`);
+      expect(top.y).toBeGreaterThan(0);
+      expect(typed.y).toBeGreaterThan(top.y + top.height);
+      expect(typed.y + typed.height).toBeLessThan(foot.y);
+    }).toPass({ timeout: 5_000 });
+  }
+  await fay.tap(cross);
+  await expect(panel).toBeHidden();
   expect(await page.evaluate(() => window.pushed)).toEqual([]);
   expect(fay.faults).toEqual([]);
 });

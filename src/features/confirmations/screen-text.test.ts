@@ -117,7 +117,7 @@ Reservation number: SPA-99213
 Our address is 280 rue de I'Exemple, Montréal,
 QC H2Y 2Cs.`,
     {
-      title: "Spa Reservation at Nordic Spa Example",
+      title: "Nordic Spa Example",
       day: "2027-01-16",
       start_time: "14:00",
       location: "280 rue de l'Exemple, Montréal, QC",

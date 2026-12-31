@@ -9,6 +9,7 @@ import {
   type ActionResult,
   day,
   deletedMeanwhile,
+  type Failure,
   id,
   parseForm,
 } from "@/lib/forms";
@@ -64,9 +65,21 @@ export async function restoreTripDates(
   refresh();
 }
 
-/** Deletes a trip. A copy is kept first, so the list can offer Undo. */
-export async function deleteTrip(spaceKey: string, tripId: string) {
-  const kept = await keepCopy(spaceKey, "before deleting a trip");
+/**
+ * Deletes a trip. A copy is kept first, so the list can offer Undo. Without
+ * one there would be no way back, so then the trip stays.
+ */
+export async function deleteTrip(
+  spaceKey: string,
+  tripId: string,
+): Promise<Failure> {
+  if (!(await keepCopy(spaceKey, "before deleting a trip"))) {
+    return {
+      ok: false,
+      error:
+        "No safety copy could be made, so the trip is still here. Try again in a moment.",
+    };
+  }
   unwrap(await db(spaceKey).from("trips").delete().eq("id", id.parse(tripId)));
-  redirect(kept ? routes.deleted(spaceKey, tripId) : routes.space(spaceKey));
+  redirect(routes.deleted(spaceKey, tripId));
 }

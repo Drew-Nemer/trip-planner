@@ -1,5 +1,5 @@
 import { SLOTS, type Slot } from "../garments";
-import { NONE, wordFor } from "./names";
+import { NONE, shortNames, wordFor } from "./names";
 
 /** Which pieces each choice of a look wears, A first. */
 type Looks = readonly (readonly string[])[];
@@ -34,7 +34,10 @@ const TELLING: Slot[] = [
   "extra",
 ];
 
-/** A word or two for what sets each choice apart: "Coat", "Cardigan". */
+/**
+ * A word or two for what sets each choice apart: "Coat", "Cardigan". Two that
+ * would both be "Trousers" go by what differs: "Wool", "Leather".
+ */
 export function choiceNames(
   looks: Looks,
   pieces: readonly { id: string; name: string; slot: Slot }[],
@@ -43,7 +46,7 @@ export function choiceNames(
   const slotsOf = (ids: readonly string[]) =>
     new Set(ids.flatMap((id) => piece.get(id)?.slot ?? []));
 
-  return looks.map((look, at) => {
+  const names = looks.map((look, at) => {
     const others = looks.filter((_, other) => other !== at);
     const own = look
       .filter((id) => !others.some((other) => other.includes(id)))
@@ -54,7 +57,7 @@ export function choiceNames(
       .flatMap((id) => piece.get(id) ?? []);
     for (const slot of TELLING) {
       const found = own.find((each) => each.slot === slot);
-      if (found) return wordFor(found.name);
+      if (found) return found;
     }
     const here = slotsOf(look);
     const missing = TELLING.find(
@@ -68,6 +71,14 @@ export function choiceNames(
     const shared = TELLING.flatMap(
       (slot) => some.find((each) => each.slot === slot) ?? [],
     )[0];
-    return shared ? wordFor(shared.name) : "The same";
+    return shared ?? "The same";
+  });
+  const named = names.filter((name) => typeof name !== "string");
+  return names.map((name) => {
+    if (typeof name === "string") return name;
+    const word = wordFor(name.name);
+    const alike = named.filter((other) => wordFor(other.name) === word);
+    const isAlone = alike.every(({ id }) => id === name.id);
+    return (!isAlone && shortNames(alike).get(name.id)) || word;
   });
 }

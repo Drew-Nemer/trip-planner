@@ -45,6 +45,7 @@ export function TypeIn({
     <form
       ref={form}
       tabIndex={-1}
+      data-type-in
       className={cn(
         "flex h-13 items-center gap-1 rounded-2xl border-2 border-foreground/25 bg-white p-1 outline-none focus-within:border-foreground",
         className,
