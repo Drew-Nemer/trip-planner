@@ -748,7 +748,7 @@ html[data-keyboard] .sortLink {
   /* The plus stands under the one in the strip, and leaves the bags room. */
   margin-right: -0.75rem;
 }
-.bags > :last-child {
+.bags > button {
   margin-top: 2.5rem;
 }
 /* The bags stand on the edge of the bed, three by three on a phone. */
