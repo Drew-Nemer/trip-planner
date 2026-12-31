@@ -36,6 +36,8 @@ export type ToastItem = {
 export const TOAST_MS = 4000;
 /** For a long line. Also how quickly the same thing again adds to a notice. */
 export const TOAST_WITH_ACTION_MS = 10_000;
+/** Away from the app for this long, what was just done no longer is. */
+export const AWAY_MS = 60_000;
 
 let current: ToastItem | null = null;
 /** Whether anything else was tapped or typed since it came. */
@@ -56,8 +58,8 @@ function set(next: ToastItem | null) {
 /**
  * Shows a notice. Only one shows at a time: a new one takes the place of
  * the one before, so notices never pile up over the page. One with something
- * to press stays until people have gone on to something else: whoever is called
- * away for a minute still finds the Undo.
+ * to press stays until people have gone on to something else: whoever looks up
+ * for a while still finds the Undo.
  *
  *     toast("Passport moved to Carry-on", {
  *       action: { label: "Undo", onClick: () => moveBack() },
@@ -146,6 +148,17 @@ export function stopWaiting() {
  */
 export function leaveToastBehind() {
   if (isPast) dismissToast();
+}
+
+/**
+ * The app is in front again after this many milliseconds. After a while an
+ * Undo is about something long past, and others may have built on it since, so
+ * it goes. What still needs people stays: an Undo that found no signal, and
+ * words that are not saved yet.
+ */
+export function backAfter(away: number) {
+  if (away < AWAY_MS || current?.tone === "problem") return;
+  if (current?.action?.label === "Undo") dismissToast();
 }
 
 export function currentToast(): ToastItem | null {
