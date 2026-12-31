@@ -1,7 +1,7 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 import { readByModel } from "./by-model";
-import { isTelling, leavesDayOpen, readTold } from "./by-rules";
+import { inFullFor, isTelling, leavesDayOpen, readTold } from "./by-rules";
 import { inPlainWords } from "./plain-words";
 import { dressed, facts, THINGS, thing } from "./test-trip";
 import { isInALook } from "./told-looks";
@@ -229,6 +229,9 @@ describe("one piece for another", () => {
     "Take the black boots off, put the clogs on for skating",
   ])("changes the one that is named: %s", (text) => {
     expect(rows(text)).toEqual([RINK]);
+    for (const into of ["plan", "pack", "look"] as const) {
+      expect(rows(inFullFor(into, text)), into).toEqual([RINK]);
+    }
   });
 
   it("asks what for where neither is in an outfit", () => {

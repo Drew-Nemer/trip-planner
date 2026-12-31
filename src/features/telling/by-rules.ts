@@ -1152,6 +1152,8 @@ export function readTold(text: string, around: Around): Meant[] {
 /** "Black dress and heels to dinner" is what is worn, unless it is to pack. */
 export function inFullFor(into: "plan" | "pack" | "look", text: string) {
   const line = text.trim();
+  // "Take off X and put on Y" says all of it by itself.
+  if (inPlainWords(line).turns.length > 0) return text;
   const isLook =
     into === "look"
       ? wornElsewhere(line)
