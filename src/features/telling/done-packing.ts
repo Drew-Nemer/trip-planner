@@ -6,7 +6,7 @@ import type { PackingItem } from "@/lib/database.types";
 import { EXCEPT, isAllOfIt, isAmong, thingsOnly } from "./all-of-it";
 import { thingsCalled } from "./called";
 import type { Meaning, Meant } from "./meant";
-import { FOR_LATER } from "./not-packed";
+import { areNames, FOR_LATER, isOnlyReason, WHAT_STAYS } from "./not-packed";
 
 const APOSTROPHE = "['’]";
 const SO_FAR = "(?: all| already| now| finally| both| just)*";
@@ -42,9 +42,29 @@ const GO_ON =
   "(?:,|,? and|,? then)+ (?=(?:(?:i|we|let's|i'll|we'll) )?(?:head|go|get|leave|drive|meet|start|have|eat|take|put|call|check)\\b)";
 /** "Finish packing and leave the kite out": all is packed but the kite. */
 const BUT_LEAVE = new RegExp(
-  `${STARTS}(?:(?:please|just|now) )*(?:(?:${WE}${SO_FAR} |all )?(?:done|finish(?:ed)?)(?: with)?|finish) packing${ALL_OF_IT}${ALREADY},?(?: (?:and|but|then|just))* (?:(?:leave|leaving|keep|keeping) (?:out ([^.;!?\\n]+?)|([^.;!?\\n]+?) out)|([^.;!?\\n]+?) (?:stays?|(?:is |are )?staying) out)(?:${FOR_LATER})?(?:(?=\\s*(?:[.;!\\n]|$))|(${GO_ON}))`,
+  `${STARTS}(?:(?:please|just|now) )*(?:(?:${WE}${SO_FAR} |all )?(?:done|finish(?:ed)?)(?: with)?|finish) packing${ALL_OF_IT}${ALREADY},?(?: (?:and|but|then|just))* (?:(?:leave|leaving|keep|keeping) (?:out ([^.;!?\\n]+?)|([^.;!?\\n]+?) out)|(?<=(?:,|\\b(?:and|but|then)) )${WHAT_STAYS} (?:stays?|(?:is |are )?staying) out)(?:${FOR_LATER})?(?:(?=\\s*(?:[.;!\\n]|$))|(${GO_ON}))`,
   "gi",
 );
+
+/** The same as one sentence, or as she said it where that loses a plan. */
+function allButThis(
+  all: string,
+  before: string,
+  last = "",
+  first = "",
+  own = "",
+  more = "",
+): string {
+  if (own && !areNames(own)) return all;
+  const thing = last || first || own;
+  const at = all.lastIndexOf(thing);
+  const behind = all.slice(at + thing.length, all.length - more.length);
+  if (isOnlyReason(behind)) {
+    return `${before}everything is packed except ${thing}${more && ". "}`;
+  }
+  const from = own ? at : all.search(/\b(?:leav|keep)/i);
+  return `${before}everything is packed, ${all.slice(from)}`;
+}
 
 /** "I'm done packing" in the words that both readers know. */
 export const asAllPacked = (text: string) =>
@@ -52,11 +72,7 @@ export const asAllPacked = (text: string) =>
     NOT_YET.test(one)
       ? one
       : one
-          .replace(
-            BUT_LEAVE,
-            (_, before: string, last = "", first = "", own = "", more = "") =>
-              `${before}everything is packed except ${last || first || own}${more && ". "}`,
-          )
+          .replace(BUT_LEAVE, allButThis)
           .replace(IS_DONE, "$1everything is packed")
           .replace(BAG_IS_DONE, "$1$2 is packed"),
   );

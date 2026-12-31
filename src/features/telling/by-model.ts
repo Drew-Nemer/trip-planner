@@ -17,7 +17,7 @@ import {
   withWhatIsNamed,
 } from "./all-of-it";
 import { readTold } from "./by-rules";
-import { plansCalled, wordsOf } from "./called";
+import { plansCalled, thingsCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
 import { withNoneLeftOut } from "./done-packing";
 import type { Facts } from "./facts";
@@ -26,7 +26,13 @@ import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
 import { ASKS_PRIVATELY, tellingModel } from "./model";
-import { isForLater, withItsReason } from "./not-packed";
+import {
+  BETWEEN,
+  isForLater,
+  saidToBeOut,
+  saysItStaysOut,
+  withItsReason,
+} from "./not-packed";
 import { inPlainWords } from "./plain-words";
 import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 import { withItsPerson, withWhatOneIs } from "./spoken-of";
@@ -318,6 +324,41 @@ function asMeant(
     return { ...read, what: `Table at ${what}` };
   }
   return read.do === "plan" ? withItsHour(withItsArrival(read, said)) : read;
+}
+
+/**
+ * Nothing that she leaves out is ever ticked, whatever the model makes of it.
+ * Where it names such a thing beside one that is packed, they are two.
+ */
+function withWhatIsOut(item: Item, text: string, { things }: Facts): Item[] {
+  const said = item.said.replace(/[’‘]/g, "'");
+  const outs = saidToBeOut(said, text);
+  const isOut = (name: string) => outs.some((out) => isAmong(name, out));
+  const asOut = (read: Reading, names: string[]): Reading => {
+    const isListed = names.some(
+      (name) => thingsCalled(name, things, undefined).length > 0,
+    );
+    const what = names.join(" and ");
+    return { ...read, what, do: isListed ? "unpack" : "pack" };
+  };
+  const all = item.may.map((read): [Reading | null, Reading | null] => {
+    const isIn =
+      read.do === "packed" ||
+      (read.do === "leave-home" && saysItStaysOut(text)) ||
+      (read.do === "pack" && !read.bag);
+    const names = read.what.trim().split(BETWEEN);
+    const out = isIn ? names.filter(isOut) : [];
+    if (out.length === 0) return [read, null];
+    const others = names.filter((name) => !isOut(name));
+    const kept = { ...read, what: others.join(" and ") };
+    return [others.length > 0 ? kept : null, asOut(read, out)];
+  });
+  if (all.every(([, out]) => !out)) return [item];
+  // More than one answer is still one question, and none of them ticks it.
+  if (all.length > 1) {
+    return [{ ...item, may: all.flatMap(([kept, out]) => out ?? kept ?? []) }];
+  }
+  return all[0].flatMap((read) => (read ? [{ ...item, may: [read] }] : []));
 }
 
 const HOUR_SAID =
@@ -639,7 +680,8 @@ export async function readByModel(
     let near: string | undefined;
     /** "Boots for skating and hot cocoa": that is on the day of the skating. */
     let isAfterLook = false;
-    const meant = items.flatMap(({ said: words, may, isQuestion }) => {
+    const each = items.flatMap((item) => withWhatIsOut(item, text, facts));
+    const meant = each.flatMap(({ said: words, may, isQuestion }) => {
       const said = words.replace(/[’‘]/g, "'");
       const reads = may
         .filter((read) => isTheirs(read, said))
