@@ -81,11 +81,19 @@ import { WhenView } from "./when-view";
 
 /** What the panel asks of the plan in it. */
 export type LeavePlan = {
-  /** Before it closes. False when something could not be saved. */
-  leave: () => Promise<boolean>;
+  /**
+   * Before it closes: saves what is typed, and is done once that shows on the
+   * page, or after a moment.
+   */
+  leave: () => Promise<void>;
   /** One step back, as Done goes. True once that closed it. */
   back: () => Promise<boolean>;
 };
+
+/** Longer than this a closing panel would seem not to have heard the tap. */
+const CLOSES_WITHIN_MS = 1000;
+/** Behind Done lie the three dots, with "Delete" among them. */
+const DONE_SETTLES_MS = 1000;
 
 /**
  * One plan, opened. Its front says what is known, a row for each thing, and a
@@ -99,6 +107,7 @@ export function OpenedPlan({
   startsOn,
   night,
   leaving,
+  onLost,
   onClose,
 }: {
   plan: OpenablePlan;
@@ -110,8 +119,9 @@ export function OpenedPlan({
   night: string | null;
   /** Filled in with how to close it, and how to go back in it. */
   leaving: RefObject<LeavePlan | null>;
-  /** False when it had to stay open. */
-  onClose: () => Promise<boolean>;
+  /** Words typed in this part of it could not be saved after they went on. */
+  onLost: (view: PanelView, why: string | null) => void;
+  onClose: () => Promise<void>;
 }) {
   const { id, day, category } = plan.activity;
   const places = useMemo(
@@ -122,7 +132,7 @@ export function OpenedPlan({
       ),
     [activities, day, trip.home, id, category],
   );
-  const { shown, edits, flush, finish, act, forget } = usePlanEdits(
+  const { shown, edits, goOn, act, forget } = usePlanEdits(
     plan.activity,
     activities,
     trip,
@@ -162,21 +172,25 @@ export function OpenedPlan({
     forget();
     setPath((before) => [...before, next]);
   };
+  const lost = (why: string | null) => onLost(view, why);
   const back = async () => {
-    if (!(await flush())) return false;
     const to = path.slice(0, -1);
-    if (to.length === 0) return onClose();
+    if (to.length === 0) {
+      await onClose();
+      return true;
+    }
+    void goOn({ done: to[to.length - 1] === "plan", lost });
     forget();
-    if (to[to.length - 1] === "plan") finish();
+    settleTaps(DONE_SETTLES_MS);
     setPath(to);
     return false;
   };
   useImperativeHandle(leaving, () => ({
-    leave: async () => {
-      if (!(await flush())) return false;
-      finish();
-      return true;
-    },
+    leave: () =>
+      Promise.race([
+        goOn({ done: true, lost }),
+        new Promise<void>((late) => setTimeout(late, CLOSES_WITHIN_MS)),
+      ]),
     back,
   }));
 
@@ -331,7 +345,7 @@ function Front({
   /** It can be changed although it is over. */
   isUnlocked: boolean;
   onUnlock: () => void;
-  onClose: () => Promise<boolean>;
+  onClose: () => Promise<void>;
 }) {
   const { activity, timing, readyAt } = plan;
   const run = usePlanRun();
@@ -674,16 +688,11 @@ function Reschedule({
     <div className="relative px-4 pt-4 pb-4.5">
       <PartHead
         title={plan.title}
-        onDone={async () => {
+        onDone={() => {
           const { day, end_day, start_time, end_time, status } = draft;
-          const went = await onPick({
-            day,
-            end_day,
-            start_time,
-            end_time,
-            status,
-          });
-          if (went) onDone();
+          // Each pick was settled as it was made, so only the signal can fail.
+          void onPick({ day, end_day, start_time, end_time, status });
+          onDone();
         }}
       />
       <div className="mt-3">
