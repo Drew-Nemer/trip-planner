@@ -38,6 +38,16 @@ describe("linesOf", () => {
   it("goes on on the next line with a word that fits on none", () => {
     expect(linesOf("Kunsthistorisches", { width: 50, size: 12.5 })).toBe(3);
   });
+
+  // A phone that is turned upright still has the sizes of a wide screen for a
+  // moment, which leaves less than nothing beside a picture.
+  it("comes to an end where there is no room at all", () => {
+    for (const width of [0, -1 / 3, -40]) {
+      const lines = linesOf("Lunch by the lake", { width, size: 12.5 });
+      expect(lines).toBeGreaterThan(3);
+      expect(lines).toBeLessThan(20);
+    }
+  });
 });
 
 describe("fitName", () => {

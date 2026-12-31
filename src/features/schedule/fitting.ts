@@ -54,18 +54,21 @@ type Line = {
 
 /** How many lines a name takes. */
 export function linesOf(name: string, { width, size, lead = 0 }: Line): number {
+  // While a phone is turned, the width can be less than nothing for a moment. A
+  // line always holds a letter, or a word would never come to its end.
+  const room = Math.max(width, size);
   let lines = 1;
   let used = lead;
   for (const word of name.split(BREAKS)) {
     const wide = wordWidth(word) * size;
-    if (used > 0 && used + SPACE * size + wide > width) {
+    if (used > 0 && used + SPACE * size + wide > room) {
       lines += 1;
       used = 0;
     }
     used += (used > 0 ? SPACE * size : 0) + wide;
-    while (used > width) {
+    while (used > room) {
       lines += 1;
-      used -= width;
+      used -= room;
     }
   }
   return lines;
