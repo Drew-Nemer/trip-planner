@@ -21,7 +21,7 @@ import { isSignalGone, saved, withSignal } from "@/components/save-failed";
 import { useGoOn, useSending } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
 import { SLOW_MS, useLasting } from "@/components/use-lasting";
-import { hasClosed, useModal } from "@/components/use-modal";
+import { hasClosed, isPulledDown, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { countShown, hasSeen, markSeen } from "@/features/guide/seen";
 import { SettleList, type ToSettle } from "@/features/next-step/settle-list";
@@ -39,6 +39,7 @@ import {
 import type { Named } from "@/features/telling/called";
 import type { Stamp } from "@/lib/clock";
 import type { Activity } from "@/lib/database.types";
+import { routes } from "@/lib/routes";
 import { AddConfirmation } from "./add-confirmation";
 import styles from "./add-panel.module.css";
 import { saveBookings } from "./added-bookings";
@@ -66,8 +67,10 @@ import {
   NOT_READ,
   type Note,
   NoteLine,
+  OpenOutfit,
   readingWords,
   SAID_MORE,
+  whyNot,
 } from "./note-line";
 import type { Dressable } from "./other-chips";
 import { type Pasted, readPasted } from "./pasted";
@@ -147,7 +150,9 @@ export type AddingTo = PackingTo & {
 };
 
 /** What the panel shows: its line, a list to pick from, or one plan by id. */
-type Step = "line" | "which" | "settle" | { plan: string };
+type Step = "line" | "which" | "settle" | { plan: string; from: List };
+/** What a plan was picked from, and where Back leads. */
+type List = "which" | "settle";
 
 type Done = Saved & {
   adds: Adds;
@@ -390,7 +395,7 @@ export function AddPanel(to: AddingTo) {
     setNote(null);
     setStep(next);
   }
-  const goBack = () => goTo(picked ? "which" : "line");
+  const goBack = () => goTo(typeof step === "object" ? step.from : "line");
 
   /** What just left the line, until a key is pressed. */
   const sent = useRef<string | null>(null);
@@ -455,13 +460,10 @@ export function AddPanel(to: AddingTo) {
           if (heard.heard.some(isChange)) markSeen(CAN_CHANGE);
           return startTransition(() => setHearing(heard));
         }
-        const why = new Set(heard.rest.flatMap((one) => one.why ?? []));
-        const said = [...why].join("\n") || NOTHING_HEARD;
-        const isAnswer =
-          why.size > 0 && heard.rest.every((one) => one.isQuestion);
-        if (!isAnswer) return setNote(said);
+        const said = whyNot(heard, typedLine, NOTHING_HEARD);
+        setNote(said);
+        if (typeof said === "string" || !("answer" in said)) return;
         // It leaves the line, or the next one is typed on the end of it.
-        setNote({ asked: typedLine, answer: said });
         setText("");
         line.current?.focus();
       } catch (error) {
@@ -612,6 +614,7 @@ export function AddPanel(to: AddingTo) {
       onCancel={(event) => {
         // Escape, and Back on a phone that has one: one step at a time.
         if (event.target !== event.currentTarget || step === "line") return;
+        if (isPulledDown(event)) return;
         event.preventDefault();
         goBack();
       }}
@@ -695,7 +698,7 @@ export function AddPanel(to: AddingTo) {
             plans={to.planned}
             days={days}
             today={today}
-            onPick={(id) => goTo({ plan: id })}
+            onPick={(id) => goTo({ plan: id, from: "which" })}
             onBack={goBack}
           />
         ) : step === "settle" ? (
@@ -705,9 +708,10 @@ export function AddPanel(to: AddingTo) {
             </BackHeading>
             <SettleList
               points={toSettle}
+              className={styles.list}
               onAdd={({ start }) => startAdding({ ...start, asksWhat: true })}
               onOpen={(id) => {
-                if (!openPlan(id)) return goTo({ plan: id });
+                if (!openPlan(id)) return goTo({ plan: id, from: "settle" });
                 dialog.current?.close();
               }}
             />
@@ -725,6 +729,7 @@ export function AddPanel(to: AddingTo) {
               setDone({ ...did, adds: "plan", typed: "", bringBack })
             }
             onBack={goBack}
+            onLeave={() => dialog.current?.close()}
           />
         ) : adds === "plan" && plan.where ? (
           plan.where
@@ -882,6 +887,12 @@ export function AddPanel(to: AddingTo) {
               </p>
             )}
             {note && <NoteLine note={note} />}
+            {note && typeof note !== "string" && "locked" in note && (
+              <OpenOutfit
+                href={routes.outfit(spaceKey, tripId, note.locked)}
+                onLeave={() => dialog.current?.close()}
+              />
+            )}
             {!isTalk && !question && !isOpening && way.below}
             {isOpening && (
               <FirstRows

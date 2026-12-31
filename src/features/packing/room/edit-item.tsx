@@ -28,7 +28,7 @@ export function EditItem({
   const { spaceKey, bags, more, say } = usePacking();
   const [deleting, startTransition] = useTransition();
   return (
-    <SheetPanel title="Edit item" staysOnKeys onClose={onClose}>
+    <SheetPanel title="Edit item" onClose={onClose}>
       <ActionForm
         action={updatePackingItem.bind(null, spaceKey, item.id)}
         submitLabel="Save"

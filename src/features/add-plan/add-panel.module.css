@@ -56,6 +56,16 @@
   backdrop-filter: blur(22px) saturate(1.6);
 }
 
+/* Rows to pick from. They slide under the heading, which stays with its way
+   back. */
+.list {
+  min-height: 0;
+  margin: 0 -0.75rem -0.75rem;
+  padding: 0 0.75rem 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .line {
   display: flex;
   flex: none;

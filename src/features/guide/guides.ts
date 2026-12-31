@@ -43,7 +43,7 @@ export const MARKERS = [
   "help",
   /** The plus in a day's free time, in the day list. */
   "plan-add",
-  /** The + on Trip. Bookings are pasted in its panel. */
+  /** The + on Trip: type, say or paste, or pick what to do. */
   "plan-paste",
   /** A plan in its day. Moving it is inside. */
   "plan-move",
@@ -57,6 +57,8 @@ export const MARKERS = [
   "path-strip",
   /** The first ticket on Bookings. */
   "booking-ticket",
+  /** "Paste a confirmation" above the tickets. */
+  "bookings-paste",
   /** "Add this trip to my calendar" under the day list. */
   "plan-calendar",
   /** The + on Outfits. */
@@ -237,8 +239,8 @@ export const HOW_TOS: Guide[] = [
       {
         target: "plan-paste",
         area: "trip",
-        title: "Copy it, then tap here and Paste",
-        body: "Copy the whole email or page for a train, flight, hotel or table. Only have a screenshot? The picture button beside Paste reads it, right on your phone.",
+        title: "Copy it, then tap here",
+        body: "Copy the whole email or page. Hold a finger in the line, then tap Paste. Only have a screenshot? The picture button in the line reads it, right on your phone.",
       },
       {
         area: "trip",
@@ -248,7 +250,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "trip",
         title: "Is it in your Gmail?",
-        body: "If you see Check my Gmail in the same panel, tap it. It finds this trip’s booking emails, and you look before anything is added.",
+        body: "If you see Check my Gmail in Bookings, tap it. It finds this trip’s booking emails, and you look before anything is added.",
       },
     ],
   },
@@ -263,6 +265,12 @@ export const HOW_TOS: Guide[] = [
         area: "trip",
         title: "A ticket with a question mark?",
         body: "That plan isn’t booked, or misses a time. Tap it, then Not booked yet, and add the email or a picture. No need takes the mark away.",
+      },
+      {
+        target: "plan-paste",
+        area: "trip",
+        title: "See all of them in one list",
+        body: "Tap here, then Settle what’s open. What’s missing altogether comes first, like a way home or a bed for the night.",
       },
     ],
   },
@@ -327,7 +335,7 @@ export const HOW_TOS: Guide[] = [
       {
         area: "trip",
         title: "Tap it for all there is to know",
-        body: "Check-in and check-out, the address, phone, website and your notes, like the wifi or a door code. Tap what isn’t there yet to add it.",
+        body: "Check-in and check-out, the address, phone, website and your notes, like the wifi or a door code. Tap a line to change it, or Add for what isn’t there yet.",
       },
       {
         area: "trip",
@@ -373,6 +381,12 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap the plan, then its day and time",
         body: "Pick the day, turn the wheel for the time, and tap Done. You can undo it.",
+      },
+      {
+        target: "plan-paste",
+        area: "trip",
+        title: "Or say what’s different",
+        body: "Tap here, then Change a plan, and pick it. Say only the new part, like “Sunday at 2” or “an hour later”.",
       },
     ],
   },
@@ -432,7 +446,7 @@ export const HOW_TOS: Guide[] = [
     id: "delete-plan",
     title: "Delete a plan",
     summary: "And get it back if you didn’t mean to",
-    also: "remove erase trash cancel undo restore mistake accident",
+    also: "remove erase bring back trash cancel undo restore mistake accident",
     group: "trip",
     steps: [
       {
@@ -440,6 +454,11 @@ export const HOW_TOS: Guide[] = [
         area: "plan",
         title: "Tap the plan, then the three dots",
         body: "Delete is in there. Didn’t mean to? Tap Undo in the dark strip before you tap anything else, and the plan is back.",
+      },
+      {
+        area: "plan",
+        title: "Want it back later?",
+        body: "For 30 days it waits here, at the end of its day, under Deleted. Tap Bring back, and it returns to its time, with its outfit.",
       },
     ],
   },
@@ -512,7 +531,7 @@ export const HOW_TOS: Guide[] = [
     id: "calendar-view",
     title: "See the trip in four ways",
     summary: "As a path, a calendar, a map or tickets",
-    also: "view layout week month zoom switch schedule timeline",
+    also: "view layout week month zoom switch schedule timeline swipe",
     group: "trip",
     steps: [
       {
@@ -525,7 +544,7 @@ export const HOW_TOS: Guide[] = [
         target: "plan-zoom",
         area: "calendar",
         title: "Zoom out, zoom in",
-        body: "The minus shows more days and the plus shows fewer. All the way in, you get your days as a list.",
+        body: "The minus shows more days and the plus shows fewer. All the way in, you get your days as a list. Swipe sideways there for the next day.",
       },
       {
         area: "calendar",
@@ -662,13 +681,13 @@ export const HOW_TOS: Guide[] = [
         target: "booking-ticket",
         area: "bookings",
         title: "Tap a ticket to open it",
-        body: "When, where and the way there. A tap on the booking number copies it. Is there a code to scan? Add a picture of the ticket, and it shows large.",
+        body: "When, where and the way there. A tap on the booking number copies it. For a code to scan, tap Edit, then the booking, and Add a picture of the ticket.",
       },
       {
-        target: "plan-paste",
+        target: "bookings-paste",
         area: "bookings",
         title: "Tap here for a new one",
-        body: "Paste a confirmation there and it turns into a ticket. For a plan that’s already here, tap it, then Add the booking.",
+        body: "Copy the email first. Paste a confirmation turns it into a ticket. For a plan that’s already here, tap it, then Add the booking.",
       },
     ],
   },

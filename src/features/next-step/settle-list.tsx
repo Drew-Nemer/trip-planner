@@ -26,15 +26,17 @@ const PICTURES = {
  */
 export function SettleList({
   points,
+  className,
   onAdd,
   onOpen,
 }: {
   points: ToSettle[];
+  className?: string;
   onAdd: (missing: Extract<ToSettle, { is: "missing" }>) => void;
   onOpen: (planId: string) => void;
 }) {
   return (
-    <ul className="shrink-0">
+    <ul className={className}>
       {points.map((point) => (
         <li key={point.id}>
           {point.is === "missing" ? (

@@ -290,7 +290,12 @@ export function workOut(told: Meant[], facts: Facts): Told {
     const done = worked.flatMap((one) => ("rows" in one ? one : []));
     if (done.length === 0) {
       const [no] = worked.flatMap((one) => ("why" in one ? one : []));
-      rest.push({ said, why: no?.why || null, isSo: no?.isSo });
+      rest.push({
+        said,
+        why: no?.why || null,
+        isSo: no?.isSo,
+        ...(no?.locked && { locked: no.locked }),
+      });
       before = [];
       plan = no?.about ?? plan;
       continue;

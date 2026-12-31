@@ -63,6 +63,25 @@ describe("typedPieces", () => {
     ["let's add black jeans", ["Black jeans"]],
     ["add black jeans and a red scarf", ["Black jeans", "Red scarf"]],
     ["swap the jeans for black pants", ["Black pants"]],
+    ["change the boots to red heels", ["Red heels"]],
+    ["change into red heels", ["Red heels"]],
+    ["switch to the uggs", ["Uggs"]],
+    ["I'm wearing the uggs instead of the boots", ["Uggs"]],
+    ["wear the red heels instead", ["Red heels"]],
+    ["I want my blue sweater in there too", ["Blue sweater"]],
+    ["add a hat to it", ["Hat"]],
+    ["put a belt on it", ["Belt"]],
+    ["throw the red scarf in there", ["Red scarf"]],
+    ["throw blanket", ["Throw blanket"]],
+    ["let me get the red dress", ["Red dress"]],
+    ["let's do the red dress", ["Red dress"]],
+    ["could I have a red scarf", ["Red scarf"]],
+    ["can we do the red dress and boots", ["Red dress", "Boots"]],
+    ["try the red dress", ["Red dress"]],
+    ["try on the red dress", ["Red dress"]],
+    ["a scarf to put on it", ["Scarf"]],
+    ["sweater with a fox on it", ["Sweater with a fox"]],
+    ["change of clothes", ["Change of clothes"]],
     ["off the shoulder top", ["Off the shoulder top"]],
     ["black off the shoulder dress", ["Black off the shoulder dress"]],
     [
@@ -153,6 +172,12 @@ describe("typedPieces", () => {
     ).toEqual([
       { name: "Boots", quantity: 1 },
       { name: "Wool socks", quantity: 2 },
+    ]);
+  });
+
+  it("leaves a suit whole when several of them are in the closet", () => {
+    expect(typedPieces("a navy suit", [{ name: "Navy suits" }])).toEqual([
+      "Navy suit",
     ]);
   });
 

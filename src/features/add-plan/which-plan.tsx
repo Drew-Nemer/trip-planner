@@ -5,6 +5,7 @@ import { isStay } from "@/features/itinerary/slots";
 import key from "@/features/pictures/objects/key.webp";
 import { planObject } from "@/features/plan-panel/track";
 import type { Activity } from "@/lib/database.types";
+import styles from "./add-panel.module.css";
 import { BackHeading } from "./back-heading";
 import { dayWords } from "./plan-chips";
 import { daysToChange, nameOnDay, timeOfPlan } from "./to-change";
@@ -28,7 +29,7 @@ export function WhichPlan({
       <BackHeading takesFocus onBack={onBack}>
         Which plan?
       </BackHeading>
-      <div className="-mt-1.5">
+      <div className={`${styles.list} -mt-1.5`}>
         {daysToChange(plans, today).map(({ day, plans }) => (
           <section key={day}>
             <h3 className="as-typed px-1.5 pt-2.5 pb-0.5 text-[0.9375rem] font-bold text-muted-foreground">
@@ -40,10 +41,10 @@ export function WhichPlan({
                   <button
                     type="button"
                     onClick={() => onPick(plan.id)}
-                    className="press flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-1.5 text-left hover:bg-accent"
+                    className="press flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl px-1.5 py-1 text-left hover:bg-accent"
                   >
                     <PlanPicture plan={plan} className="size-8.5" />
-                    <span className="as-typed min-w-0 flex-1 truncate text-[1.0625rem] font-bold">
+                    <span className="as-typed line-clamp-2 min-w-0 flex-1 text-[1.0625rem]/5 font-bold">
                       {nameOnDay(plan)}
                     </span>
                     <span className="shrink-0 text-[0.9375rem] font-semibold text-muted-foreground">

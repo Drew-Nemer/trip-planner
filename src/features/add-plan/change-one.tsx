@@ -32,6 +32,7 @@ import { toClock } from "@/features/itinerary/slots";
 import { type Hearing, hear } from "@/features/telling/actions";
 import { apartFor } from "@/features/who-goes/who-goes";
 import type { Activity } from "@/lib/database.types";
+import { routes } from "@/lib/routes";
 import type { AddingTo } from "./add-panel";
 import styles from "./add-panel.module.css";
 import { BackHeading } from "./back-heading";
@@ -45,8 +46,10 @@ import {
   NOT_READ,
   type Note,
   NoteLine,
+  OpenOutfit,
   readingWords,
   SAID_MORE,
+  whyNot,
 } from "./note-line";
 import { DayChip, TimeChip } from "./plan-chips";
 import { goesOn, isSameWords } from "./same-words";
@@ -77,6 +80,7 @@ export function ChangeOne({
   hasUndo,
   onDone,
   onBack,
+  onLeave,
   ...to
 }: Pick<
   AddingTo,
@@ -92,6 +96,8 @@ export function ChangeOne({
   /** With what puts her words back in the line, for Undo. */
   onDone: (did: Saved, bringBack: () => void) => void;
   onBack: () => void;
+  /** Closes the panel, on the way to another page. */
+  onLeave: () => void;
 }) {
   const { spaceKey, tripId, people } = to;
   const { days } = around;
@@ -184,8 +190,9 @@ export function ChangeOne({
 
   function take(heard: Hearing) {
     if (heard.heard.length > 0) return startTransition(() => setHearing(heard));
-    const why = new Set(heard.rest.flatMap((one) => one.why ?? []));
-    setNote([...why].join("\n") || NOT_CLEAR);
+    const said = whyNot(heard, text, NOT_CLEAR);
+    setNote(said);
+    if (typeof said !== "string" && "answer" in said) setText("");
   }
 
   if (hearing) {
@@ -263,6 +270,12 @@ export function ChangeOne({
         </div>
       )}
       {note && <NoteLine note={note} />}
+      {note && typeof note !== "string" && "locked" in note && (
+        <OpenOutfit
+          href={routes.outfit(spaceKey, tripId, note.locked)}
+          onLeave={onLeave}
+        />
+      )}
     </>
   );
 }

@@ -182,6 +182,68 @@ export function swipeDone(
   return far || flick;
 }
 
+// ── Swiping a whole page to the one before or after ───────────────────────
+
+/** Before this, nobody can tell a swipe from a tap or a scroll. */
+const PAGE_DECIDES = 12;
+/** This much more sideways than up or down: within about 30 degrees. */
+const PAGE_STRAIGHT = 1.75;
+
+/**
+ * What the first movement of a finger on a page means. Stricter than on a
+ * row, since a page is mostly scrolled. `isHeld` is whether the finger has
+ * rested long enough on something to pick it up.
+ */
+export function pageSwipeStart(
+  dx: number,
+  dy: number,
+  isHeld: boolean,
+): "wait" | "swipe" | "scroll" {
+  if (isHeld) return "scroll";
+  if (Math.hypot(dx, dy) < PAGE_DECIDES) return "wait";
+  return Math.abs(dx) > Math.abs(dy) * PAGE_STRAIGHT ? "swipe" : "scroll";
+}
+
+/** The most a page gives way towards a side with nothing there. */
+const PAGE_GIVES = 44;
+
+/**
+ * How far a page goes along with a finger that has gone `dx` sideways: all
+ * the way when there is something at that side, and only a little when not.
+ */
+export function pageGoes(dx: number, width: number, hasNext: boolean): number {
+  const far = Math.min(Math.abs(dx), width);
+  return (
+    Math.sign(dx) * (hasNext ? far : PAGE_GIVES * (1 - Math.exp(-far / 160)))
+  );
+}
+
+/** This share of the screen turns the page, however slowly. */
+const PAGE_FAR = 0.3;
+/** So does a flick: this far, at this many pixels a millisecond. */
+const PAGE_FLICK = { far: 64, speed: 0.6 };
+
+/** A finger that comes back this far has thought better of it. */
+const PAGE_BACK = 32;
+
+/**
+ * Whether letting go turns the page. `most` is the furthest the finger has
+ * been to that side, and `speed` that of its last moment, in pixels a
+ * millisecond, both with a sign as `dx`.
+ */
+export function pageSwipeDone(
+  { dx, most, speed }: { dx: number; most: number; speed: number },
+  width: number,
+): boolean {
+  const far = Math.abs(dx);
+  const fast = speed * Math.sign(dx);
+  if (fast < -0.1 || Math.abs(most) - far > PAGE_BACK) return false;
+  return (
+    far >= width * PAGE_FAR ||
+    (far >= PAGE_FLICK.far && fast >= PAGE_FLICK.speed)
+  );
+}
+
 // ── Moving a row within a list or to another ──────────────────────────────
 
 /**

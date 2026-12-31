@@ -395,10 +395,28 @@ describe("changedWords", () => {
     );
   });
 
-  it("names the plan for anything else", () => {
-    expect(changedWords(dinner, { ...dinner, notes: "Window" }, none)).toBe(
-      "Changed Harrison's",
+  it("names the one thing that was changed", () => {
+    const says = (change: Partial<PlanFields>, plan: PlanFields = dinner) =>
+      changedWords(plan, { ...plan, ...change }, none);
+    expect(says({ notes: "Window" })).toBe("Changed the note of Harrison's");
+    expect(says({ location: null, goes_to: "stay" })).toBe(
+      "Changed the place of Harrison's",
     );
+    expect(says({ goers: ["maya"] })).toBe("Changed who goes to Harrison's");
+    expect(says({ confirmation: "AB12", status: "booked" })).toBe(
+      "Changed the booking of Harrison's",
+    );
+    expect(says({ travel_mode: "walk" })).toBe("Changed the way to Harrison's");
+    expect(says({ title: "Dinner" })).toBe("Renamed to Dinner");
+    expect(says({ end_time: "22:15" })).toBe("Ends at 10:15 PM now");
+    expect(says({ end_day: "2027-01-04", end_time: "11:00" }, stay)).toBe(
+      "Check-out is Monday, 11 AM now",
+    );
+  });
+
+  it("names only the plan where more than one thing was changed", () => {
+    const both = { ...dinner, notes: "Window", goers: ["maya"] };
+    expect(changedWords(dinner, both, none)).toBe("Changed Harrison's");
   });
 
   it("says which stay ends sooner", () => {

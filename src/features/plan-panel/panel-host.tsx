@@ -14,7 +14,7 @@ import {
 import { useBackCloses } from "@/components/use-back-closes";
 import { useGoOn } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
-import { hasClosed, useModal } from "@/components/use-modal";
+import { hasClosed, isPulledDown, useModal } from "@/components/use-modal";
 import { OpenerContext } from "@/features/add-plan/adding";
 import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
@@ -200,7 +200,7 @@ export function PanelHost({
               // Escape, or the phone's Back.
               if (event.target !== event.currentTarget) return;
               event.preventDefault();
-              void goBack();
+              void (isPulledDown(event) ? close() : goBack());
             }}
             onClose={(event) => {
               if (!hasClosed(event)) return;
