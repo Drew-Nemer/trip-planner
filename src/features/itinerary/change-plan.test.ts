@@ -8,6 +8,7 @@ import {
   type PlanChange,
   type PlanFields,
   settle,
+  takingBack,
   wasBefore,
 } from "./change-plan";
 
@@ -286,6 +287,22 @@ describe("putting back", () => {
       { id: "a", was: { title: "One", notes: null } },
       { id: "b", was: { end_day: "2027-01-03" } },
     ]);
+  });
+});
+
+describe("takingBack", () => {
+  const set = { confirmation: "AB12", status: "booked" } as const;
+
+  it("puts back what was there before", () => {
+    expect(takingBack({ ...dinner, ...set }, set, dinner)).toEqual({
+      confirmation: null,
+      status: "planned",
+    });
+  });
+
+  it("leaves what was changed once more since then", () => {
+    const now = { ...dinner, ...set, confirmation: "CD34", notes: "Window" };
+    expect(takingBack(now, set, dinner)).toEqual({ status: "planned" });
   });
 });
 

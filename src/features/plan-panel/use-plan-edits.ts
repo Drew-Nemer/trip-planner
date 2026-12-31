@@ -21,6 +21,7 @@ import {
   type PlanChange,
   type PlanFields,
   settle,
+  takingBack,
 } from "@/features/itinerary/change-plan";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import { otherStay } from "@/features/itinerary/trip-problems";
@@ -137,8 +138,18 @@ export function usePlanEdits(
       // A save that ends after the round does still belongs to it.
       round.current ??= { was: now.current, before: [], ended: [] };
       const mine = round.current;
+      const was = now.current;
       // The next change may come before this one has been drawn.
-      now.current = { ...now.current, ...settled.set };
+      now.current = { ...was, ...settled.set };
+      /**
+       * React shows a failed change until every save under way is done. Tried
+       * again before that it would seem to be made, and what they typed lost.
+       */
+      const takeBack = () => {
+        const back = takingBack(now.current, settled.set, was);
+        now.current = { ...now.current, ...back };
+        startTransition(() => show(back));
+      };
       const saving = new Promise<PlanBefore | null>((resolve) => {
         startTransition(async () => {
           show(settled.set);
@@ -154,6 +165,7 @@ export function usePlanEdits(
               setProblem(result.error);
             }
           });
+          if (!kept) takeBack();
           resolve(kept);
         });
       });

@@ -15,6 +15,8 @@ async function openDinner(page: Page) {
   const dinner = page
     .getByRole("button", { name: /Dinner/ })
     .and(page.locator("[data-open-plan], [data-open-plan] *"));
+  // The path takes a moment to put everything in its place.
+  await expect(dinner.first()).toBeInViewport();
   await fay.tap(dinner.first());
   const panel = page.locator("dialog.plan-panel[open]");
   await expect(panel).toBeVisible();

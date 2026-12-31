@@ -236,6 +236,21 @@ export function wasBefore(
   );
 }
 
+/**
+ * What takes back a change that was not saved. Whatever was changed once more
+ * since then stays.
+ */
+export function takingBack(
+  now: PlanFields,
+  set: Partial<PlanFields>,
+  was: PlanFields,
+): Partial<PlanFields> {
+  const still = Object.entries(set).filter(
+    ([field, value]) => now[field as keyof PlanFields] === value,
+  );
+  return wasBefore(was, Object.fromEntries(still));
+}
+
 /** Several changes put together: the oldest answer for each field stands. */
 export function firstOf(changes: PlanBefore[]): PlanBefore {
   const plans = new Map<string, Partial<PlanFields>>();
