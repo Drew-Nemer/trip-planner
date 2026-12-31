@@ -43,12 +43,8 @@ import { keepBags, keptBags, withBags } from "./kept-bags";
 import { keptNames } from "./kept-names";
 import { type Leg, type Place, placeOf } from "./leg";
 import { withNames } from "./rename";
-import {
-  bagsToAsk,
-  type Closeness,
-  closenessOf,
-  sureBagFor,
-} from "./room/where";
+import { keepSaid, type SaidBags, saidBagFor } from "./room/said-bags";
+import { bagsToAsk, sureBagFor } from "./room/where";
 import { secondTaps } from "./second-tap";
 import { useResting } from "./use-resting";
 import { isWearing } from "./wearing";
@@ -339,8 +335,8 @@ export function PackingSelection({
     [undoIt],
   );
   const [asking, setAsking] = useState<Asking | null>(null);
-  /** The bags she said, so that it is asked once and not for every thing. */
-  const said = useRef(new Map<Closeness, string>());
+  /** The bags she said, so that it is asked once and not for each alike thing. */
+  const said = useRef<SaidBags>(new Map());
   const pressed = useRef({ x: 0, y: 0 });
   const tapped = useRef<Element | null>(null);
   const carried = useRef(0);
@@ -575,15 +571,13 @@ export function PackingSelection({
       const unsure = loose.filter(isUnsure);
       if (now !== undefined) {
         for (const item of unsure) {
-          const closeness = closenessOf(item);
           // "No bag yet" is said of one thing. The next may well have a bag.
-          if (closeness && now) said.current.set(closeness, now);
+          if (now) keepSaid(said.current, item, now);
         }
       }
       const saidFor = (item: PackingItem) => {
         if (now !== undefined) return now;
-        const closeness = closenessOf(item);
-        const bagId = closeness && said.current.get(closeness);
+        const bagId = saidBagFor(said.current, item, bags);
         return bagsToAsk([item], bags).find(({ id }) => id === bagId)?.id;
       };
       if (unsure.some((item) => saidFor(item) === undefined)) {
