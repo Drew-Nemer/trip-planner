@@ -45,12 +45,10 @@ function saved(...plans: Activity[]) {
     if (did === "GET spaces") return [{ id: SPACE }];
     if (!did.endsWith(" activities")) return [];
     const found = plans.filter((one) =>
-      ["id", "category", "end_day"].every((field) => {
-        const wanted = where.get(field);
-        return (
-          !wanted?.startsWith("eq.") ||
-          wanted === `eq.${one[field as keyof Activity]}`
-        );
+      [...where].every(([field, wanted]) => {
+        const value = one[field as keyof Activity];
+        if (wanted === "is.null") return value === null;
+        return !wanted.startsWith("eq.") || wanted === `eq.${value}`;
       }),
     );
     if (did === "PATCH activities") {
@@ -278,5 +276,30 @@ describe("Undo of a typed check-out", () => {
     const { stays } = await takeBack(did);
     expect(stays).toContain("has changed since, so that part stays");
     expect(row).toMatchObject({ end_time: "12:00:00", notes: "Spa" });
+  });
+});
+
+describe("Undo of a time the app suggested", () => {
+  const from = {
+    day: SAT,
+    start_time: "17:30",
+    end_time: null,
+    leave_at: null,
+  };
+  const to = { ...from, start_time: "18:00" };
+
+  it("puts the time back, or says why it stays", async () => {
+    const { setPlanTimes, undoPlanTimes } = await import("./check-actions");
+    const [row] = saved(skating(from));
+    await setPlanTimes("key", SKATING, from, to);
+    expect(row.start_time).toBe("18:00");
+    const back = () => undoPlanTimes("key", SKATING, from, to);
+    expect(await back()).toEqual({ stays: null });
+    expect(row.start_time).toBe("17:30");
+    row.start_time = "19:00";
+    expect(await back()).toEqual({
+      stays: "That plan has changed since, so it stays as it is now",
+    });
+    expect(row.start_time).toBe("19:00");
   });
 });
