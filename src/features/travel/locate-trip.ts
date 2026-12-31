@@ -156,6 +156,17 @@ async function findHome(spaceKey: string, map: Service) {
   );
 }
 
+/**
+ * "Example Spa, 12 Pine Road, Example Town" without the spa. A booking has
+ * the name of the place in front, and the map may only know the street.
+ */
+function withoutName(query: string): string | null {
+  const [name, ...street] = query.split(/,\s*/);
+  return !/^\d/.test(name) && /^\d+\w? \S/.test(street[0] ?? "")
+    ? street.join(", ")
+    : null;
+}
+
 /** Returns whether there are more to find than fit in one go. */
 async function findPlans(
   spaceKey: string,
@@ -205,12 +216,17 @@ async function findPlans(
         point = known.get(query) ?? null;
       } else {
         if (unanswered.has(query) || isAway(map)) continue;
-        if (asked === MOST_AT_ONCE) {
+        if (asked >= MOST_AT_ONCE) {
           isMore = true;
           continue;
         }
         asked += 1;
         point = await ask(map, () => locate(query));
+        const street = withoutName(query);
+        if (point === null && street) {
+          asked += 1;
+          point = await ask(map, () => locate(street));
+        }
         if (point === undefined) {
           unanswered.add(query);
           continue;

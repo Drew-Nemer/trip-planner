@@ -14,7 +14,6 @@ import {
   findAddress,
   findConfirmation,
   findPhone,
-  NOT_A_NAME,
   nameAboveAddress,
   nameFrom,
   tidy,
@@ -22,6 +21,7 @@ import {
 } from "./details";
 import { decoded } from "./html";
 import { OUTING, readOuting } from "./outing";
+import { whosePlace } from "./whose-place";
 
 /**
  * Reads a booking confirmation as plain text and works out the plans in it.
@@ -78,7 +78,7 @@ export function plainText(raw: string): string {
     .replace(/^\s*-->\s*$/gm, "");
   return decoded(lines)
     .replace(/[\u00a0\u2000-\u200b\u202f]/g, " ")
-    .replace(/\u00ad|\u034f|\u200c|\u200d|\u2060|\ufeff/g, "")
+    .replace(/\u00ad|\u034f|\u200c|\u200d|\u2060|\ufeff|\ufffc/g, "")
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u2010-\u2015]/g, "-")
     .replace(/\r\n?/g, "\n")
@@ -87,6 +87,21 @@ export function plainText(raw: string): string {
     .filter(Boolean)
     .join("\n");
 }
+
+const HEADER_LINES = "((?:(?:From|Date|Sent|Subject|To|Cc|Reply-To): ?.*\\n)+)";
+const FORWARDED = new RegExp(
+  `^(?:-+ ?Forwarded message ?-+|Begin forwarded message:)\\n${HEADER_LINES}`,
+  "im",
+);
+/**
+ * The same lines without a word that it was forwarded, as Outlook and a
+ * copied email have them. A bus ticket has "From", "To" and "Date" as well,
+ * but no subject.
+ */
+const COPIED = new RegExp(
+  `^(?=(?:.+\\n){0,6}Subject:)(?=(?:.+\\n){0,6}(?:Date|Sent):)(?=From:)${HEADER_LINES}`,
+  "im",
+);
 
 /**
  * A forwarded email without the header its mail app put in: who sent it and
@@ -97,10 +112,7 @@ function unforwarded(
   text: string,
   around: Around,
 ): { text: string; around: Around } {
-  const header =
-    /^(?:-+ ?Forwarded message ?-+|Begin forwarded message:)\n((?:(?:From|Date|Sent|Subject|To|Cc|Reply-To): ?.*\n)+)/im.exec(
-      text,
-    );
+  const header = FORWARDED.exec(text) ?? COPIED.exec(text);
   if (!header) return { text, around };
   const line = (name: string) =>
     new RegExp(`^(?:${name}): ?(.*)$`, "im").exec(header[1])?.[1].trim() ?? "";
@@ -124,7 +136,7 @@ function unforwarded(
 // "For 15 minutes" and "for 2 January" say how long and when, not how many.
 const NOT_HOW_MANY = `(?!\\s*(?:[:.%/]|-?\\s*(?:min|hour|hr|day|night|week|month|year|a\\.?m|p\\.?m)|${MONTH}\\b))`;
 const PARTY = [
-  `\\b(?:party of|table for|guests?:?)\\s+(\\d{1,2})\\b${NOT_HOW_MANY}`,
+  `\\b(?:party of|table for|guests?:?|party size:?|covers:?)\\s+(\\d{1,2})\\b${NOT_HOW_MANY}`,
   // Not the "up to 6 guests" of the small print.
   "(?<!\\b(?:to|than|over|of)\\s)\\b(\\d{1,2})\\s+(?:guests|people|diners|adults)\\b",
   `\\bfor\\s+(\\d{1,2})\\b${NOT_HOW_MANY}`,
@@ -599,21 +611,28 @@ export function meal(time: string | null): string {
   return "Dinner";
 }
 
+const FOR_SO_MANY = new RegExp(
+  `\\breservation for \\d{1,2}\\b${NOT_HOW_MANY}`,
+  "i",
+);
+
 /** Says so, or is a reservation for a number of people at a time. */
 export function isTable(text: string): boolean {
   if (
-    /\b(table for|party of|your table|dinner reservation|minute grace period)\b/i.test(
+    /\b(table for|party of|your table|dinner reservation|dining (?:reservation|confirmation)|minute grace period)\b/i.test(
       text,
     )
   ) {
     return true;
   }
+  if (FOR_SO_MANY.test(text) && !OUTING.test(text)) return true;
   const opening = text.split("\n").slice(0, 3).join("\n");
+  const isForSome =
+    (/\b\d{1,2}\s+(guests|people|diners)\b/i.test(text) &&
+      !OUTING.test(opening)) ||
+    (/\b(party size|covers)\s*:?\s*\d/i.test(text) && !OUTING.test(text));
   return (
-    /\breservation\b/i.test(text) &&
-    /\b\d{1,2}\s+(guests|people|diners)\b/i.test(text) &&
-    findTimes(text).length > 0 &&
-    !OUTING.test(opening)
+    /\breservation\b/i.test(text) && isForSome && findTimes(text).length > 0
   );
 }
 
@@ -623,33 +642,7 @@ function readTable(text: string, around: Around, source: string): Reading {
   const times = findTimes(text);
   const time =
     (date && times.find((found) => found.index >= date.index)) ?? times[0];
-  const end = "(?=\\s+(?:is|has|was|on|for|at)\\b|\\s*[.,!:|\\n]|$)";
-  const lines = text.split("\n");
-  const dateLine = date
-    ? text.slice(0, date.index).split("\n").length - 1
-    : lines.length;
-  const looksLikeAName = (line: string) =>
-    line.length <= 50 &&
-    /^[A-Z0-9]/.test(line) &&
-    !/\d{3}|[:@|]|\b(menu|directions|calendar|modify|cancel|contact|reservation|confirmed|confirmation|booked|party|table|guests?|thank|hello|hi|dear|your|you're|you are|opentable|resy|see you|all set)\b/i.test(
-      line,
-    ) &&
-    !NOT_A_NAME.test(line);
-  const name =
-    nameFrom(text, [
-      new RegExp(
-        // "1799 Copper Kettle" is a name; "for 12 guests" is not.
-        `(?:[Rr]eservation|[Tt]able|[Bb]ooking)\\s+(?:[Cc]onfirm(?:ation|ed)\\s+)?(?:at|for)\\s+((?:\\d{2,}\\s+)?[A-Z][^\\n.,!:|]{1,60}?)${end}`,
-      ),
-      new RegExp(
-        `you(?:'re| are) (?:booked|going|confirmed|all set)(?: (?:at|to|for))?\\s+([A-Z][^\\n.,!:]{1,60}?)${end}`,
-      ),
-      new RegExp(`see you at\\s+([A-Z][^\\n.,!:]{1,60}?)${end}`, "i"),
-    ]) ??
-    // Or it stands on a line of its own just above the date.
-    lines.slice(Math.max(dateLine - 4, 0), dateLine).findLast(looksLikeAName) ??
-    lines.slice(dateLine + 1, dateLine + 4).find(looksLikeAName) ??
-    null;
+  const name = whosePlace(text, around, true);
   const what = meal(time?.value ?? null);
   return {
     source,
@@ -671,7 +664,9 @@ function readTable(text: string, around: Around, source: string): Reading {
 
 // ── Lift tickets and passes ───────────────────────────────────────────────
 
-const PASS = /\b(lift ticket|lift access|day pass|ski pass|day ticket)s?\b/i;
+// "Lift ticket not included" stands under a lesson.
+const PASS =
+  /\b(lift ticket|lift access|day pass|ski pass|day ticket)s?\b(?! (?:(?:is|are) )?(?:not|sold|required|extra|separate))/i;
 
 function readPass(text: string, around: Around): Reading {
   const validAt = text.search(/\b(valid|date of visit|visit date|for use)\b/i);
@@ -680,9 +675,10 @@ function readPass(text: string, around: Around): Reading {
       ?.value ??
     findDates(text, around)[0]?.value ??
     null;
-  const resort = nameFrom(text, [
-    /\b((?:[A-Z][A-Za-z'.-]+\s+){1,3}(?:Mountain Resort|Ski Resort|Ski Area|Resort|Mountain|Basin))\b/,
-  ]);
+  const resort =
+    nameFrom(text, [
+      /\b((?:[A-Z][A-Za-z'.-]+\s+){1,3}(?:Mountain Resort|Ski Resort|Ski Area|Resort|Mountain|Basin))\b/,
+    ]) ?? whosePlace(text, around);
   const ticket = text
     .match(
       /\b((?:[A-Z0-9][\w-]* +){0,4}(?:Lift Ticket|Lift Access|Day Pass|Ski Pass|Day Ticket))\b/,
