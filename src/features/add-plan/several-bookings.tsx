@@ -12,6 +12,7 @@ import { bookedDraft, bookingFrom, picksFrom } from "./booking";
 import type { Draft, Picks } from "./draft";
 import { ItsPlan } from "./its-plan";
 import { fromTo, PlanChips } from "./plan-chips";
+import type { OnSending } from "./still-saving";
 import { whenWords } from "./words";
 
 const INK = "text-[#1b1a22]";
@@ -78,6 +79,7 @@ export function SeveralBookings({
   bookings,
   note,
   days,
+  onSending,
   onAdd,
   onLeave,
 }: {
@@ -85,6 +87,8 @@ export function SeveralBookings({
   /** What to know before adding them, such as that they are cancelled. */
   note: string | null;
   days: string[];
+  /** For a slow line, where the panel may be closed before they are saved. */
+  onSending?: OnSending;
   onAdd: (plans: ToSave[]) => Promise<unknown>;
   /** Back to the line, once they are added or given up. */
   onLeave: () => void;
@@ -258,6 +262,9 @@ export function SeveralBookings({
         disabled={isSaving || !canAdd}
         onClick={() =>
           startSaving(async () => {
+            const end = onSending?.(
+              kept.length === 1 ? "that booking" : `${kept.length} bookings`,
+            );
             const worked = await saved(() =>
               onAdd(
                 kept.map((row) => ({
@@ -266,6 +273,7 @@ export function SeveralBookings({
                 })),
               ),
             );
+            end?.(worked);
             if (worked) onLeave();
           })
         }

@@ -219,6 +219,9 @@
   font-weight: 600;
   line-height: 1.25;
 }
+.done p + p {
+  margin-top: 0.5rem;
+}
 .done span {
   flex: 1;
   min-width: 0;

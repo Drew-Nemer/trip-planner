@@ -18,9 +18,10 @@ import { keepTyped, readTyped } from "@/components/kept-typing";
 import { toast } from "@/components/kit/toast-store";
 import { late } from "@/components/late";
 import { isSignalGone, saved, withSignal } from "@/components/save-failed";
-import { useGoOn, useSending } from "@/components/use-kept";
+import { undone } from "@/components/undone";
+import { quoted, sayUnsure, useGoOn, useSending } from "@/components/use-kept";
 import { useKeysFirst } from "@/components/use-keys-first";
-import { SLOW_MS, useLasting } from "@/components/use-lasting";
+import { useLasting } from "@/components/use-lasting";
 import { hasClosed, isPulledDown, useModal } from "@/components/use-modal";
 import { useNow } from "@/components/use-now";
 import { countShown, hasSeen, markSeen } from "@/features/guide/seen";
@@ -81,6 +82,7 @@ import { goesOn, isSameWords } from "./same-words";
 import { changeToSay } from "./say-change";
 import { isHalfSaid } from "./shorten";
 import type { StayToFill } from "./stay-to-fill";
+import { useStillSaving } from "./still-saving";
 import {
   isShortPaste,
   LONG_PASTE,
@@ -122,6 +124,14 @@ const NOT_THAT: Record<Adds, string> = {
   look: "Not an outfit?",
   pack: "Not to pack?",
   todo: "Not a to-do?",
+};
+
+/** What is on its way when it was tapped, not typed. */
+const UNSAID: Record<Adds, string> = {
+  plan: "your plan",
+  look: "your outfit",
+  pack: "your things",
+  todo: "your to-do",
 };
 
 /** The four things are added from one line, however it was typed or said. */
@@ -201,7 +211,7 @@ export function AddPanel(to: AddingTo) {
   /** The booked stay that was just added, until its confirmation is too. */
   const [toFill, setToFill] = useState<StayToFill | null>(null);
   const [isSaving, startSaving] = useTransition();
-  const isSlow = useLasting(isSaving, SLOW_MS);
+  const still = useStillSaving(asked !== null);
   const [isListening, startListening] = useTransition();
   const isLongRead = useLasting(isListening, LONG_READ_MS);
   const line = useRef<HTMLTextAreaElement>(null);
@@ -233,7 +243,7 @@ export function AddPanel(to: AddingTo) {
     onSuggested: (words) => add(words),
     onText: setText,
     onSay: (what) =>
-      setDone({ ...what, adds: "pack", typed: "", bringBack: () => {} }),
+      tell({ ...what, adds: "pack", typed: "", bringBack: () => {} }),
   });
   const ways: Record<Adds, Way> = {
     plan,
@@ -490,6 +500,7 @@ export function AddPanel(to: AddingTo) {
     setText("");
     setNote(null);
     setAsking(null);
+    const end = still.begin(quoted(typed, UNSAID[adds]));
     startSaving(async () => {
       const made: { did: Saved | null } = { did: null };
       const worked = await sendLine(
@@ -503,13 +514,13 @@ export function AddPanel(to: AddingTo) {
           setAdds(adds);
           setText(typed);
           bringBack();
-          return { says: typed };
+          return { says: typed, open: isShowing() ? undefined : goOn };
         },
-      );
+      ).finally(end);
       if (!worked) return;
       if (made.did) {
-        setDone({ ...made.did, adds, typed, bringBack });
-        setToFill(made.did.stay ?? null);
+        tell({ ...made.did, adds, typed, bringBack });
+        setToFill((isShowing() && made.did.stay) || null);
       } else {
         // It went on to a look, which may be on this very page.
         dialog.current?.close();
@@ -518,16 +529,43 @@ export function AddPanel(to: AddingTo) {
     if (!way.needsNoWords) line.current?.focus();
   }
 
-  function undo({ undo: back, ...it }: Done, isPanelOpen: boolean) {
+  const isShowing = () => dialog.current?.open === true;
+
+  /** Says what was saved: here, or on the page if this was closed meanwhile. */
+  function tell(did: Done) {
+    if (isShowing()) return setDone(did);
+    const { words, undo: back } = did;
+    toast(words, {
+      action: back && { label: "Undo", onClick: () => undone(back) },
+      duration: UNDO_MS,
+    });
+  }
+
+  /**
+   * For what is saved in another way than from the line. `reopen` is for what
+   * is still here to go on with. Without it the reason is all there is to
+   * say, and `saved` says that.
+   */
+  function begin(what: string, reopen?: () => void) {
+    const end = still.begin(what);
+    return (worked: boolean) => {
+      end();
+      if (worked || !reopen || isShowing()) return;
+      sayUnsure(what[0].toUpperCase() + what.slice(1), reopen, "try again");
+    };
+  }
+  const goOn = () => startAdding({ adds });
+
+  function undo({ undo: back, ...it }: Done) {
     setDone(null);
     setToFill(null);
     // Undo itself goes away, and the words come back to be changed.
-    if (isPanelOpen) line.current?.focus();
+    line.current?.focus();
     startSaving(async () => {
       if (!back) return;
-      if (!(await saved(back))) return setDone({ undo: back, ...it });
+      if (!(await saved(back))) return tell({ undo: back, ...it });
       const there = line.current?.value;
-      if (!isPanelOpen || (there && there !== it.left)) return;
+      if (there && there !== it.left) return;
       setAdds(it.adds);
       setText(it.typed);
       it.bringBack();
@@ -634,12 +672,7 @@ export function AddPanel(to: AddingTo) {
         if (!hasClosed(event)) return;
         close();
         seen.drop();
-        if (done?.undo) {
-          toast(done.words, {
-            action: { label: "Undo", onClick: () => undo(done, false) },
-            duration: UNDO_MS,
-          });
-        }
+        if (done?.undo) tell(done);
         setDone(null);
         setToFill(null);
       }}
@@ -660,8 +693,9 @@ export function AddPanel(to: AddingTo) {
             )}
             note={several.note}
             days={days}
+            onSending={(what) => begin(what, goOn)}
             onAdd={async (plans) => {
-              setDone({
+              tell({
                 ...(await saveBookings(spaceKey, tripId, plans)),
                 adds: "plan",
                 typed: "",
@@ -680,19 +714,14 @@ export function AddPanel(to: AddingTo) {
             tripId={tripId}
             placed={to.placed}
             home={to.home}
+            onSending={() => begin(quoted(text), goOn)}
             onSaved={(did, left, last) => {
               if (last) {
                 setNear(last.day);
                 plan.goOnFrom(last);
               }
-              setDone({
-                ...did,
-                adds,
-                typed: text,
-                left,
-                bringBack: () => {},
-              });
-              setToFill(did.stay ?? null);
+              tell({ ...did, adds, typed: text, left, bringBack: () => {} });
+              setToFill((isShowing() && did.stay) || null);
               setHearing(null);
               setText(left);
             }}
@@ -739,8 +768,9 @@ export function AddPanel(to: AddingTo) {
             now={{ today, minutes: now?.minutes ?? 0 }}
             who={pack.who}
             hasUndo={done !== null}
+            onSending={begin}
             onDone={(did, bringBack) =>
-              setDone({ ...did, adds: "plan", typed: "", bringBack })
+              tell({ ...did, adds: "plan", typed: "", bringBack })
             }
             onBack={goBack}
             onPasted={pasteOnPlan}
@@ -772,11 +802,9 @@ export function AddPanel(to: AddingTo) {
                 placeholder={
                   holdToPaste
                     ? "Hold here and paste"
-                    : isSlow
-                      ? "Saving…"
-                      : adds === "plan" && (asking || asksWhat)
-                        ? "Type it or say it"
-                        : way.example
+                    : adds === "plan" && (asking || asksWhat)
+                      ? "Type it or say it"
+                      : way.example
                 }
                 onKey={() => {
                   sent.current = null;
@@ -852,14 +880,15 @@ export function AddPanel(to: AddingTo) {
                 {...{ spaceKey, tripId, days }}
                 canReadMail={to.canReadMail}
                 stay={toFill}
+                onSending={begin}
                 onDone={(did) => {
-                  setDone({
+                  setToFill(null);
+                  tell({
                     ...did,
                     adds: "plan",
                     typed: "",
                     bringBack: () => {},
                   });
-                  setToFill(null);
                 }}
                 onLeave={() => setToFill(null)}
               />
@@ -965,12 +994,17 @@ export function AddPanel(to: AddingTo) {
         </button>
       </div>
       <div aria-live="polite" className={styles.done}>
+        {still.says && (
+          <p className="as-typed">
+            <span>{still.says}</span>
+          </p>
+        )}
         {done && (
           <JustAdded
             // Counts its ten seconds again for each one.
             key={`${done.adds} ${done.typed} ${done.words}`}
             done={done}
-            onUndo={() => undo(done, true)}
+            onUndo={() => undo(done)}
             onOver={() => setDone(null)}
           />
         )}
