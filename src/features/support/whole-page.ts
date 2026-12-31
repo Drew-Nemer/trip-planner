@@ -173,7 +173,7 @@ export function openWhole(page: Page) {
     const note = page.document.createElement("pre");
     note.style.cssText =
       "position:fixed;inset:45% 6px 6px;z-index:99;margin:0;padding:6px;overflow:auto;font:10px/1.35 monospace;white-space:pre-wrap;word-break:break-all;background:#fff;color:#000;border:2px solid red";
-    note.textContent = `TAP HERE TO CLOSE. Opened again: ${page.sessionStorage.getItem(TRIED)}. ${facts("this page")}\n${text}`;
+    note.textContent = `TAP HERE TO CLOSE (B). Opened again: ${page.sessionStorage.getItem(TRIED)}. ${facts("this page")}\n${text}`;
     note.addEventListener("click", () => {
       all.localStorage.removeItem("what-broke");
       note.remove();
