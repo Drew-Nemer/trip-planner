@@ -4,7 +4,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { sendOutboxes } from "@/features/offline/outboxes";
 import { copyHeld, endCopy } from "@/features/offline/shown-copy";
-import { askStamp, isBehind, readAt } from "@/features/offline/stamp";
+import {
+  askStamp,
+  isBehind,
+  readAt,
+  restAfter,
+} from "@/features/offline/stamp";
 import { sendTicks, TICKS_SENT } from "@/features/offline/tick-store";
 import { isSavedCopy } from "@/features/support/saved-copy";
 import { begin, isUnderway } from "@/features/support/underway";
@@ -62,6 +67,9 @@ export function AutoRefresh({
     let owed = false;
     /** Another page came on screen, and that may be one from memory. */
     let moved = false;
+    /** How often in a row nothing answered, and until when it rests then. */
+    let misses = 0;
+    let restUntil = 0;
 
     // Not on a copy that was asked for because the latest would not load. Nor
     // while a page, a save or the last reading is on its way: that would
@@ -82,11 +90,12 @@ export function AutoRefresh({
 
     const ask = async () => {
       clearTimeout(again);
-      if (asking) return;
+      if (asking || Date.now() < restUntil) return;
       if (!idle()) {
         if (moved || isLate()) again = setTimeout(ask, AGAIN_MS);
         return;
       }
+      let missed = false;
       asking = true;
       moved = false;
       askedAt = Date.now();
@@ -98,6 +107,8 @@ export function AutoRefresh({
         // for a tap on the note that says so (see `NewVersion`).
         if (!(await checkConnection()) || isOutdated()) return;
         const latest = await askStamp(spaceKey);
+        missed = latest === null;
+        misses = missed ? misses + 1 : 0;
         // Shown because nothing answered in time, but nothing changed since.
         if (latest !== null && latest === screen.current.stamp) endCopy();
         const now = Date.now();
@@ -111,6 +122,7 @@ export function AutoRefresh({
         screen.current.at = now;
         startReading(() => router.refresh());
       } finally {
+        if (missed) restUntil = Date.now() + restAfter(misses);
         asking = false;
       }
     };
@@ -124,10 +136,12 @@ export function AutoRefresh({
     const back = () => {
       void sendTicks(spaceKey);
       void sendOutboxes(spaceKey);
+      restUntil = 0;
       void ask();
     };
     const owe = () => {
       owed = true;
+      restUntil = 0;
       void ask();
     };
     const sent = () => {
