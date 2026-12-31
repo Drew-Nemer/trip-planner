@@ -169,6 +169,62 @@ export function withItsReason(said: string, text: string): string {
   return `${words}${why}`;
 }
 
+const NOT_IN_YET = "(?:haven't|have not|hasn't|didn't|did not|not)";
+const PACKED = "(?: yet)? pack(?:ed)?";
+/** What a sentence is about, up to where it goes on with something else. */
+const NAMED =
+  "\\b((?:(?!\\b(?:i|we|it|is|are|but|out|put|pack|packed)\\b)[^.;!?\\n])+?)";
+const GOES_ON =
+  "(?=\\s*(?:[.;!?\\n]|$)|,?\\s+(?:but|then|so|because|for|until|till|put|pack|packed|i|we|no|wait|actually|oops|sorry)\\b|\\s+and (?:i|we|the rest)\\b)";
+const NOT_IN = [
+  `\\b${NOT_IN_YET}${PACKED} ${NAMED}(?: yet\\b|${GOES_ON})`,
+  `${NAMED},? (?:i|we) ${NOT_IN_YET}${PACKED} (?:it|them|that|those)\\b`,
+  `${NAMED} (?:is|are)(?:n't| not)(?: \\w+)? packed\\b`,
+  `\\b${LEAVES} ${NAMED} out\\b`,
+  `\\b${LEAVES} out (?!of\\b)${NAMED}(?:${FOR_LATER})?${GOES_ON}`,
+  `${NAMED} ${STAYS} out\\b`,
+].map((words) => new RegExp(words, "gi"));
+/** "I packed the wig, the boots aren't": the wig belongs to what is before. */
+const OF_ANOTHER = /\b(?:pack|packed|put|puts|took|take|got)\s*$/i;
+/** "Don't leave the wig out." */
+const DONT = /(?:\bnot|n't|\bnever)\s*$/i;
+/** "No wait, I did pack it", said after that. */
+const PACKED_AFTER_ALL = /\b(?:no|wait|actually|oops|sorry)\b.*\bpack/i;
+const SAYS_PACKED = /\bpacked\b/i;
+
+/** What these words say isn't in a bag, each as it was named. */
+const outIn = (said: string): string[] =>
+  AT_HOME.test(said)
+    ? []
+    : NOT_IN.flatMap((words) =>
+        [...said.matchAll(words)].flatMap((found) => {
+          const before = said.slice(0, found.index);
+          const after = said.slice(found.index + found[0].length);
+          if (DONT.test(before) || PACKED_AFTER_ALL.test(after)) return [];
+          const names = found[1];
+          return OF_ANOTHER.test(before)
+            ? names.split(BETWEEN).slice(-1)
+            : [names];
+        }),
+      );
+
+/**
+ * What she says isn't in, where a reader heard one thing in `said`. The reader
+ * may have kept only its name, and then the whole sentence tells.
+ */
+export function saidToBeOut(said: string, text: string): string[] {
+  const out = outIn(said);
+  if (out.length > 0 || SAYS_PACKED.test(said)) return out;
+  const at = text.toLowerCase().indexOf(said.toLowerCase());
+  if (at < 0) return outIn(text);
+  const before = text
+    .slice(0, at)
+    .split(/[.;!?\n]/)
+    .at(-1);
+  const after = text.slice(at + said.length).split(/[.;!?\n]/)[0];
+  return outIn(`${before}${said}${after}`);
+}
+
 /** "Everything but the kite" is heard as a whole, with what it leaves out. */
 const HAS_ALL = /\b(?:everything|all of it|the rest|all packed)\b/i;
 

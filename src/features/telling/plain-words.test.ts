@@ -356,6 +356,56 @@ describe("what is left out and was ticked before", () => {
   });
 });
 
+describe("a model that takes what stays out for packed", () => {
+  const OFF = ["Night cream | Not packed"];
+
+  it.each([
+    "Leave the night cream out for the morning",
+    "I still need the night cream in the morning",
+    "I haven't packed the night cream yet",
+    "The night cream isn't packed yet",
+    "Night cream and hair dryer stay out until we go",
+    "The night cream, I haven't packed it",
+    "Leave the night cream out please, I'm still using it",
+    "I haven't packed the hair dryer, the night cream and the clogs",
+    "I packed the red scarf, the night cream isn't packed",
+  ])("doesn't tick it: %s", async (text) => {
+    for (const does of ["packed", "pack"]) {
+      for (const said of [text, "night cream"]) {
+        const may = [{ do: does, what: "night cream" }];
+        const { rows } = await answered(text, { said, may });
+        expect(rows, `${does}, ${said}`).toEqual(expect.arrayContaining(OFF));
+      }
+    }
+  });
+
+  it("ticks nothing that wasn't ticked or isn't on the list", async () => {
+    for (const what of ["hair dryer", "beach towel"]) {
+      const text = `Leave the ${what} out for the morning`;
+      const may = [{ do: "packed", what }];
+      const { rows } = await answered(text, { said: text, may });
+      expect(rows, what).toHaveLength(1);
+      expect(rows[0], what).not.toMatch(/\| Packed/);
+    }
+  });
+
+  it("still ticks what is packed", async () => {
+    for (const text of [
+      "I packed the red scarf, I need it in the morning",
+      "I packed the red scarf but I haven't packed the night cream yet",
+      "I haven't packed the night cream yet, but the red scarf is packed",
+      "I haven't packed the red scarf, no wait, I did pack it",
+      "I packed the red scarf, the night cream isn't packed",
+      "I packed the red scarf and left the night cream out",
+      "Don't leave the red scarf out, I packed it",
+    ]) {
+      const may = [{ do: "packed", what: "red scarf" }];
+      const { rows } = await answered(text, { said: text, may });
+      expect(rows[0], text).toBe("Red scarf | Packed");
+    }
+  });
+});
+
 describe("what is packed but for something", () => {
   it("isn't in, and still comes along", () => {
     expect(rows("I packed the red scarf but not the night cream")).toEqual([

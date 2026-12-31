@@ -17,7 +17,7 @@ import {
   withWhatIsNamed,
 } from "./all-of-it";
 import { readTold } from "./by-rules";
-import { plansCalled, wordsOf } from "./called";
+import { plansCalled, thingsCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
 import { withNoneLeftOut } from "./done-packing";
 import type { Facts } from "./facts";
@@ -26,7 +26,7 @@ import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
 import { ASKS_PRIVATELY, tellingModel } from "./model";
-import { isForLater, withItsReason } from "./not-packed";
+import { isForLater, saidToBeOut, withItsReason } from "./not-packed";
 import { inPlainWords } from "./plain-words";
 import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 import { withItsPerson, withWhatOneIs } from "./spoken-of";
@@ -258,7 +258,7 @@ function asMeant(
   read: Reading,
   said: string,
   text: string,
-  { isUnderWay, plans }: Facts,
+  { isUnderWay, plans, things }: Facts,
 ): Reading {
   const what = read.what.trim();
   const reached = REACHED[read.do];
@@ -281,6 +281,15 @@ function asMeant(
   const staysOut = STAYS_OUT.test(said) && !isNotComing;
   if (read.do === "leave-home" && (isLater || staysOut)) {
     return { ...read, do: "unpack" };
+  }
+  // Nothing that she leaves out is ever ticked, whatever the model makes of it.
+  const isOut =
+    (read.do === "packed" || (read.do === "pack" && !read.bag)) &&
+    saidToBeOut(said, text).some((out) => isAmong(what, out));
+  if (isOut) {
+    const named = thingsCalled(what, things, undefined);
+    if (named.some(({ packed }) => packed)) return { ...read, do: "unpack" };
+    return { ...read, do: named.length > 0 ? "unpack" : "pack" };
   }
   // "Get dressed for dinner at 6" is before it, and leaves the dinner at 7.
   const [, to] = (read.do === "change" && said.match(GETS_READY)) || [];
