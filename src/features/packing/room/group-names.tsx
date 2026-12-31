@@ -33,8 +33,11 @@ export function GroupNames({
   const [isOver, setOver] = useState(false);
   useEffect(() => {
     if (!start.current) return;
-    const watch = new IntersectionObserver(([{ boundingClientRect }]) =>
-      setOver(boundingClientRect.top < 0),
+    // The state follows only from what is reported each time it changes. By the
+    // place alone, a stop right at the edge would go unnoticed on the way back.
+    const watch = new IntersectionObserver(
+      ([{ isIntersecting, boundingClientRect }]) =>
+        setOver(!isIntersecting && boundingClientRect.top < 0),
     );
     watch.observe(start.current);
     return () => watch.disconnect();
