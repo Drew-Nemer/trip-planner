@@ -240,8 +240,9 @@ landing and getting back were right in 122 of 129 tries, 109 in fb447a1. With "b
 nothing left out was ticked, in 8 tries. Three weekends told in one breath, up to
 514 letters and 20 things, were read by the AI 9 times of 9, in 4.1 to 9.7 seconds.
 One of 1,074 letters and about 36 things never was, 3 times of 3: the answer could
-not be used, most likely because it is cut off at 3,000 tokens. Up to its 26th
-thing it was read well.
+not be used, because it was cut off at 3,000 tokens. Up to its 26th thing it was
+read well. With b36035b, which leaves room for 8,000, the whole of it was read 3
+times of 3, in 11.7 to 14 seconds.
 
 The live version was asked in a trip that had other plans. Sentences that ran
 into those, or that are about a Monday, were left out.
