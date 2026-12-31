@@ -83,3 +83,30 @@ test("the line typed in, and Done, stay in sight above the keyboard", async ({
   expect(await page.evaluate(() => window.pushed)).toEqual([]);
   expect(fay.faults).toEqual([]);
 });
+
+test("Start stays in sight above the keyboard while the place is typed", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "A computer has no keyboard on its screen");
+  const fay = new Newcomer(page);
+  await page.addInitScript(pretendKeyboard, KEYS);
+  await fay.startTrip("Bergen");
+  await page.goto(page.url().replace(/\/t\/.*/, "/new"));
+  const where = page.getByLabel("Where", { exact: true });
+  await page.evaluate(() => {
+    window.pushed = [];
+  });
+  await where.blur();
+  await fay.tap(where);
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  const keysFrom = (page.viewportSize()?.height ?? 0) - KEYS;
+  await expect(async () => {
+    const line = await where.boundingBox();
+    const button = await start.boundingBox();
+    if (!line || !button) throw new Error("The line or Start is gone");
+    expect(button.y + button.height).toBeLessThan(keysFrom);
+    expect(button.y).toBeGreaterThan(line.y + line.height);
+  }).toPass({ timeout: 5_000 });
+  expect(fay.faults).toEqual([]);
+});

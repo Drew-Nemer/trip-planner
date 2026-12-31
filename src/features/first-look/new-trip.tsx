@@ -12,6 +12,7 @@ import {
 import { frost } from "@/components/kit/day/frost";
 import { useCursorHere } from "@/components/use-cursor-here";
 import { useFormSave } from "@/components/use-form-save";
+import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { sceneryFor } from "@/features/pictures/scenery";
 import { snowAt } from "@/features/pictures/season";
 import type { Figure } from "@/features/spaces/avatar";
@@ -45,6 +46,8 @@ export function NewTrip({
   const { pending, error, setError, onSubmit } = useFormSave(onStart);
   const where = useRef<HTMLInputElement>(null);
   useCursorHere(where);
+  const foot = useRef<HTMLDivElement>(null);
+  useAboveKeyboard(foot, true);
   const [place, setPlace] = useState("");
   const [span, setSpan] = useState<Span>({ from: null, to: null });
   const [picking, setPicking] = useState(false);
@@ -117,7 +120,10 @@ export function NewTrip({
               className={cn(styles.traveler, house && styles.aside)}
             />
           </Ground>
-          <div className="mt-8 w-full px-3.5 pb-3.5">
+          <div
+            ref={foot}
+            className={cn(styles.foot, "mt-8 w-full px-3.5 pb-3.5")}
+          >
             {error && (
               <p
                 role="alert"

@@ -51,6 +51,13 @@
 .aside {
   translate: 24% 0;
 }
+/* Start comes up with a phone's keyboard and stands 10px above it. The rest of
+   the page stays where it is, so nothing moves under the line typed in. */
+.foot {
+  translate: 0
+    min(0px, 14px + env(safe-area-inset-bottom) - var(--keyboard, 0px));
+  transition: translate 200ms ease-out;
+}
 @keyframes settle {
   from {
     opacity: 0;
@@ -61,7 +68,8 @@
   .house {
     animation: none;
   }
-  .traveler {
+  .traveler,
+  .foot {
     transition: none;
   }
 }
