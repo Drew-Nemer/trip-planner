@@ -21,6 +21,8 @@ export type Pickable = {
 export type PickGroup = {
   key: string;
   label: string;
+  /** What a tap does here, where the line at the top doesn't say it. */
+  line?: string;
   things: Pickable[];
   /** One row on a phone that slides sideways, instead of as many as it takes. */
   inRow?: boolean;

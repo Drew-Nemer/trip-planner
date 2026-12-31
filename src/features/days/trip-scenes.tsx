@@ -28,7 +28,9 @@ import { TripPath } from "@/features/path/trip-path";
 import { type Land, landOn } from "@/features/pictures/lands";
 import { SceneryChoice } from "@/features/scenery/scenery-choice";
 import { useLands } from "@/features/scenery/use-lands";
+import { IDEAS_UP } from "@/features/shelf/tray";
 import { formatDays } from "@/lib/dates";
+import { routes } from "@/lib/routes";
 import { Days } from "./days";
 import { FirstPlan } from "./first-plan";
 import { lastTakenUp, useTakenUp } from "./use-taken-up";
@@ -183,6 +185,8 @@ export function TripScenes({
           from={trip.start_date}
           until={trip.end_date}
           gmailFor={canReadMail ? { spaceKey, tripId: trip.id } : null}
+          ideas={menu.ideas}
+          ideasHref={`${routes.trip(spaceKey, trip.id)}${IDEAS_UP}`}
         />
       ) : (
         <>
