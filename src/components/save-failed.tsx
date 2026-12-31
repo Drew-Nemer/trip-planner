@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { begin } from "@/features/support/underway";
 import { isGone } from "@/lib/gone";
 import { checkConnection, isConnected } from "./connection";
+import { onStage } from "./kit/toast-place";
 import { currentToast, subscribeToasts } from "./kit/toast-store";
 import { letGoOfSaves, NoAnswer, NoSignal, watchLine } from "./save-requests";
 
@@ -111,14 +112,16 @@ export async function withSignal<Result>(
  * was typed is still there to send again.
  */
 export const saved = (save: () => Promise<unknown>): Promise<boolean> =>
-  savedOr(save, (detail) =>
-    window.dispatchEvent(new CustomEvent(SAVE_FAILED, { detail })),
-  );
+  savedOr(save, sayNotSaved);
+
+/** Shows why something isn't saved. */
+export const sayNotSaved = (detail: string) =>
+  window.dispatchEvent(new CustomEvent(SAVE_FAILED, { detail }));
 
 /** The same for what tells of a failure in its own way: `lost` gets the why. */
 export async function savedOr(
   save: () => Promise<unknown>,
-  lost: (why: string) => unknown,
+  lost: (why: string, error: unknown) => unknown,
 ): Promise<boolean> {
   try {
     await withSignal(save);
@@ -128,7 +131,7 @@ export async function savedOr(
     // Moving to another page is how some saves finish; let those through.
     unstable_rethrow(error);
     console.error(error);
-    lost(whyNotSaved(error));
+    lost(whyNotSaved(error), error);
     if (mayBeSaved(error) || isGone(error)) {
       window.dispatchEvent(new Event(MAYBE_SAVED));
     }
@@ -174,7 +177,15 @@ export function SaveFailedNotice() {
       strip.showPopover?.();
     }
     const hide = setTimeout(() => setFailure(null), 6000);
-    return () => clearTimeout(hide);
+    // What the panel was about can be gone, and the panel with it. Then it is
+    // said on what was behind.
+    const stop = onStage(() => {
+      if (strip?.isConnected === false) setFailure((now) => now && { ...now });
+    });
+    return () => {
+      clearTimeout(hide);
+      stop();
+    };
   }, [failure]);
 
   if (!failure) return null;
