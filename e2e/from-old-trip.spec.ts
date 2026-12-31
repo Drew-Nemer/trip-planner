@@ -34,7 +34,10 @@ async function backFromOslo(page: Page, things: string) {
   await page.keyboard.press("Escape");
   await expect(ada.addPanel).toBeHidden();
   await ada.tap(jeans);
-  await expect(page.getByText("Packed Jeans in Carry-on")).toBeVisible();
+  // Exact: the notice is there a second time, to be read out, with its buttons.
+  await expect(
+    page.getByText("Packed Jeans in Carry-on", { exact: true }),
+  ).toBeVisible();
 
   await ada.tap(page.getByRole("button", { name: /More of this trip/ }));
   await ada.tap(page.getByRole("menuitem", { name: "Trip settings" }));
