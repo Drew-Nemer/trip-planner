@@ -15,7 +15,9 @@ function tab() {
     const heard = new Map<string, (event: unknown) => void>();
     const listen = (name: string, then: (event: unknown) => void) =>
       heard.set(name, then);
-    const document = { readyState: "loading" };
+    const root = { id: "" };
+    const document = { readyState: "loading", documentElement: root };
+    let changed = () => {};
     openWhole({
       addEventListener: listen,
       setTimeout: (then: () => void, ms: number) => setTimeout(then, ms),
@@ -27,12 +29,24 @@ function tab() {
       document,
       navigator: { serviceWorker: { controller: { postMessage: told } } },
       navigation: { addEventListener: listen },
+      MutationObserver: class {
+        constructor(then: () => void) {
+          changed = then;
+        }
+        observe() {}
+        disconnect() {}
+      },
     } as unknown as Parameters<typeof openWhole>[0]);
     const fails = (matches = true) =>
       heard.get("error")?.({
         target: { matches: (what: string) => matches && what === SCRIPT },
       });
-    return { document, fails, hears: (name: string) => heard.get(name) };
+    const breaks = (id = "__next_error__") => {
+      root.id = id;
+      changed();
+    };
+    const hears = (name: string) => heard.get(name);
+    return { document, fails, breaks, hears };
   };
   return { open, reload, told };
 }
@@ -87,5 +101,39 @@ test("a new address for the same page is no leaving", () => {
   page.hears("navigate")?.({ destination: { sameDocument: true } });
   page.fails();
   vi.advanceTimersByTime(5000);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test("a page that broke opens again, the second time the newest one", () => {
+  const { open, reload, told } = tab();
+  for (let time = 0; time < 4; time += 1) {
+    const page = open();
+    page.document.readyState = "complete";
+    page.breaks();
+    vi.advanceTimersByTime(2000);
+  }
+  expect(told).toHaveBeenCalledExactlyOnceWith({ type: "newest" });
+  expect(reload).toHaveBeenCalledTimes(2);
+});
+
+test("a page that comes round by itself is left alone", () => {
+  const { open, reload } = tab();
+  const page = open();
+  page.breaks("");
+  page.breaks();
+  page.breaks("");
+  vi.advanceTimersByTime(9000);
+  expect(reload).not.toHaveBeenCalled();
+});
+
+test("a page that breaks while it is left waits for the next one", () => {
+  const { open, reload } = tab();
+  const page = open();
+  page.hears("navigate")?.({ destination: { sameDocument: false } });
+  page.fails();
+  page.breaks();
+  vi.advanceTimersByTime(7000);
+  expect(reload).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(2000);
   expect(reload).toHaveBeenCalledTimes(1);
 });
