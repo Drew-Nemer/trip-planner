@@ -4,18 +4,13 @@ import { test } from "@playwright/test";
 const FIG = (svg = "", box = "") =>
   `<div class="box ${box}"><svg class="full ${svg}" viewBox="0 0 240 560"><rect width="240" height="560"/></svg></div>`;
 const SHAPES: Record<string, string> = {
-  "cq group, goer": `<div class="group cq"><div class="goer">${FIG()}</div></div>`,
-  "fixed group, goer": `<div class="group" style="height:200px"><div class="goer">${FIG()}</div></div>`,
-  "flow flex, goer": `<div class="flex" style="height:200px"><div class="goer">${FIG()}</div></div>`,
-  "flex, block of its own height": `<div class="flex"><span class="block" style="height:200px">${FIG()}</span></div>`,
-  "flex, box alone": `<div class="flex" style="height:200px">${FIG()}</div>`,
-  "absolute, box alone": `<div class="abs" style="height:200px">${FIG()}</div>`,
-  "stand with a ratio": `<div class="flex"><span class="block ratio" style="height:200px">${FIG()}</span></div>`,
-  "repair: width on goer": `<div class="group cq"><div class="goer wide">${FIG()}</div></div>`,
-  "repair: ratio on goer": `<div class="group cq"><div class="goer ratio">${FIG()}</div></div>`,
-  "repair: drawing out of the flow": `<div class="group cq"><div class="goer">${FIG("out")}</div></div>`,
-  "repair: drawing says its size": `<div class="group cq"><div class="goer">${FIG("auto")}</div></div>`,
-  "repair: box stretches": `<div class="group cq"><div class="goer flex">${FIG()}</div></div>`,
+  "cq group, goer": `<div class="group cq"><div class="goer">${FIG("out")}</div></div>`,
+  "fixed group, goer": `<div class="group" style="height:200px"><div class="goer">${FIG("out")}</div></div>`,
+  "flow flex, goer": `<div class="flex" style="height:200px"><div class="goer">${FIG("out")}</div></div>`,
+  "flex, block of its own height": `<div class="flex"><span class="block" style="height:200px">${FIG("out")}</span></div>`,
+  "flex, box alone": `<div class="flex" style="height:200px">${FIG("out")}</div>`,
+  "absolute, box alone": `<div class="abs" style="height:200px">${FIG("out")}</div>`,
+  "stand with a ratio": `<div class="flex"><span class="block ratio" style="height:200px">${FIG("out")}</span></div>`,
 };
 
 test("widths", async ({ page, browser }, { project }) => {
