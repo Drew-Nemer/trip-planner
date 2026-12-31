@@ -55,7 +55,7 @@ describe("said on the packing list", () => {
       expect(rows(said), said).toEqual(["Ski goggles > Stays at home"]);
     }
     expect(rows("I haven't packed the ski goggles yet")).toEqual([
-      "? Not packed yet.",
+      "? On your list, not packed yet: Ski goggles.",
     ]);
   });
 
@@ -185,6 +185,8 @@ describe("said on the packing list", () => {
       // A whole group by its name.
       expect(does("everything is packed except my shoes")).toEqual([
         "tick Passport, Umbrella > undefined",
+        // Those that were ticked before come off.
+        "tick Slippers > undefined",
       ]);
       expect(rows("everything is packed except my shoes")[0]).toContain(
         "without Black boots and Snow boots",
@@ -218,7 +220,10 @@ describe("said on the packing list", () => {
     it("doesn't tick what she spoke of before it", () => {
       expect(
         does("the umbrella isn't packed yet but everything else is packed"),
-      ).toEqual(["tick Passport > undefined", "? Not packed yet."]);
+      ).toEqual([
+        "tick Passport > undefined",
+        "? On your list, not packed yet: Umbrella.",
+      ]);
       expect(
         does("I put the umbrella in the carry-on and packed everything else"),
       ).toEqual([
@@ -395,6 +400,43 @@ describe("said on the packing list", () => {
     ]) {
       expect(packs(said), said).toBe(false);
     }
+  });
+});
+
+describe("two things with an and between them", () => {
+  const list = facts({
+    things: [
+      ...THINGS,
+      ...["Lash glue", "White scarf", "Ski jacket", "Mac and cheese"].map(
+        (name) => thing(name),
+      ),
+    ],
+  });
+  const ticked = (named: string) => {
+    const { heard } = workOut(
+      [{ said: named, may: [{ do: "pack", things: named, isPacked: true }] }],
+      list,
+    );
+    return heard.map(({ may }) =>
+      may.map((one) => wordsFor(one, list.people).title).join(" or "),
+    );
+  };
+
+  it("are two where each is on the list, by its last word too", () => {
+    for (const said of ["the umbrella and glue", "umbrella & glue"]) {
+      expect(ticked(said), said).toEqual(["Umbrella", "Lash glue"]);
+    }
+    expect(ticked("my glue and umbrella")).toEqual(["Lash glue", "Umbrella"]);
+  });
+
+  it("are one name where they only describe it, or are on the list so", () => {
+    expect(ticked("mac and cheese")).toEqual(["Mac and cheese"]);
+    expect(ticked("the black and white scarf")).toEqual([
+      "White scarf or Black and white scarf",
+    ]);
+    expect(ticked("the ski and snow boots")).toEqual([
+      "Black boots or Snow boots or Ski and snow boots",
+    ]);
   });
 });
 

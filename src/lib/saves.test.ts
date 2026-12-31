@@ -1066,19 +1066,20 @@ describe("what is sent twice because its answer got lost", () => {
         "GET spaces": [{ id: SPACE }],
         "POST trips": taken,
         "GET trips": [{ id: AS }],
-        "POST stops": taken,
-        "GET stops": [{ id: AS }],
       }),
     );
     const { start_date, end_date } = trip;
     const form = { name: "Stowe", place: "Stowe", start_date, end_date };
-    expect(await insertTrip("key", sentForm(form))).toEqual({
-      trip: { id: AS, start_date, end_date },
-    });
-    expect(added(asked)).toEqual([
-      ["POST trips", AS],
-      ["POST stops", AS],
-    ]);
+    for (const _ of ["sent", "sent again"]) {
+      expect(await insertTrip("key", sentForm(form))).toEqual({
+        trip: { id: AS, start_date, end_date },
+      });
+    }
+    // The stop has the same id both times, and one that is there is left.
+    const [first, stop, second, sameStop] = added(asked);
+    expect([first, second]).toEqual(Array(2).fill(["POST trips", AS]));
+    expect(stop).toEqual(["POST stops", expect.any(String)]);
+    expect(sameStop).toEqual(stop);
   });
 
   it("stays one person", async () => {

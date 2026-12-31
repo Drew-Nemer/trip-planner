@@ -30,7 +30,9 @@ export function whyNot(
   const said = [...why].join("\n") || otherwise;
   const locked = rest.find((one) => one.locked)?.locked;
   if (locked) return { hint: said, locked };
-  const isAnswer = why.size > 0 && rest.every((one) => one.isQuestion);
+  // What is so already is as good as answered: there is nothing left to do.
+  const isAnswer =
+    why.size > 0 && rest.every((one) => one.isQuestion || one.isSo);
   return isAnswer ? { asked, answer: said } : said;
 }
 

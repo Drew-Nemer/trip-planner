@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { idFrom } from "@/lib/id-from";
 
 /** The longest name a person can have, as the database checks it. */
 const NAME_LENGTH = 40;
@@ -24,17 +24,5 @@ export function firstName(profile: unknown): string | null {
  * same one and the database lets only the first through. A later `turn` is
  * for when that household exists but is no longer saved to the account.
  */
-export function spaceIdFor(userId: string, turn: number): string {
-  const hex = createHash("sha256")
-    .update(`first household ${turn} of ${userId}`)
-    .digest("hex");
-  // Marked as a version 4 id, the kind every other row has.
-  const variant = ((Number.parseInt(hex[16], 16) & 3) | 8).toString(16);
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    `4${hex.slice(13, 16)}`,
-    variant + hex.slice(17, 20),
-    hex.slice(20, 32),
-  ].join("-");
-}
+export const spaceIdFor = (userId: string, turn: number): string =>
+  idFrom(`first household ${turn} of ${userId}`);

@@ -19,8 +19,15 @@ test("two people write in one plan's note, and both notes stay", async ({
   const kim = new Newcomer(guest);
   await guest.goto(page.url());
 
+  const openDinner = async (who: Newcomer) => {
+    const dinner = who.page.getByRole("button", { name: /Dinner/ }).first();
+    // The path takes a moment to put everything in its place. A tap before that
+    // makes the walk scroll by itself, past the plan.
+    await expect(dinner).toBeInViewport();
+    await who.tap(dinner);
+  };
   const noteOf = async (who: Newcomer) => {
-    await who.tap(who.page.getByRole("button", { name: /Dinner/ }).first());
+    await openDinner(who);
     const panel = who.page.locator("dialog.plan-panel[open]");
     await who.tap(panel.getByRole("button", { name: /^Add Note, picture/ }));
     await who.tap(panel.getByRole("button", { name: "Note", exact: true }));
@@ -46,7 +53,7 @@ test("two people write in one plan's note, and both notes stay", async ({
   ).toBeVisible();
 
   await page.reload();
-  await fay.tap(page.getByRole("button", { name: /Dinner/ }).first());
+  await openDinner(fay);
   const panel = page.locator("dialog.plan-panel[open]");
   await expect(panel.getByText("Kim has the tickets")).toBeVisible();
   await expect(panel.getByText("Window table")).toBeVisible();

@@ -6,11 +6,15 @@ const HOURS =
 const HOUR = `(\\d{1,2}|${HOURS.join("|")})`;
 const AT = "(?:at|around|about|by|to|until|till|from|after|before)";
 
-const MINUTES: [RegExp, string][] = [
-  [/^fifteen/i, ":15"],
-  [/^thirty/i, ":30"],
-  [/^forty/i, ":45"],
-];
+/** Not "five" and "ten": "at seven ten of us" is no ten past. */
+const PAST = "fifteen|(?:twenty|thirty|forty|fifty)(?:[- ]five)?";
+const TENS = ["twenty", "thirty", "forty", "fifty"];
+/** ":45" for "forty-five", and nothing where no minutes were said. */
+function minutesIn(past = ""): string {
+  if (/^fifteen/i.test(past)) return ":15";
+  const ten = TENS.findIndex((word) => past.toLowerCase().startsWith(word)) + 2;
+  return ten < 2 ? "" : `:${ten}${/five$/i.test(past) ? 5 : 0}`;
+}
 
 const digits = (hour: string) => {
   const at = HOURS.indexOf(hour.toLowerCase());
@@ -18,7 +22,7 @@ const digits = (hour: string) => {
 };
 
 const SAID_HOUR = new RegExp(
-  `\\b(${AT}) (${HOURS.join("|")})(?: (fifteen|thirty|forty[- ]five))?\\b(?! (?:hours?|minutes?|days?|nights?|people|of)\\b)`,
+  `\\b(${AT}) (${HOURS.join("|")})(?: (${PAST}))?\\b(?! (?:hours?|minutes?|days?|nights?|people|of)\\b)`,
   "gi",
 );
 
@@ -33,21 +37,21 @@ export const hoursAsDigits = (text: string) =>
   text
     .replace(SAID_HOUR, (said, at: string, hour: string, past?: string) => {
       if (/^[A-Z]/.test(hour)) return said;
-      const minutes = MINUTES.find(([word]) => word.test(past ?? ""));
-      return `${at} ${digits(hour)}${minutes?.[1] ?? ""}`;
+      return `${at} ${digits(hour)}${minutesIn(past)}`;
     })
     .replace(LASTS, (hour) => digits(hour));
 
 /** "Make that eleven thirty" is a time. "Make that one black" is not. */
 const MADE_HOUR = new RegExp(
-  `\\b(make (?:it|that)) (${HOURS.join("|")})(?: (fifteen|thirty|forty[- ]five))?(?=\\s*(?:$|[,.;!?]|(?:instead|and|please|[ap]\\.?m)\\b))`,
+  `\\b(make (?:it|that)) (${HOURS.join("|")})(?: (${PAST}))?(?=\\s*(?:$|[,.;!?]|(?:instead|and|please|[ap]\\.?m)\\b))`,
   "gi",
 );
 const madeHours = (text: string) =>
-  text.replace(MADE_HOUR, (_, make: string, hour: string, past?: string) => {
-    const minutes = MINUTES.find(([word]) => word.test(past ?? ""));
-    return `${make} ${digits(hour)}${minutes?.[1] ?? ""}`;
-  });
+  text.replace(
+    MADE_HOUR,
+    (_, make: string, hour: string, past?: string) =>
+      `${make} ${digits(hour)}${minutesIn(past)}`,
+  );
 
 /** "Around seven thirty" is "at 7:30", and "3ish" is "3". */
 export function plainTimes(text: string): string {
