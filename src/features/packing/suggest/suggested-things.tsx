@@ -201,7 +201,7 @@ export function HeadingLink({
  * For someone on a keyboard: what they chose is about to go, so the next offer
  * takes the focus. After a tap the focus is still in the field, and stays.
  */
-function focusNext() {
+export function focusNext() {
   const here = document.activeElement?.closest("[data-offers] li");
   const list = here?.closest("[data-offers]");
   if (!here || !list) return;
@@ -431,7 +431,7 @@ export function All({
 }
 
 /** A thing that is no offer any more, in the place where it was one. */
-function Quiet({
+export function Quiet({
   one: { name, quantity },
   badge,
   says = quantity > 1 ? `Added ${quantity}` : "Added",

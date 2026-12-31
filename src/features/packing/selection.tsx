@@ -148,6 +148,12 @@ type Selection = {
    * the screen. What it looks like, and the counts, take the thing itself.
    */
   asItLay: (item: PackingItem) => PackingItem;
+  /**
+   * The keys of what was added below the things in this moment, by `nameKey`.
+   * It counts already, and lies among them once she stops: see `useResting`.
+   */
+  coming: ReadonlySet<string>;
+  comes: (name: string) => void;
   /** Ticks one thing, or unticks it. In no bag, it goes in one or she is asked. */
   tick: (id: string, packed: boolean) => void;
   /** Ticks everything named here, with one Undo, and is done picking. */
@@ -298,7 +304,7 @@ export function PackingSelection({
   // A move shows at once and is saved behind it. If saving fails, the things
   // go back to where they were.
   const [items, showChanges] = useOptimistic(kept, withChanges);
-  const { asItLay, rest, touched, justCame } = useResting();
+  const { asItLay, rest, coming, comes, touched, justCame } = useResting();
   const wearing = useMemo(() => {
     const those = new Set(worn);
     return new Set(
@@ -690,6 +696,8 @@ export function PackingSelection({
       setMany,
       run,
       asItLay,
+      coming,
+      comes,
       tick,
       tickAll,
       asking,
@@ -719,6 +727,8 @@ export function PackingSelection({
       setMany,
       run,
       asItLay,
+      coming,
+      comes,
       tick,
       tickAll,
       asking,
@@ -764,7 +774,7 @@ export function PackingSelection({
               the thumb that goes on packing, in a list as much as where the
               bags are. Adding to the list, the line typed in is at the head.
               Beside the bags the names of the groups are at the head, and at the
-              foot nothing can be tapped. */}
+              foot nothing can be tapped, until it asks what is forgotten. */}
           <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:top-[calc(var(--frame-top)+0.625rem)] max-lg:group-has-data-[foot=count]/tray:bottom-auto max-lg:group-has-data-[foot=adding]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=picking]/tray:bottom-[calc(var(--frame-bottom)+0.75rem)] max-lg:group-has-data-[foot=hem]/tray:bottom-[calc(var(--frame-bottom)+0.25rem)] group-has-data-[foot=shelf]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=shelf]/tray:bottom-auto group-has-data-[foot=typing]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=typing]/tray:bottom-auto">
             <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
               {saving && !notice && (
