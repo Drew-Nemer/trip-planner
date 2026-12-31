@@ -27,9 +27,9 @@ vi.mock("@/features/travel/locate-trip", () => ({
 
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-const [TRIP, SPACE, DINNER, LUNCH, COAT, LOOK, BAG] = [1, 2, 3, 4, 5, 6, 7].map(
-  uuid,
-);
+const [TRIP, SPACE, DINNER, LUNCH, COAT, LOOK, BAG, PERSON] = [
+  1, 2, 3, 4, 5, 6, 7, 8,
+].map(uuid);
 const trip = {
   id: TRIP,
   space_id: SPACE,
@@ -188,6 +188,42 @@ describe("a plan's note that two people change at once", () => {
       error: expect.stringContaining("too long"),
     });
     expect(row.notes).toContain("a a a");
+  });
+});
+
+describe("a person that two people rename", () => {
+  const rename = async (was?: string) =>
+    (await import("@/features/profile/actions")).renamePerson(
+      "key",
+      PERSON,
+      "Kimberly",
+      was,
+    );
+  const named = (now: string[]) =>
+    fakeApi((one) => {
+      const isIt = [null, `eq.${now[0]}`].includes(one.where.get("name"));
+      if (one.did === "PATCH people" && now.length > 0 && isIt) {
+        now[0] = (one.body as { name: string }).name;
+        return [{ name: now[0] }];
+      }
+      return one.did === "GET people" ? now.map((name) => ({ name })) : [];
+    });
+
+  it("keeps the name that came first, and says which it is", async () => {
+    const now = ["Kimmy"];
+    named(now);
+    expect(await rename("Kim")).toBe("Kimmy");
+    expect(now).toEqual(["Kimmy"]);
+    expect(await rename("Kimmy")).toBe("Kimberly");
+    expect(now).toEqual(["Kimberly"]);
+  });
+
+  it("says when they were taken out, and hears an app from before", async () => {
+    named([]);
+    expect(await rename("Kim")).toBeNull();
+    const now = ["Kimmy"];
+    named(now);
+    expect(await rename()).toBe("Kimberly");
   });
 });
 
