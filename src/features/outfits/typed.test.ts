@@ -23,6 +23,30 @@ describe("packedAs", () => {
     expect(packedAs("Purple hat", [shared], "ann")).toBe(shared);
   });
 
+  it("knows one by several of them, and several by one", () => {
+    const [hoodies, dress] = ["Hoodies", "Black dress"].map((name) => ({
+      name,
+      person_id: "ann",
+    }));
+    const list = [hoodies, dress];
+    expect(packedAs("Hoodie", list, "ann")).toBe(hoodies);
+    expect(packedAs("black dresses", list, "ann")).toBe(dress);
+    expect(packedAs("Black hoodie", list, "ann")).toBeUndefined();
+    // Both are there: the one that was typed.
+    const one = { name: "Hoodie", person_id: "ann" };
+    expect(packedAs("hoodie", [hoodies, one], "ann")).toBe(one);
+    expect(packedAs("hoodies", [one, hoodies], "ann")).toBe(hoodies);
+  });
+
+  it.each([
+    ["My teddy", "Teddy"],
+    ["The fluffy one", "Fluffy"],
+    ["Nana’s favorite", "Nana's favorite"],
+  ])("finds “%s”, a name of her own, by “%s”", (name, typed) => {
+    const hers = { name, person_id: "ann" };
+    expect(packedAs(typed, [hers], "ann")).toBe(hers);
+  });
+
   it("leaves somebody else's alone", () => {
     expect(packedAs("Purple hat", [hat("dee")], "ann")).toBeUndefined();
     expect(packedAs("Purple hat", [hat("dee")], null)).toBeUndefined();
