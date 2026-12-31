@@ -96,7 +96,7 @@ export function OwnPicture({ src }: { src: string }) {
     <img
       src={src}
       alt="Yours"
-      className="absolute inset-0 h-full w-full object-cover"
+      className="[-webkit-touch-callout:default] absolute inset-0 h-full w-full object-cover"
     />
   );
 }

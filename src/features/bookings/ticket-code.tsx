@@ -19,9 +19,7 @@ export function TicketPicture({ src }: { src: string }) {
       onLoad={({ currentTarget: { naturalWidth: w, naturalHeight: h } }) =>
         setSquare(w < h * 1.3 && h < w * 1.3)
       }
-      className={
-        square ? "aspect-square w-67.5 object-contain sm:w-50" : "w-full"
-      }
+      className={`[-webkit-touch-callout:default] ${square ? "aspect-square w-67.5 object-contain sm:w-50" : "w-full"}`}
     />
   );
 }
