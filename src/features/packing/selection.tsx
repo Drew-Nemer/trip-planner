@@ -40,7 +40,9 @@ import type { BagOnTrip } from "./bags";
 import { readDrop } from "./drop";
 import { inNoBag } from "./group";
 import { keepBags, keptBags, withBags } from "./kept-bags";
+import { keptNames } from "./kept-names";
 import { type Leg, type Place, placeOf } from "./leg";
+import { withNames } from "./rename";
 import {
   bagsToAsk,
   type Closeness,
@@ -279,22 +281,26 @@ export function PackingSelection({
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [notice, setNotice] = useState<Notice | null>(null);
   const [saving, startTransition] = useTransition();
-  // A tick and a picked bag are kept on this phone and sent when there is
-  // signal.
+  // A tick, a picked bag and a new name are kept on this phone and sent when
+  // there is signal.
   const { ticks, tick: keepTick } = useTicks(spaceKey);
   const box = useSyncExternalStore(
     keptBags.follow,
     () => keptBags.of(spaceKey),
     keptBags.none,
   );
-  const kept = useMemo(
-    () =>
-      withBags(withTicks(savedItems, ticks, leg), newsFor(box, readAt), [
-        ...bags,
-        ...more,
-      ]),
-    [savedItems, ticks, leg, box, readAt, bags, more],
+  const names = useSyncExternalStore(
+    keptNames.follow,
+    () => keptNames.of(spaceKey),
+    keptNames.none,
   );
+  const kept = useMemo(() => {
+    const named = withNames(savedItems, newsFor(names, readAt));
+    return withBags(withTicks(named, ticks, leg), newsFor(box, readAt), [
+      ...bags,
+      ...more,
+    ]);
+  }, [savedItems, names, ticks, leg, box, readAt, bags, more]);
   // A move shows at once and is saved behind it. If saving fails, the things
   // go back to where they were.
   const [items, showChanges] = useOptimistic(kept, withChanges);

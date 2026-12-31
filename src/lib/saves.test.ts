@@ -221,6 +221,34 @@ describe("what a phone kept without signal", () => {
     });
     expect(writes(asked)[0].where.get("or")).toBe("(bag_id.is.null)");
   });
+  it("gives a thing its name only if nobody else called it something since", async () => {
+    const coat = {
+      id: COAT,
+      name: "White faux fur coat",
+      category: "clothing",
+      slot: null,
+      look: null,
+      details: {},
+    };
+    const { saveNames } = await import("@/features/packing/save-names");
+    const sent = async (name: string) => {
+      const asked = fakeApi(rows({ "GET packing_items": [{ ...coat, name }] }));
+      const from = ["White faux fur coat", "Fluffy"];
+      const value = { itemId: COAT, name: "The fluffy one", from };
+      await saveNames("key", { sentAt: now, kept: [{ at: now, value }] });
+      return writes(asked);
+    };
+    const [write] = await sent("White faux fur coat");
+    expect(write.body).toMatchObject({
+      name: "The fluffy one",
+      look: { is: "White faux fur coat" },
+    });
+    expect(write.where.get("name")).toBe("eq.White faux fur coat");
+    expect(await sent("Fluffy")).toHaveLength(1);
+    expect(await sent("Ski coat")).toEqual([]);
+    // It arrived already, and only the answer was lost.
+    expect(await sent("The fluffy one")).toEqual([]);
+  });
   it.each([
     [
       "ticks",
@@ -268,8 +296,24 @@ describe("what a phone kept without signal", () => {
         ],
       },
     ],
+    [
+      "names",
+      () => import("@/app/s/[spaceKey]/names/route"),
+      {
+        sentAt: now,
+        kept: [
+          {
+            at: now,
+            value: { itemId: COAT, name: "Fluffy", from: ["Coat"] },
+          },
+        ],
+      },
+    ],
   ])("is never answered as saved when the database refused: %s", async (_, load, message) => {
-    fakeApi(rows({ "PATCH packing_items": broken }));
+    const coat = { id: COAT, name: "Coat", category: "clothing" };
+    fakeApi(
+      rows({ "GET packing_items": [coat], "PATCH packing_items": broken }),
+    );
     const { POST } = await load();
     await expect(POST(post(message), params)).rejects.toThrow("no room");
     expect((await POST(post({ sentAt: 1 }), params)).status).toBe(400);

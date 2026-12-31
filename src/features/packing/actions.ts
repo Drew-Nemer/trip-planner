@@ -41,7 +41,6 @@ import { withWhom } from "./gift";
 import type { LeftIn } from "./left-home";
 import { gotOnTrip, LEGS, type Leg, notComing, tickFor } from "./leg";
 import { parseQuickAdd } from "./quick-add";
-import { renamed } from "./rename";
 import { basicsFor } from "./starters";
 import { nameKey } from "./words";
 
@@ -425,7 +424,6 @@ export async function updatePackingItem(
 
 const change = z
   .strictObject({
-    name: item.shape.name,
     quantity: item.shape.quantity,
     category: item.shape.category,
     person_id: id.nullable(),
@@ -444,27 +442,24 @@ export async function changeThing(
   itemId: string,
   to: ThingChange,
 ) {
-  const { name, quantity, category, person_id, ...facts } = change.parse(to);
+  const { quantity, category, person_id, ...facts } = change.parse(to);
   const client = db(spaceKey);
   const before = unwrapRow(
     await client
       .from("packing_items")
-      .select("name, category, slot, look, details")
+      .select("category, details")
       .eq("id", id.parse(itemId))
       .single(),
   );
-  const called = name ? renamed(before, name) : {};
-  const kind = category ?? called.category;
   unwrap(
     await client
       .from("packing_items")
       .update({
         quantity,
         person_id,
-        ...called,
-        category: kind,
-        ...((kind || Object.keys(facts).length > 0) && {
-          details: withFacts(before, kind ?? before.category, facts),
+        category,
+        ...((category || Object.keys(facts).length > 0) && {
+          details: withFacts(before, category ?? before.category, facts),
         }),
       })
       .eq("id", itemId),
