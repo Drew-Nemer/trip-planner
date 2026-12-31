@@ -6,6 +6,7 @@ import type { PackingItem } from "@/lib/database.types";
 import { EXCEPT, isAllOfIt, isAmong, thingsOnly } from "./all-of-it";
 import { thingsCalled } from "./called";
 import type { Meaning, Meant } from "./meant";
+import { FOR_LATER } from "./not-packed";
 
 const APOSTROPHE = "['’]";
 const SO_FAR = "(?: all| already| now| finally| both| just)*";
@@ -36,9 +37,12 @@ const ONE_SENTENCE = /(?:[^.!?\n]|\.(?=\d))+[.!?\n]*/g;
 
 const ALL_OF_IT =
   "(?: (?:everything(?: else)?|all of it|it all|all|the rest|all (?:my|the|our) (?:things|stuff|clothes)))?";
+/** "And head out at nine", which is told next and stays in. */
+const GO_ON =
+  "(?:,|,? and|,? then)+ (?=(?:(?:i|we|let's|i'll|we'll) )?(?:head|go|get|leave|drive|meet|start|have|eat|take|put|call|check)\\b)";
 /** "Finish packing and leave the kite out": all is packed but the kite. */
 const BUT_LEAVE = new RegExp(
-  `${STARTS}(?:(?:please|just|now) )*(?:(?:${WE}${SO_FAR} |all )?(?:done|finish(?:ed)?)(?: with)?|finish) packing${ALL_OF_IT}${ALREADY},?(?: (?:and|but|then|just))* (?:leave|leaving|keep|keeping) (?:out ([^.;!?\\n]+?)|([^.;!?\\n]+?) out)(?=\\s*(?:[.;!\\n]|$))`,
+  `${STARTS}(?:(?:please|just|now) )*(?:(?:${WE}${SO_FAR} |all )?(?:done|finish(?:ed)?)(?: with)?|finish) packing${ALL_OF_IT}${ALREADY},?(?: (?:and|but|then|just))* (?:leave|leaving|keep|keeping) (?:out ([^.;!?\\n]+?)|([^.;!?\\n]+?) out)(?:${FOR_LATER})?(?:(?=\\s*(?:[.;!\\n]|$))|(${GO_ON}))`,
   "gi",
 );
 
@@ -50,8 +54,8 @@ export const asAllPacked = (text: string) =>
       : one
           .replace(
             BUT_LEAVE,
-            (_, before: string, last?: string, first?: string) =>
-              `${before}everything is packed except ${last ?? first}`,
+            (_, before: string, last = "", first = "", more = "") =>
+              `${before}everything is packed except ${last || first}${more && ". "}`,
           )
           .replace(IS_DONE, "$1everything is packed")
           .replace(BAG_IS_DONE, "$1$2 is packed"),

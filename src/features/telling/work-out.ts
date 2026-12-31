@@ -104,6 +104,15 @@ const work = <Do extends Meaning["do"]>(
 
 type SoFar = NonNullable<Facts["soFar"]>;
 
+/** The plan something is worn to, where there is only one it can be. */
+function wornTo({ may }: Heard): SoFar["plan"] {
+  const plans = may.map((step) =>
+    step.do === "wear" && step.for && "plan" in step.for ? step.for.plan : null,
+  );
+  const [plan] = plans;
+  return plans.every((one) => one === plan) ? plan : null;
+}
+
 /** The plan that a row is about, if it is about one. */
 function planIn(row: Heard | undefined): SoFar["plan"] {
   const step = row?.may[0];
@@ -114,6 +123,8 @@ function planIn(row: Heard | undefined): SoFar["plan"] {
       return step.now;
     case "reach":
       return step.plan;
+    case "wear":
+      return row ? wornTo(row) : null;
     default:
       return null;
   }

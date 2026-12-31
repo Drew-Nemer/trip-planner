@@ -12,19 +12,21 @@ import {
   allOfIt,
   isAmong,
   leftOutIn,
+  STAYS_OUT,
   withAllOfIt,
   withWhatIsNamed,
 } from "./all-of-it";
 import { readTold } from "./by-rules";
 import { plansCalled, wordsOf } from "./called";
 import { withDayNamed } from "./day-kept";
-import { asAllPacked, withNoneLeftOut } from "./done-packing";
+import { withNoneLeftOut } from "./done-packing";
 import type { Facts } from "./facts";
 import { withItsArrival } from "./gets-in";
 import { moreIn } from "./how-many";
 import { leftOut, notListed, saysMore } from "./left-out";
 import type { Meaning, Meant, Reached } from "./meant";
 import { ASKS_PRIVATELY, tellingModel } from "./model";
+import { inPlainWords } from "./plain-words";
 import { isToldNext, plainTimes, withoutFillers } from "./spoken";
 import { withItsPerson, withWhatOneIs } from "./spoken-of";
 import { takesHome } from "./take-home";
@@ -231,6 +233,9 @@ const ON_THE_WAY_IN_OR_OUT = /^check(?:ing)?[\s-]*(?:in|out)\b/i;
 const NOT_COMING =
   /\b(?:not|never|won't|don't|without)\b(?: \S+){0,3}? (?:bring|tak|need)/i;
 
+const GETS_READY =
+  /^\W*(?:(?:okay|ok|so|then|and|also|i|we|let's|need to|have to|want to|should|start(?:ing)?)[ ,]+)*(?:to )?(?:get(?:ting)?|be) (?:all )?(?:dressed|ready)(?: up)? for (?:the |our |my )?(.+?)(?=,|[\s.]*$|\s+(?:at|by|around|before|from) |\s+(?:and|in|with|wear\w*|then|on)\b)/i;
+
 /**
  * "Check out by 11" and "home by 5" have an hour, and it isn't when they end.
  * Alone it would be lost, since nothing here ends without having begun.
@@ -248,7 +253,11 @@ function withItsHour(read: Reading): Reading {
 }
 
 /** The same thing by its right name, where a model likes to take it wrong. */
-function asMeant(read: Reading, said: string, { isUnderWay }: Facts): Reading {
+function asMeant(
+  read: Reading,
+  said: string,
+  { isUnderWay, plans }: Facts,
+): Reading {
   const what = read.what.trim();
   const reached = REACHED[read.do];
   if (reached && reached !== "here" && TO_COME.test(said)) {
@@ -263,6 +272,23 @@ function asMeant(read: Reading, said: string, { isUnderWay }: Facts): Reading {
   }
   if (read.do === "unpack" && NOT_COMING.test(said)) {
     return { ...read, do: "leave-home" };
+  }
+  // "Leave it out for the morning": she needs it then, so it comes along.
+  if (read.do === "leave-home" && STAYS_OUT.test(said)) {
+    return { ...read, do: "unpack" };
+  }
+  // "Get dressed for dinner at 6" is before it, and leaves the dinner at 7.
+  const [, to] = (read.do === "change" && said.match(GETS_READY)) || [];
+  if (to && read.startsAt) {
+    const day = plans.find(({ title }) => title === what)?.day ?? null;
+    const whole = `Getting ready for ${to}`;
+    return {
+      ...read,
+      do: "plan",
+      what: whole,
+      day: read.day ?? day,
+      newName: null,
+    };
   }
   if (read.do === "pack" && TO_BUY.test(said) && !/\bpack\b/i.test(said)) {
     const things = what.replace(/^(?:buy|by)\s+/i, "");
@@ -437,6 +463,18 @@ function areAllSaid(reads: Reading[], said: string): boolean {
   );
 }
 
+/** One thing on and another off is one change, and no two answers to pick. */
+function withWhatComesOff(reads: Reading[]): Reading[] {
+  const [on, off, ...others] = [...reads].sort(
+    (one, other) => Number(other.do === "wear") - Number(one.do === "wear"),
+  );
+  if (on?.do !== "wear" || off?.do !== "take-off" || others.length > 0) {
+    return reads;
+  }
+  const { wornFor, day, part } = on.wornFor || on.day ? on : off;
+  return [{ ...on, wornFor, day, part, insteadOf: on.insteadOf ?? off.what }];
+}
+
 /** "Ten, wait no, make that eleven" takes the ten back. */
 const TOOK_BACK =
   /\b(?:no|nope|wait|sorry|oops|actually|i mean|scratch that|make (?:that|it))\b/i;
@@ -539,7 +577,8 @@ export async function readByModel(
   model: LanguageModel | null = tellingModel(),
 ): Promise<Meant[] | null> {
   if (!model) return null;
-  const text = asDressed(asAllPacked(withoutCanYou(withItsPerson(spoken))));
+  const { plain } = inPlainWords(withoutCanYou(withItsPerson(spoken)));
+  const text = asDressed(plain);
   try {
     const { generateText, Output } = await import("ai");
     const { output } = await generateText({
@@ -578,15 +617,27 @@ export async function readByModel(
     );
     // "Friday the coach, dinner at 7": the dinner is on Friday too.
     let near: string | undefined;
+    /** "Boots for skating and hot cocoa": that is on the day of the skating. */
+    let isAfterLook = false;
     const meant = items.flatMap(({ said: words, may, isQuestion }) => {
       const said = words.replace(/[’‘]/g, "'");
       const reads = may
         .filter((read) => isTheirs(read, said))
         .map((read) => asPut(asSaid(read), said, text));
       const isEach = areAllSaid(reads, said);
-      const meanings = reads.flatMap((read) => {
+      const meanings = withWhatComesOff(reads).flatMap((read) => {
         const one = meaningOf(read, said, facts, reads.length === 1);
-        if (read.day && isDay(read.day)) near = read.day;
+        if (one?.do === "wear" && read.wornFor) {
+          near = undefined;
+          isAfterLook = true;
+        } else if (read.day && isDay(read.day)) {
+          const isInView = read.day === facts.around.near;
+          const isSaid = isDaySaid(read, said, facts.around);
+          if (!isAfterLook || !isInView || isSaid) {
+            near = read.day;
+            isAfterLook = false;
+          }
+        }
         // Which plan that is, and so its day, is found out later.
         if (one && /^(?:change|book|reach)$/.test(one.do)) near = undefined;
         if (!one) return [];

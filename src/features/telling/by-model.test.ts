@@ -807,7 +807,7 @@ describe("what a model likes to take wrong", () => {
         "Almost done packing except for the umbrella",
         item("the umbrella", umbrella),
       ),
-    ).toEqual(["? Not packed yet."]);
+    ).toEqual(["? On your list, not packed yet: Umbrella."]);
     // Where all is packed but one, the model may keep only that one.
     const [rest, ...more] = await rowsFor(
       "I'm done packing except for the umbrella",
@@ -892,6 +892,6 @@ describe("what a model likes to take wrong", () => {
     const open = "I have not packed the umbrella yet";
     expect(
       await rowsFor(open, item(open, { do: "unpack", what: "umbrella" })),
-    ).toEqual(["? Not packed yet."]);
+    ).toEqual(["? On your list, not packed yet: Umbrella."]);
   });
 });
