@@ -229,6 +229,14 @@ describe("a person that two people rename", () => {
   });
 });
 
+const noLooks = { "GET outfit_activities": [] };
+/** "We're here", as the database gives it. */
+const there = {
+  leave_on: "2027-01-02",
+  step: "here",
+  created_at: "2027-01-02T23:41:07.123456+00:00",
+};
+
 describe("Undo of a deleted plan", () => {
   it("puts it back with its outfits, and says so when it can't", async () => {
     const { space_id: _, ...gone } = plan;
@@ -248,6 +256,27 @@ describe("Undo of a deleted plan", () => {
     fakeApi(rows({ "POST activities": broken }));
     await expect(restorePlan("key", removed)).rejects.toThrow("no room");
   });
+
+  it("knows again that they are there, and takes one from before", async () => {
+    const { space_id: _, ...gone } = plan;
+    const { removePlan, restorePlan } = await import(
+      "@/features/itinerary/actions"
+    );
+    fakeApi(rows({ ...noLooks, "GET leaving_ticks": [there] }));
+    const removed = await removePlan("key", DINNER);
+    const asked = fakeApi(rows());
+    await restorePlan("key", removed);
+    expect(writes(asked).map(({ did }) => did)).toEqual([
+      "POST activities",
+      "POST leaving_ticks",
+    ]);
+    expect(writes(asked)[1].body).toEqual([
+      { ...there, plan_id: DINNER, trip_id: TRIP, space_id: SPACE },
+    ]);
+    const before = fakeApi(rows());
+    await restorePlan("key", { plan: gone, outfits: [] } as never);
+    expect(writes(before).map(({ did }) => did)).toEqual(["POST activities"]);
+  });
 });
 
 describe("a deleted plan", () => {
@@ -260,6 +289,7 @@ describe("a deleted plan", () => {
     expect(await removePlan("key", DINNER)).toEqual({
       plan: gone,
       outfits: [LOOK],
+      said: [],
     });
     expect(writes(asked).map(({ did }) => did)).toEqual([
       "POST deleted_plans",
@@ -273,6 +303,25 @@ describe("a deleted plan", () => {
       outfits: [LOOK],
       deleted_at: "now",
     });
+  });
+
+  it("is written down with what was said about it, and gets it back", async () => {
+    const asked = fakeApi(rows({ "GET leaving_ticks": [there] }));
+    const { removePlan, bringBackPlan } = await import(
+      "@/features/itinerary/actions"
+    );
+    await removePlan("key", DINNER);
+    const kept = writes(asked)[0].body as { plan: object };
+    expect(kept.plan).toEqual({ ...gone, said: [there] });
+    const back = fakeApi(
+      rows({ "GET deleted_plans": [{ plan: kept.plan, outfits: [] }] }),
+    );
+    await bringBackPlan("key", DINNER);
+    expect(writes(back).map(({ did }) => did)).toEqual([
+      "POST activities",
+      "POST leaving_ticks",
+    ]);
+    expect(writes(back)[0].body).not.toHaveProperty("said");
   });
 
   it("is deleted all the same when it can't be written down", async () => {

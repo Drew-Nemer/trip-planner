@@ -22,6 +22,7 @@ import {
   type ReachTap,
   type Tap,
 } from "./taps";
+import { AGAIN } from "./tick-again";
 
 const on = { tripId: id, day, kind: z.enum(KINDS) };
 const tap: z.ZodType<Tap> = z.union([
@@ -45,12 +46,6 @@ export const tapMessage: z.ZodType<BoxMessage<Tap>> = z.object({
     .min(1)
     .max(MOST_KEPT),
 });
-
-/** Ticking what is ticked already is not a mistake: the other phone did it. */
-export const AGAIN = {
-  onConflict: "trip_id,leave_on,place,item_id,plan_id,step",
-  ignoreDuplicates: true,
-};
 
 /** Writes at a time, so a morning's taps don't all ask at once. */
 const TOGETHER = 6;
