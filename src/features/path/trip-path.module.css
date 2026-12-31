@@ -4,6 +4,12 @@
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* A finger lands on the button, not on the picture in it: held on a picture,
+   an iPhone opens its own menu to share or save it. */
+.stage img {
+  pointer-events: none;
 }
 .scroller {
   position: absolute;
