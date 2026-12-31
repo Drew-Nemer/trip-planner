@@ -42,6 +42,9 @@ test("Done goes back at once on a slow line, and a second tap opens nothing", as
     }
     await route.continue();
   });
+  const saved = page.waitForResponse(
+    (answer) => answer.request().method() === "POST",
+  );
   const box = await done.boundingBox();
   if (!box) throw new Error("There is no Done");
   const [x, y] = [box.x + box.width - 20, box.y + box.height / 2];
@@ -51,6 +54,7 @@ test("Done goes back at once on a slow line, and a second tap opens nothing", as
   await page.mouse.click(x, y);
   await expect(panel.getByRole("menu")).toHaveCount(0);
 
+  await saved;
   await page.unrouteAll({ behavior: "wait" });
   await page.reload();
   await fay.tap(page.getByRole("button", { name: /Dinner/ }).first());
