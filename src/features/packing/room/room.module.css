@@ -715,7 +715,7 @@ html[data-keyboard] .sortLink {
 }
 /* A trip without things: two lines under the window, the way on above the
    menu, and a suitcase waiting between them. */
-:is(.bed, .list):has(> .nothing) {
+:is(.bed, .list):has(> .nothing, > .under > .nothing) {
   --edge: max(var(--frame-top) + 3.5rem, 24dvh);
   padding: var(--edge) 1.25rem calc(var(--frame-bottom) + 1.25rem);
 }
@@ -726,7 +726,7 @@ html[data-keyboard] .sortLink {
   min-height: calc(100dvh - var(--edge) - var(--frame-bottom) - 1.25rem);
   padding-top: 1.25rem;
 }
-.bed:has(> .bags) > .nothing {
+.bed:has(> .bags) > .under > .nothing {
   min-height: 0;
   gap: 2rem;
 }
@@ -885,14 +885,14 @@ html[data-keyboard] .sortLink {
   font-weight: 700;
 }
 /* "All", and beside it the names of the groups in a row to swipe. It stays
-   under the strip while the things go by below. Once they do it gets a surface
-   that reaches up behind the strip and the clock, so that nothing shows there
-   in pieces. */
+   under the strip while the things go by below. */
+.bed {
+  --stays: calc(var(--frame-top) + 0.25rem);
+}
 .names {
   position: sticky;
   z-index: 8;
   top: var(--stays);
-  --stays: calc(var(--frame-top) + 0.25rem);
   display: flex;
   align-items: start;
   margin: 1.125rem -1.25rem 0;
@@ -919,6 +919,8 @@ html[data-keyboard] .sortLink {
 .names > ul > li {
   flex: none;
 }
+/* Once things go by below the row it has a surface that reaches up behind the
+   strip and the clock, so that nothing shows there in pieces. */
 .names::before {
   content: "";
   position: absolute;
@@ -930,6 +932,42 @@ html[data-keyboard] .sortLink {
 }
 .names[data-over]::before {
   visibility: visible;
+}
+.under {
+  position: relative;
+}
+.cover {
+  display: none;
+}
+/* On a phone a flick is drawn before the page hears of it, and that surface
+   would come and go late. There it is a sheet of its own: it waits right above
+   the things, where it is cut off, and shows as far as they are under it.
+   Safari does both by itself only when each has a layer, or what cuts it off
+   would move along, and when a bit of the sheet is always in sight, or it is
+   not drawn yet. So a clear edge of it sticks out. */
+@media (width < 64rem) {
+  .names::before {
+    background: none;
+  }
+  .cover {
+    position: absolute;
+    z-index: 7;
+    inset: 0 calc(50% - 50vw);
+    display: block;
+    overflow-y: clip;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .cover > div {
+    --height: calc(var(--stays) + 3.25rem);
+    position: sticky;
+    top: 0;
+    height: calc(var(--height) + 3px);
+    margin-top: calc(-1 * var(--height));
+    padding-bottom: 3px;
+    background: #fbf6eb content-box;
+    will-change: transform;
+  }
 }
 /* As far above the row as it stays from the top, so it leaves the screen just
    when the row begins to stay. Scrolled to, it is a pixel past that. It has no
@@ -1023,7 +1061,7 @@ html[data-keyboard] .sortLink {
     0 8px 16px -8px rgb(60 40 20 / 0.5);
 }
 /* With nothing left there are no names between it and the bags. */
-.bags + * > .tray {
+.bags + .under > * > .tray {
   margin-top: 1.5rem;
 }
 .trayName {
@@ -1173,7 +1211,7 @@ html[data-keyboard] .sortLink {
   .bed:not(:has(> .bags)) {
     padding-top: 42dvh;
   }
-  :is(.bed, .list):has(> .nothing) {
+  :is(.bed, .list):has(> .nothing, > .under > .nothing) {
     --edge: 42dvh;
     max-width: 60rem;
     margin-inline: auto;

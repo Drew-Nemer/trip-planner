@@ -270,6 +270,50 @@ test("back at the top nothing covers the bags", async ({ page }) => {
   expect(eve.faults).toEqual([]);
 });
 
+test("the group names hide what goes by below before the page hears of it", async ({
+  page,
+}) => {
+  // Quicker than any page is told, as a flick is on a phone.
+  await page.addInitScript(() => {
+    window.IntersectionObserver = class extends window.IntersectionObserver {
+      constructor() {
+        super(() => {});
+      }
+    };
+  });
+  const eve = await packs(page, MANY);
+  const camera = page.getByRole("button", { name: /^Camera/ });
+  await expect(camera).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(eve.addPanel).toBeHidden();
+  const width = page.viewportSize()?.width ?? 0;
+  test.skip(width >= 1024, "A wide page has no finger to flick it.");
+
+  /** How much of the surface shows, from where to where on the screen. */
+  const shows = () =>
+    page.locator("[data-cover]").evaluate((within) => {
+      const all = within.getBoundingClientRect();
+      const sheet = within.children[0].getBoundingClientRect();
+      const names = document.querySelector("[data-head]");
+      return {
+        from: Math.max(all.top, sheet.top),
+        to: sheet.bottom,
+        names: names?.getBoundingClientRect().bottom ?? 0,
+      };
+    });
+  await camera.evaluate((thing) =>
+    thing.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  const far = await shows();
+  expect(far.from).toBe(0);
+  expect(far.to).toBeGreaterThanOrEqual(far.names);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  // Only its clear edge, a few pixels high.
+  const near = await shows();
+  expect(near.to - near.from).toBeLessThanOrEqual(3);
+  expect(eve.faults).toEqual([]);
+});
+
 test("a thing from far down the page can be carried to a bag", async ({
   page,
 }) => {
