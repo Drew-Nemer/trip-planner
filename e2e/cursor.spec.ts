@@ -17,6 +17,9 @@ test("a tap in a note goes on behind its words, and the next one where it is", a
   await expect(note).toBeHidden();
 
   await fay.tap(row);
+  // Opened again at once, it is empty for a moment. What is typed into it then
+  // is kept beside the words, not behind them.
+  await expect(note).toHaveValue("Two pairs of skis");
   await note.click();
   await page.keyboard.type(" and boots");
   await expect(note).toHaveValue("Two pairs of skis and boots");
