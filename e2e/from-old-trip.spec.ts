@@ -14,8 +14,9 @@ function lastMonth(date: number) {
 /**
  * Someone with these things on the list for Oslo, the jeans packed, and that
  * trip long over: its days are moved into last month once the bag is packed.
+ * Where they have `been` was planned for its second evening.
  */
-async function backFromOslo(page: Page, things: string) {
+async function backFromOslo(page: Page, things: string, been: string[] = []) {
   const ada = new Newcomer(page);
   await page.goto("/");
   await ada.tap("Start planning");
@@ -24,6 +25,19 @@ async function backFromOslo(page: Page, things: string) {
   await ada.tap("Carry-on");
   await ada.tap("Next");
   await ada.nameTrip("Oslo");
+  const day = nextMonth().secondWeekday;
+  if (been.length > 0) await ada.openAddPanel();
+  for (const [at, place] of been.entries()) {
+    const says = `${place} ${day} ${at + 6}pm`;
+    await ada.type(ada.addPanel.getByLabel("A plan"), says);
+    await ada.tap(
+      ada.addPanel.getByRole("button", { name: "Add", exact: true }),
+    );
+    await expect(
+      page.getByText(`${place} is on ${day} at ${at + 6} PM`, { exact: true }),
+    ).toBeVisible();
+  }
+  if (been.length > 0) await page.keyboard.press("Escape");
   await ada.tap(page.getByRole("link", { name: /^Packing/ }));
   await expect(page.getByRole("heading", { name: "All bags" })).toBeVisible();
   await ada.openAddPanel();
@@ -105,5 +119,43 @@ test("a place already typed stays, and the cross drops the old trip", async ({
   await expect(where).toHaveValue("Bergen");
   await ada.tap("Bring nothing from Oslo");
   await expect(where).toHaveValue("Bergen");
+  expect(ada.faults).toEqual([]);
+});
+
+test("places come along as ideas, and the new trip says where they are", async ({
+  page,
+}) => {
+  const ada = await backFromOslo(page, "jeans, passport", ["Skating", "Sauna"]);
+  const panel = page.getByRole("dialog", { name: "What comes along?" });
+  await ada.tap(page.getByRole("button", { name: "Oslo", exact: true }));
+  await ada.tap(panel.getByRole("button", { name: "All under Go back to" }));
+  await ada.tap(
+    panel.getByRole("button", { name: "Bring 2 things, 2 places" }),
+  );
+
+  // Changed after all, and closed without the button: the card goes along.
+  await ada.tap(page.getByRole("button", { name: /From Oslo/ }));
+  await ada.tap(panel.getByRole("button", { name: /^Passport/ }));
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(page.getByText("1 thing, 2 places")).toBeVisible();
+
+  await ada.tap("Pick the days");
+  await ada.tap("The month after");
+  await ada.tap(nextMonth().first);
+  await ada.tap(nextMonth().last);
+  await ada.tap("Start");
+  await page.waitForURL(/\/t\/[^/]+\/packing/);
+  await expect(page.getByText("1 left to pack")).toBeVisible();
+
+  // Exact: the notice is there a second time, to be read out.
+  await expect(
+    page.getByText("2 places are in Ideas", { exact: true }),
+  ).toBeVisible();
+  await page.waitForTimeout(700);
+  await ada.tap(page.getByRole("button", { name: "Show", exact: true }));
+  for (const place of ["Skating", "Sauna"]) {
+    await expect(page.getByRole("button", { name: place })).toBeInViewport();
+  }
   expect(ada.faults).toEqual([]);
 });
