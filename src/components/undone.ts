@@ -28,3 +28,8 @@ export async function undone(
   if (isBack) then?.();
   return isBack;
 }
+
+/** For `then`, where nothing else on the screen says that it is back. */
+export function sayPutBack() {
+  toast("Put back");
+}

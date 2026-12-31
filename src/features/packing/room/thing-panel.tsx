@@ -32,7 +32,7 @@ import {
 } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
-import { undone } from "@/components/undone";
+import { sayPutBack, undone } from "@/components/undone";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { PieceEditor, usePiece } from "@/features/outfits/croquis/piece-editor";
 import type { Restyled } from "@/features/outfits/croquis/restyle";
@@ -128,7 +128,8 @@ export function ThingPanel({
       toast(words, {
         action: {
           label: "Undo",
-          onClick: () => undone(() => changeThing(spaceKey, item.id, before)),
+          onClick: () =>
+            undone(() => changeThing(spaceKey, item.id, before), sayPutBack),
         },
       });
     });
@@ -146,15 +147,11 @@ export function ThingPanel({
     toast(whereNow(called, into?.name, pocket), {
       action: {
         label: "Undo",
-        onClick: () =>
-          keepBags(spaceKey, tripId, [
-            {
-              id: item.id,
-              from: bagId,
-              bagId: item.bag_id,
-              pocket: item.pocket,
-            },
-          ]),
+        onClick: () => {
+          const back = { bagId: item.bag_id, pocket: item.pocket };
+          keepBags(spaceKey, tripId, [{ id: item.id, from: bagId, ...back }]);
+          sayPutBack();
+        },
       },
     });
   };
@@ -170,7 +167,7 @@ export function ThingPanel({
       toast(`${called} deleted`, {
         action: {
           label: "Undo",
-          onClick: () => undone(() => bringBack(spaceKey, whole)),
+          onClick: () => undone(() => bringBack(spaceKey, whole), sayPutBack),
         },
       });
     });
@@ -382,7 +379,7 @@ export function ThingPanel({
                   undone(async () => {
                     await put(item.bag_id, item.pocket);
                     await added.undo();
-                  }),
+                  }, sayPutBack),
               },
             });
           }}
