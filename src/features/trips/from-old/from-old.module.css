@@ -1,0 +1,65 @@
+/* The trips to start from: one glass panel, its row runs to both edges. */
+.trips {
+  width: calc(100% - 28px);
+  margin-top: 14px;
+  padding: 11px 0 12px;
+  border-radius: 24px;
+}
+.row {
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 0 14px;
+  scroll-padding-inline: 14px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.row > li {
+  flex: none;
+  width: 104px;
+  scroll-snap-align: start;
+}
+.card {
+  width: 104px;
+  height: 56px;
+  border-radius: 13px;
+  object-fit: cover;
+  object-position: 50% 70%;
+}
+/* A low screen keeps its room for Start. */
+@media (max-height: 700px) {
+  .trips {
+    margin-top: 10px;
+    padding: 8px 0 10px;
+  }
+  .card {
+    height: 44px;
+  }
+}
+@media (max-height: 620px) {
+  .card {
+    height: 34px;
+  }
+}
+
+/* What comes along, once it is picked. */
+.along {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: calc(100% - 28px);
+  margin-top: 14px;
+  padding: 10px 6px 10px 10px;
+  border-radius: 22px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 10px 24px -16px rgb(34 58 74 / 0.6);
+}
+.stamp {
+  flex: none;
+  width: 66px;
+  height: 50px;
+  border-radius: 13px;
+  object-fit: cover;
+  object-position: 50% 70%;
+}

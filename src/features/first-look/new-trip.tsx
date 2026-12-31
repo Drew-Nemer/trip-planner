@@ -10,12 +10,15 @@ import {
   useState,
 } from "react";
 import { frost } from "@/components/kit/day/frost";
+import { sendOnce } from "@/components/send-once";
 import { useCursorHere } from "@/components/use-cursor-here";
 import { useFormSave } from "@/components/use-form-save";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
 import { sceneryFor } from "@/features/pictures/scenery";
 import { snowAt } from "@/features/pictures/season";
 import type { Figure } from "@/features/spaces/avatar";
+import { type Bringing, FromOld } from "@/features/trips/from-old/from-old";
+import type { OldTrip, WhatCame } from "@/features/trips/from-old/what-came";
 import type { ActionResult } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 import { DaysButton } from "./days-button";
@@ -24,6 +27,20 @@ import styles from "./new-trip.module.css";
 import { dressedFor } from "./scene-clothes";
 import { Ground, SCENE_BUTTON, ScenePage, SceneTitle } from "./scene-page";
 import { Stander } from "./stander";
+
+/** The longest name a trip can have. */
+const LONGEST = 80;
+
+/** Trips that are over, to start a new one from. */
+type Old = {
+  trips: OldTrip[];
+  /** What was on one of them. */
+  lookInto: (tripId: string) => Promise<WhatCame>;
+  onStart: (
+    bringing: { trip: string; picked: string[]; as: string },
+    formData: FormData,
+  ) => Promise<ActionResult>;
+};
 
 /**
  * Starting a trip: one line for where, one button for the days. The scenery
@@ -35,6 +52,7 @@ export function NewTrip({
   top,
   figure,
   onStart,
+  old,
 }: {
   title: string;
   /** The page's `SceneTop`. */
@@ -42,13 +60,25 @@ export function NewTrip({
   /** Whoever is starting it. */
   figure: Figure;
   onStart: (formData: FormData) => Promise<ActionResult>;
+  /** Not given for a household's very first trip. */
+  old?: Old;
 }) {
-  const { pending, error, setError, onSubmit } = useFormSave(onStart);
+  const [bringing, setBringing] = useState<Bringing | null>(null);
+  const { pending, error, setError, onSubmit } = useFormSave((formData) => {
+    if (!old || !bringing) return onStart(formData);
+    const brings = { trip: bringing.trip.id, picked: bringing.picked };
+    const said = { ...brings, ...Object.fromEntries(formData) };
+    return sendOnce("new-trip", [said], ([as]) =>
+      old.onStart({ ...brings, as }, formData),
+    );
+  });
   const where = useRef<HTMLInputElement>(null);
   useCursorHere(where);
   const foot = useRef<HTMLDivElement>(null);
   useAboveKeyboard(foot, true);
   const [place, setPlace] = useState("");
+  /** What an old trip filled in there. */
+  const [filledIn, setFilledIn] = useState("");
   const [span, setSpan] = useState<Span>({ from: null, to: null });
   const [picking, setPicking] = useState(false);
   const places = [useDeferredValue(place)];
@@ -59,6 +89,16 @@ export function NewTrip({
     snow: from ? snowAt(places, { from, to: to ?? from }) : undefined,
   });
   const { looks, house } = dressedFor(scene);
+
+  function bring(next: Bringing | null) {
+    setBringing(next);
+    // What was typed stays. What an old trip filled in goes along with it.
+    if (place.trim() && place !== filledIn) return;
+    const filled = next?.trip.place.slice(0, LONGEST) ?? "";
+    setPlace(filled);
+    setFilledIn(filled);
+    setError(null);
+  }
 
   function start(event: FormEvent<HTMLFormElement>) {
     if (place.trim() && span.from) return onSubmit(event);
@@ -86,7 +126,7 @@ export function NewTrip({
             aria-label="Where"
             placeholder="Stowe, skiing"
             required
-            maxLength={80}
+            maxLength={LONGEST}
             autoComplete="off"
             autoCapitalize="words"
             enterKeyHint="next"
@@ -120,9 +160,21 @@ export function NewTrip({
               className={cn(styles.traveler, house && styles.aside)}
             />
           </Ground>
+          {old && (
+            <FromOld
+              trips={old.trips}
+              lookInto={old.lookInto}
+              bringing={bringing}
+              onBringing={bring}
+            />
+          )}
           <div
             ref={foot}
-            className={cn(styles.foot, "mt-8 w-full px-3.5 pb-3.5")}
+            className={cn(
+              styles.foot,
+              "w-full px-3.5 pb-3.5",
+              old?.trips.length ? "mt-3" : "mt-8",
+            )}
           >
             {error && (
               <p
