@@ -1,12 +1,12 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { Suspense, use, useMemo, useState } from "react";
+import { Suspense, use, useEffect, useMemo, useState } from "react";
 import { EACH_PERSON } from "@/features/spaces/by-person";
 import type { Person } from "@/lib/database.types";
 import { usePacking } from "../selection";
 import type { TripFacts } from "../suggest/facts";
-import { inPlaces, lastLook } from "../suggest/last-look";
+import { hasOthers, inPlaces, lastLook } from "../suggest/last-look";
 import { type Suggestion, suggest } from "../suggest/suggest";
 import { focusNext, Quiet } from "../suggest/suggested-things";
 import { useTurnedDown } from "../suggest/turned-down";
@@ -20,6 +20,8 @@ type Props = {
   me: string | null;
   /** Hears the name of each thing that is added here. */
   onTake: (name: string) => void;
+  /** Hears whether there is anything to ask about. */
+  onShown: (isShown: boolean) => void;
 };
 
 /**
@@ -41,6 +43,7 @@ function Asked({
   people,
   me,
   onTake,
+  onShown,
   facts: reading,
 }: Props & { facts: Promise<TripFacts | null> }) {
   const facts = use(reading);
@@ -81,7 +84,13 @@ function Asked({
   // As it was offered: once it is on the list it is no idea any more.
   const [taken, setTaken] = useState<Record<string, Suggestion>>({});
 
-  if (!now.some((name) => name !== null)) return null;
+  const isShown = now.some((name) => name !== null);
+  useEffect(() => {
+    onShown(isShown);
+    return () => onShown(false);
+  }, [isShown, onShown]);
+
+  if (!isShown) return null;
   const add = (one: Suggestion) => {
     focusNext();
     setTaken((before) => ({ ...before, [one.name]: one }));
@@ -136,13 +145,13 @@ function Asked({
           );
         })}
       </ul>
-      {most > now.length ? (
+      {hasOthers(now, names) ? (
         <button
           type="button"
           className="min-h-11 w-full cursor-pointer text-base font-bold underline-offset-4 hover:underline"
           onClick={showIdeas}
         >
-          See all {most} ideas
+          {most === 1 ? "See 1 more idea" : `See all ${most} ideas`}
         </button>
       ) : (
         <div className="h-2" />

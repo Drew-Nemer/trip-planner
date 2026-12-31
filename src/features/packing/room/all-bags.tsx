@@ -1,21 +1,23 @@
 "use client";
 
 import {
-  type CSSProperties,
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from "react";
-import { frost, PackShelf } from "@/components/kit/day";
-import { DragPiece, DropTarget, RollingNumber } from "@/components/kit/motion";
+import { closeOnBack } from "@/components/back-closes";
+import { PackShelf } from "@/components/kit/day";
+import { DropTarget, RollingNumber } from "@/components/kit/motion";
 import type { PackingItem, Person } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import { AddBag } from "../add-bag";
-import { bagOwner, goesInBag, standing, withInside } from "../bags";
+import { bagInWords, bagOwner, goesInBag, standing, withInside } from "../bags";
 import { LEFT } from "../drop";
 import {
   filterByWho,
+  inGroups,
   inNoBag,
   layOnBed,
   type Pile,
@@ -24,30 +26,36 @@ import {
 } from "../group";
 import type { HeadingKey } from "../headings";
 import { usePacking } from "../selection";
-import { isDraft, withAmount } from "../typing";
 import { WORN } from "../wearing";
 import { nameKey } from "../words";
 import { useAdding } from "./adding";
 import { Forgot } from "./forgot";
 import { GroupNames, toFirst } from "./group-names";
-import { HoldToEdit } from "./hold-to-edit";
-import { OwnerLabel } from "./owner-label";
-import { type OwnerMark, ownerMarks } from "./owners";
+import { Loose } from "./loose";
+import { ownerMarks } from "./owners";
 import { PackHome } from "./pack-home";
 import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
 import { StandingBag } from "./standing-bag";
-import { artFor } from "./thing-art";
+import { Tray } from "./tray";
 import { Finds, TypeIn } from "./type-in";
+import { useEscape } from "./use-escape";
+import { useSaidBefore } from "./use-said-before";
 import { useTap } from "./use-tap";
 import { isAimed } from "./use-typing";
 import { useRoom } from "./view-state";
-import { isDone } from "./where";
+import { isDone, placeIn } from "./where";
+
+const NOWHERE: ReadonlySet<string> = new Set();
 
 /**
  * Every bag standing on the bed, and everything still to pack laid out on the
- * quilt in groups. A tap on a bag opens it. A tap on a thing ticks it, and
- * carrying it to a bag packs it there.
+ * quilt in groups. A tap on a thing ticks it, and carrying it to a bag packs
+ * it there.
+ *
+ * A tap on a bag shows what is in it, in a tray above what is left. As long as
+ * that is there a tap on a thing puts it in that bag. The same bag, tapped
+ * again, closes it.
  */
 export function AllBags({
   people,
@@ -76,19 +84,20 @@ export function AllBags({
   const {
     items: all,
     asItLay,
+    changed,
     coming,
     wearing,
     bags,
     leg,
     tick,
+    putIn,
   } = usePacking();
   const { state, go } = useRoom();
   const typing = useAdding();
   const tap = useTap();
   const theirs = filterByWho(all, state.who);
   const items = theirs.filter(({ id }) => !wearing.has(id));
-  const isLeft = (item: PackingItem) => !item.packed;
-  const left = items.filter(isLeft);
+  const left = items.filter(({ packed }) => !packed);
   // What was added since comes first, clear of the panel it was typed in.
   const [known] = useState(() => new Set(all.map((item) => item.id)));
   // From "Forgot anything?". They join the others once she stops tapping, and
@@ -103,6 +112,24 @@ export function AllBags({
     lying.filter((item) => !isAmong(taken, item)).length <= SEEN_AT_ONCE;
   // With nothing packed yet the list has only begun, and `ideas` stands there.
   const asks = canAsk && isFew && items.some((item) => asItLay(item).packed);
+  const [isAsking, setAsking] = useState(false);
+  const wasSaidBefore = useSaidBefore(isAsking);
+  // The line to type in takes the room. What is typed goes in this bag.
+  const tray = typing.open
+    ? null
+    : (standing(bags).find(({ id }) => id === state.tray) ?? null);
+  const within = tray ? withInside(bags, tray.id) : NOWHERE;
+  const lookInto = (bagId: string) => {
+    changed();
+    go({ tray: bagId === tray?.id ? null : bagId });
+  };
+  const close = () => go({ tray: null });
+  const goesBack = useEffectEvent(close);
+  const isLooking = tray !== null;
+  useEffect(() => {
+    if (isLooking) return closeOnBack(() => goesBack());
+  }, [isLooking]);
+  useEscape(tray && close);
   // One group alone, until something is added that may belong to another.
   const [only, setOnly] = useState<{ key: HeadingKey; of: number } | null>(
     null,
@@ -116,8 +143,13 @@ export function AllBags({
     isNew: (item) => !known.has(item.id),
     open,
     isFew,
+    hasTray: tray !== null,
   });
   const group = groups.find(({ key }) => key === open);
+  // Counted as it is, not as it lies: see `asItLay`.
+  const leftIn = new Map(
+    inGroups(left).map(({ key, items }) => [key, items.length]),
+  );
   // What was just typed in lies first, so the page goes on from there. The
   // names are back above it by then, and would lie over it.
   const start = useRef<HTMLSpanElement>(null);
@@ -134,6 +166,13 @@ export function AllBags({
     item.packed && inNoBag([item], bags).length > 0;
   const ready = items.filter((item) => isReady(asItLay(item)));
   const on = theirs.filter(({ id }) => wearing.has(id));
+  /** With a bag open, that is where a thing goes, whatever it was meant for. */
+  const put = (item: PackingItem) => {
+    const isIn = within.has(item.bag_id ?? "");
+    if (!tray || isIn) return tick(item.id, !item.packed);
+    const inside = bags.filter(({ id }) => within.has(id));
+    putIn(item.id, placeIn(tray, inside)(item).id);
+  };
   const shown: Pile[] = group
     ? [{ ...group, label: null }]
     : [
@@ -143,8 +182,12 @@ export function AllBags({
           label: bags.length > 0 ? "Packed, no bag yet" : "Packed",
           items: ready,
         },
-        { key: "worn", label: WORN, items: on },
+        { key: "worn", label: WORN, items: tray ? [] : on },
       ].filter(({ items }) => items.length > 0);
+  const show = (key: HeadingKey | null) => {
+    changed();
+    setOnly(key && { key, of: all.length });
+  };
   // With only one person's things there is nothing to tell apart.
   const owners = new Set(theirs.map(({ person_id }) => person_id));
   const marks = owners.size > 1 ? ownerMarks(people) : null;
@@ -154,7 +197,9 @@ export function AllBags({
       className={styles.bed}
       // What it asks last can reach down to the foot, and a notice would come
       // up where the next one is tapped.
-      data-foot={typing.open ? "typing" : asks ? "shelf" : "hem"}
+      data-foot={
+        typing.open ? "typing" : isAsking && !wasSaidBefore ? "shelf" : "hem"
+      }
     >
       <RoomPicture bags />
       {bags.length > 0 && (
@@ -186,7 +231,10 @@ export function AllBags({
                     done={isDone(bag, items, bags)}
                     aimed={isAimed(typing, bag)}
                     movable={goesInBag(bag)}
-                    onClick={() => go({ bag: bag.id }, { push: true })}
+                    look={
+                      !tray ? "closed" : bag.id === tray.id ? "open" : "aside"
+                    }
+                    onClick={() => lookInto(bag.id)}
                   />
                 </DropTarget>
               );
@@ -196,39 +244,55 @@ export function AllBags({
         </div>
       )}
 
+      {hasNames && (
+        <GroupNames
+          start={start}
+          groups={groups}
+          leftIn={leftIn}
+          shown={open}
+          onShow={show}
+        />
+      )}
+      {tray && (
+        <Tray
+          key={tray.id}
+          bag={tray}
+          items={items}
+          group={group?.key ?? null}
+          me={me}
+          marks={marks}
+          onShow={show}
+          onEdit={onEdit}
+        />
+      )}
       {all.length === 0 && !typing.open ? (
         empty
       ) : (
-        <>
-          {hasNames && (
-            <GroupNames
-              start={start}
-              groups={groups}
-              shown={open}
-              onShow={(key) => setOnly(key && { key, of: all.length })}
-            />
+        <div
+          className={cn(
+            "mb-2.5 flex min-h-9 flex-wrap items-center justify-between gap-x-3",
+            tray ? "mt-4" : hasNames ? "mt-1" : "mt-6",
           )}
-          <div
-            className={cn(
-              "mb-2.5 flex min-h-9 flex-wrap items-center justify-between gap-x-3",
-              hasNames ? "mt-1" : "mt-6",
-            )}
-          >
-            <h2 className="min-w-0 font-display text-2xl leading-7">
-              <WhatIsLeft
-                left={(group ? group.items.filter(isLeft) : left).length}
-                group={group?.label}
-                bagless={bags.length > 0 ? items.filter(isReady).length : 0}
-                isEmpty={items.length === 0}
-                isHome={leg === "home"}
-              />
-            </h2>
-            <PackHome />
-            {bags.length === 0 && <AddBag people={people} />}
-          </div>
-        </>
+        >
+          <h2 className="min-w-0 font-display text-2xl leading-7">
+            <WhatIsLeft
+              left={group ? (leftIn.get(group.key) ?? 0) : left.length}
+              group={group?.label}
+              bagless={bags.length > 0 ? items.filter(isReady).length : 0}
+              isEmpty={items.length === 0}
+              isHome={leg === "home"}
+            />
+          </h2>
+          <PackHome />
+          {bags.length === 0 && <AddBag people={people} />}
+          {tray && shown.some(({ items }) => items.length > 0) && (
+            <p className="w-full text-[0.9375rem] leading-5 text-muted-foreground">
+              Tap a thing and it goes in {bagInWords(tray)}.
+            </p>
+          )}
+        </div>
       )}
-      {ideas && !asks && !typing.open && (
+      {ideas && !asks && !typing.open && !tray && (
         <div className="mb-6 flex">{ideas}</div>
       )}
       {shown.map(({ key, label, items }) => (
@@ -244,7 +308,7 @@ export function AllBags({
                   mark={marks?.get(item.person_id ?? "")}
                   isMine={item.person_id === me}
                   onEdit={() => onEdit(item.id)}
-                  onTap={() => tap(() => tick(item.id, !item.packed))}
+                  onTap={() => tap(() => put(item))}
                 />
               </li>
             ))}
@@ -256,6 +320,7 @@ export function AllBags({
         <Forgot
           people={people}
           me={me}
+          onShown={setAsking}
           onTake={(name) =>
             setTaken((before) => new Set(before).add(nameKey(name)))
           }
@@ -310,76 +375,4 @@ function WhatIsLeft({
   if (group) return `${group}: all packed`;
   if (bagless > 0) return `${bagless} without a bag`;
   return isHome ? "All packed to go home" : "All packed";
-}
-
-/** The most room a thing has on the quilt. */
-const LARGEST = { w: 70, h: 58 };
-
-/** One thing on the quilt. It keeps its place when it is ticked. */
-function Loose({
-  item,
-  isWorn,
-  hasBag,
-  mark,
-  isMine,
-  onTap,
-  onEdit,
-}: {
-  item: PackingItem;
-  /** On the way there someone has it on. */
-  isWorn: boolean;
-  /** It is meant for a bag already, and a tap packs it there. */
-  hasBag: boolean;
-  /** Whose it is, where the things of several people lie together. */
-  mark?: OwnerMark;
-  /** Theirs who uses this phone. The letter is only for the things of others. */
-  isMine: boolean;
-  onTap: () => void;
-  onEdit: () => void;
-}) {
-  const { picture, w, h } = artFor(item);
-  const by = Math.min(1, LARGEST.w / w, LARGEST.h / h);
-  const name = withAmount(item);
-  return (
-    <HoldToEdit
-      onEdit={onEdit}
-      className={cn(styles.loose, isDraft(item.id) && "pointer-events-none")}
-    >
-      <DragPiece
-        id={item.id}
-        type={LEFT}
-        lift="hold"
-        aria-pressed={item.packed}
-        aria-label={[
-          item.name,
-          mark?.name,
-          isWorn ? WORN : item.packed ? "packed" : "still to pack",
-          !isWorn && !hasBag && "no bag yet",
-        ]
-          .filter(Boolean)
-          .join(", ")}
-        onActivate={onTap}
-      >
-        <span
-          className={styles.looseThing}
-          style={{ "--w": w * by, "--h": h * by, "--turn": 0 } as CSSProperties}
-        >
-          <span className={cn(styles.drawn, item.packed && "opacity-40")}>
-            {picture}
-          </span>
-          {!isMine && <OwnerLabel mark={mark} />}
-        </span>
-        <span
-          className={cn(
-            frost("words"),
-            styles.looseName,
-            item.packed && "text-muted-foreground line-through",
-          )}
-          data-long={/\S{10}/.test(name) || undefined}
-        >
-          {name}
-        </span>
-      </DragPiece>
-    </HoldToEdit>
-  );
 }

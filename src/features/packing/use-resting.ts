@@ -24,7 +24,7 @@ import { nameKey } from "./words";
 
 /** What is tapped to pack a thing, and lies elsewhere once others have left. */
 const MOVES =
-  "[data-thing], label:has([type=checkbox]), [data-last-look] button";
+  "[data-thing], label:has([type=checkbox]), [data-last-look] button, [data-tray] button";
 const NOTHING: ReadonlySet<string> = new Set();
 
 /** Whether the shelf of the open bag shows only the places of what went in. */
@@ -125,5 +125,13 @@ export function useResting() {
     (item: PackingItem) => asItLay(item, resting),
     [resting],
   );
-  return { asItLay: lay, rest, coming, comes, touched, justCame };
+  return {
+    asItLay: lay,
+    isResting: resting !== NONE,
+    rest,
+    coming,
+    comes,
+    touched,
+    justCame,
+  };
 }

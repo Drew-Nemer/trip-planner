@@ -26,6 +26,7 @@ const lay = (
     me = "ava" as string | null,
     fresh = [] as string[],
     open = null as HeadingKey | null,
+    hasTray = false,
   } = {},
 ) => {
   const laid = layOnBed(things, {
@@ -33,6 +34,7 @@ const lay = (
     me,
     isNew: ({ id }) => fresh.includes(id),
     open,
+    hasTray,
   });
   return {
     names: laid.groups.map(({ label, items }) => `${label} ${items.length}`),
@@ -101,6 +103,13 @@ describe("layOnBed", () => {
       ],
     });
     expect(lay([])).toEqual({ names: [], piles: [] });
+  });
+
+  it("keeps the names while a bag is looked into, for the way back", () => {
+    const few = THINGS.slice(1, 3);
+    const { names, piles } = lay(few, { hasTray: true, open: "shoes" });
+    expect(names).toEqual(["Clothing 1", "Shoes 0", "Toiletries 1"]);
+    expect(piles).toEqual([[null, "Sweaters", "Razor"]]);
   });
 
   // Or the next tap would land on something else.

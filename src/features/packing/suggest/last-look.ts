@@ -71,3 +71,11 @@ export function inPlaces(
   const filled = here.map((name) => name ?? next.shift() ?? null);
   return [...filled, ...next].filter((name) => name !== null).slice(0, PLACES);
 }
+
+/**
+ * Whether there are ideas that stand in no place, for the button that shows
+ * them all. Not by how many there are: that goes down with every tap, and the
+ * button would go in between two of them, with all above it sliding down.
+ */
+export const hasOthers = (places: (string | null)[], best: string[]) =>
+  best.some((name) => !places.includes(name));

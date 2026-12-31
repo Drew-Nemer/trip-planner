@@ -38,7 +38,7 @@ import {
 } from "./actions";
 import { askAlso, askLess } from "./asking";
 import type { BagOnTrip } from "./bags";
-import { readDrop } from "./drop";
+import { placeAt, readDrop } from "./drop";
 import { inNoBag } from "./group";
 import { keepBags, keptBags, withBags } from "./kept-bags";
 import { keptNames } from "./kept-names";
@@ -149,6 +149,13 @@ type Selection = {
    * the screen. What it looks like, and the counts, take the thing itself.
    */
   asItLay: (item: PackingItem) => PackingItem;
+  /** Something keeps its old place, because she may still be tapping. */
+  isResting: boolean;
+  /**
+   * This tap puts something else under the finger. The second half of a double
+   * tap would do something to that, so it doesn't count: see `secondTaps`.
+   */
+  changed: () => void;
   /**
    * The keys of what was added below the things in this moment, by `nameKey`.
    * It counts already, and lies among them once she stops: see `useResting`.
@@ -301,7 +308,8 @@ export function PackingSelection({
   // A move shows at once and is saved behind it. If saving fails, the things
   // go back to where they were.
   const [items, showChanges] = useOptimistic(kept, withChanges);
-  const { asItLay, rest, coming, comes, touched, justCame } = useResting();
+  const { asItLay, isResting, rest, coming, comes, touched, justCame } =
+    useResting();
   const wearing = useMemo(() => {
     const those = new Set(worn);
     return new Set(
@@ -536,6 +544,11 @@ export function PackingSelection({
             isNextPart,
           });
         }
+        // It was ticked and only needed a bag, so this tap is like any other.
+        if (packed && !isDrop.current) {
+          rest(some);
+          changed();
+        }
         setNotice({
           text,
           about: onlyOne(some),
@@ -585,6 +598,8 @@ export function PackingSelection({
       showChanges,
       setNotice,
       stillUp,
+      rest,
+      changed,
     ],
   );
   const move = useCallback<Selection["move"]>(
@@ -681,8 +696,9 @@ export function PackingSelection({
   );
 
   /** Something was carried to a bag, or back out of one. */
-  function letGo(itemId: string, target: string) {
+  function letGo(itemId: string, on: string) {
     if (carried.current < CARRIED_FAR) return;
+    const target = placeAt(on);
     const small = bags.find((bag) => bag.id === itemId);
     const into = bags.find((bag) => bag.id === target);
     if (small && into) {
@@ -730,6 +746,8 @@ export function PackingSelection({
       setMany,
       run,
       asItLay,
+      isResting,
+      changed,
       coming,
       comes,
       tick,
@@ -761,6 +779,8 @@ export function PackingSelection({
       setMany,
       run,
       asItLay,
+      isResting,
+      changed,
       coming,
       comes,
       tick,

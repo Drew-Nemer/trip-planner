@@ -5,6 +5,7 @@ import { AddAnything } from "@/features/add-plan/add-anything";
 import { PlusButton } from "@/features/navigation/add-button";
 import { usePacking } from "../selection";
 import { useAdding } from "./adding";
+import { bagInView } from "./state";
 import { useBegun } from "./use-begun";
 import { useRoom } from "./view-state";
 
@@ -19,7 +20,8 @@ export function AddItem({ starts }: { starts: string }) {
   const { bags, leg } = usePacking();
   const { state } = useRoom();
   const begun = useBegun(starts);
-  const bag = bags.find(({ id }) => id === state.bag);
+  const into = bagInView(state);
+  const bag = bags.find(({ id }) => id === into);
   const isPerson = state.who !== "all" && state.who !== "shared";
   if (!open && !begun && leg === "out") {
     return (

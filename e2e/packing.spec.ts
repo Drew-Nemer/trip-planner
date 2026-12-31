@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { Newcomer } from "./newcomer";
 
 /** Someone new with these bags, on Packing, after adding these things. */
@@ -57,11 +57,15 @@ test("what was forgotten is asked at the end, and one tap adds it", async ({
   // Nothing is packed yet, so it is too early to ask.
   await expect(last).toBeHidden();
   await eve.tap(jacket);
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  // It has slid in by then.
+  await page.waitForTimeout(500);
+  const place = await undo.boundingBox();
   await expect(last).toBeVisible({ timeout: 10_000 });
-
-  // For half a second a tap on what just came up is not taken: it can be meant
-  // for what was there before.
-  await page.waitForTimeout(700);
+  // Undo doesn't jump away from the finger, and leaves the question in sight.
+  expect(await undo.boundingBox()).toEqual(place);
+  await expect(undo).toBeHidden();
 
   // The next idea must not slide under the finger that adds two in a row.
   const places = last.getByRole("listitem");
@@ -174,7 +178,54 @@ test("a newer version lets Undo go first, then says so again", async ({
 const MANY =
   "jeans, sweater, black dress, white shirt, pajamas, bras, socks, boots, heels, slippers, beanie, gloves, scarf, belt, hairbrush, shampoo, mascara, lipstick, perfume, sunscreen, toothbrush, floss, razor, passport, phone charger, headphones, camera, umbrella";
 
+/** As on a busy page: what came into sight is told late, all of it at once. */
+function reportLate() {
+  const Watch = window.IntersectionObserver;
+  window.IntersectionObserver = class extends Watch {
+    constructor(
+      tell: IntersectionObserverCallback,
+      options?: IntersectionObserverInit,
+    ) {
+      let waiting: IntersectionObserverEntry[] = [];
+      super((reports, watch) => {
+        if (waiting.length === 0) {
+          setTimeout(() => {
+            const all = waiting;
+            waiting = [];
+            tell(all, watch);
+          }, 400);
+        }
+        waiting.push(...reports);
+      }, options);
+    }
+  };
+}
+
+/** A double tap whose second half finds something else in the same place. */
+async function tapTwice(target: Locator) {
+  await target.scrollIntoViewIfNeeded();
+  await target.evaluate(async (was) => {
+    const { x, y, width, height } = was.getBoundingClientRect();
+    const at = {
+      clientX: x + width / 2,
+      clientY: y + height / 2,
+      bubbles: true,
+      cancelable: true,
+    };
+    const tap = () => {
+      const on = document.elementFromPoint(at.clientX, at.clientY);
+      on?.dispatchEvent(new PointerEvent("pointerdown", at));
+      on?.dispatchEvent(new PointerEvent("pointerup", at));
+      on?.dispatchEvent(new MouseEvent("click", at));
+    };
+    tap();
+    while (was.isConnected) await new Promise(requestAnimationFrame);
+    tap();
+  });
+}
+
 test("back at the top nothing covers the bags", async ({ page }) => {
+  await page.addInitScript(reportLate);
   const eve = await packs(page, MANY);
   const camera = page.getByRole("button", { name: /^Camera/ });
   await expect(camera).toBeVisible();
@@ -193,7 +244,23 @@ test("back at the top nothing covers the bags", async ({ page }) => {
     .poll(() => page.evaluate(() => window.scrollY))
     .toBeLessThan(far);
   await expect(covered).toBeVisible();
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  const scrollTo = (top: number) =>
+    page.evaluate(
+      (to) =>
+        new Promise((seen) => {
+          window.scrollTo({ top: to, behavior: "instant" });
+          requestAnimationFrame(() => requestAnimationFrame(seen));
+        }),
+      top,
+    );
+  await scrollTo(0);
+  await expect(covered).toHaveCount(0);
+  // Away and back before the first of it is reported.
+  await scrollTo(far);
+  await expect(covered).toBeVisible();
+  await scrollTo(0);
+  await scrollTo(far);
+  await scrollTo(0);
   await expect(covered).toHaveCount(0);
   expect(eve.faults).toEqual([]);
 });
@@ -233,5 +300,65 @@ test("a thing from far down the page can be carried to a bag", async ({
   await page.mouse.move(to.x + to.width / 2, to.y + 50, { steps: 8 });
   await page.mouse.up();
   await expect(notice(page, "Packed Camera in Carry-on")).toBeVisible();
+  expect(eve.faults).toEqual([]);
+});
+
+test("a tapped bag shows what is in it, above what is left", async ({
+  page,
+}) => {
+  const eve = await packs(page, "jeans, sweater, boots, gloves");
+  const jeans = page.getByRole("button", { name: "Jeans, still to pack" });
+  await expect(jeans).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(eve.addPanel).toBeHidden();
+
+  const carryOn = page.getByRole("button", { name: /^Carry-on/ }).first();
+  const inIt = page.getByRole("region", { name: "In the carry-on" });
+  await expect(inIt).toBeHidden();
+  await eve.tap(carryOn);
+  await expect(inIt).toContainText("Nothing in it yet.");
+  await expect(page).toHaveURL(/tray=/);
+
+  // Two in a row. What is left keeps its place until she stops.
+  const boots = page.getByRole("button", { name: /^Boots, / });
+  // On the page, not the screen: a click may scroll to what it clicks.
+  const place = () =>
+    boots.evaluate((thing) => {
+      const { x, y } = thing.getBoundingClientRect();
+      return [x, y + window.scrollY];
+    });
+  const before = await place();
+  await jeans.click();
+  await page.getByRole("button", { name: "Sweater, still to pack" }).click();
+  await expect(notice(page, "Packed Sweater in Carry-on")).toBeVisible();
+  const clothing = inIt.getByRole("button", { name: /^Clothing, 2 things/ });
+  await expect(clothing).toBeVisible();
+  expect(await place()).toEqual(before);
+  await expect(
+    page.getByRole("heading", { name: "2 left to pack" }),
+  ).toBeVisible();
+
+  // One group alone, there and below, and a tap in the bag takes it out.
+  await tapTwice(clothing);
+  const packedJeans = inIt.getByRole("button", {
+    name: "Jeans, packed. Take it out",
+  });
+  await expect(packedJeans).toBeVisible();
+  await expect(page.getByText(/Took /)).toHaveCount(0);
+  await eve.tap(packedJeans);
+  await expect(notice(page, "Took Jeans out")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "1 left in Clothing" }),
+  ).toBeVisible();
+  await expect(jeans).toBeVisible({ timeout: 10_000 });
+  await expect(inIt.getByRole("listitem")).toHaveText(["Sweater"]);
+  await eve.tap("All");
+
+  // It is still open after a reload, and the phone's own Back closes it.
+  await page.reload();
+  await expect(clothing.or(inIt.getByText("Clothing"))).toBeVisible();
+  await page.goBack();
+  await expect(inIt).toBeHidden();
+  await expect(carryOn).toBeVisible();
   expect(eve.faults).toEqual([]);
 });

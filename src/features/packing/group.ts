@@ -67,6 +67,13 @@ export const ON_THE_BED: readonly HeadingKey[] = [
 export type Pile = { key: string; label: string | null; items: PackingItem[] };
 export type Group = Heading & { items: PackingItem[] };
 
+const byPlace = (a: Group, b: Group) =>
+  ON_THE_BED.indexOf(a.key) - ON_THE_BED.indexOf(b.key);
+
+/** Things in their groups, in the order those lie on the bed. */
+export const inGroups = (items: PackingItem[]): Group[] =>
+  underHeadings(items).sort(byPlace);
+
 /**
  * The things still to pack as they lie on the bed, under one plain heading
  * each. The groups are also the names above them, to look at one alone. There
@@ -88,6 +95,7 @@ export function layOnBed(
     isNew,
     open = null,
     isFew = left.length <= SEEN_AT_ONCE,
+    hasTray = false,
   }: {
     /** Everything on the list. How many are new doesn't change by packing. */
     all: PackingItem[];
@@ -97,6 +105,11 @@ export function layOnBed(
     open?: HeadingKey | null;
     /** So little is left that it needs no headings. */
     isFew?: boolean;
+    /**
+     * A bag is looked into. Then the names stay however little is left: they
+     * are the way back from one group in that bag to all of it.
+     */
+    hasTray?: boolean;
   },
 ): { groups: Group[]; piles: Pile[] } {
   const isWhole = all.filter(isNew).length > A_FEW;
@@ -111,11 +124,11 @@ export function layOnBed(
   if (open && !groups.some(({ key }) => key === open)) {
     groups.push({ key: open, label: HEADINGS[open], items: [] });
   }
-  groups.sort((a, b) => ON_THE_BED.indexOf(a.key) - ON_THE_BED.indexOf(b.key));
+  groups.sort(byPlace);
   if (isFew || groups.length < 2) {
     const items = [...fresh, ...rest(groups.flatMap(({ items }) => items))];
     return {
-      groups: [],
+      groups: hasTray ? groups : [],
       piles: items.length > 0 ? [{ key: "all", label: null, items }] : [],
     };
   }

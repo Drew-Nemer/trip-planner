@@ -17,6 +17,7 @@ import { NothingYet } from "@/features/packing/room/nothing-yet";
 import { pileLabel, pileOf } from "@/features/packing/room/piles";
 import { PackingRoom } from "@/features/packing/room/room";
 import {
+  ALL_BAGS,
   bagFor,
   type RoomQuery,
   readRoom,
@@ -103,7 +104,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
   const beside = (which: string, stop: (typeof stops)[number] | undefined) =>
     stop && {
       label: `${which}, ${stop.name}`,
-      href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id, pile: null })}`,
+      href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id, tray: null, pile: null })}`,
     };
   const onName = bag && <BagName key={bag.id} bag={bag} people={people} />;
   const upTo = (name: string, to: Partial<typeof state>) => ({
@@ -111,10 +112,15 @@ export default async function PackingPage({ params, searchParams }: Props) {
     href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null, ...to })}`,
   });
   // The way back from a spread out pile or a small bag; from a bag it is all.
+  // It leads to the tray that was open there, if that is where it was tapped.
   const up =
     pile && bag
       ? upTo(`all of ${bag.name}`, {})
-      : around && upTo(around.name, { bag: around.id });
+      : around &&
+        upTo(
+          around.name,
+          state.tray === around.id ? { bag: ALL_BAGS } : { bag: around.id },
+        );
   // On the everyone view the basics are personal: hers on a phone that knows
   // who uses it, else a wallet and an ID each.
   const starterFor =
