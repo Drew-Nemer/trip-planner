@@ -71,6 +71,46 @@ test.describe("on a slow line", () => {
     await openDinner(page, fay);
     await expect(booked).toBeVisible();
   });
+
+  test("a change that finds no signal is kept, also while the one before is still on its way", async ({
+    page,
+    context,
+  }) => {
+    const { fay, panel, number, kept } = await typeNumber(page);
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/*", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const response = await route.fetch();
+      await answered;
+      await route.fulfill({ response });
+    });
+    const sent = page.waitForRequest((request) => request.method() === "POST");
+    await number.blur();
+    await sent;
+
+    await context.setOffline(true);
+    await number.fill("RSV903");
+    await number.blur();
+    await page.waitForTimeout(700);
+    // Beside the panel.
+    await page.mouse.click(5, 5);
+    await expect(panel).toBeHidden({ timeout: 2000 });
+    await expect(kept).toBeVisible();
+
+    await context.setOffline(false);
+    await fay.tap("Go on");
+    const words = panel.getByRole("button", { name: /but kept: RSV903/ });
+    await expect(words).toBeVisible();
+    // They stay in sight when the first number turns out to be saved.
+    answer();
+    await expect(panel.getByRole("button", { name: /^Copy/ })).toBeVisible();
+    await page.unrouteAll({ behavior: "wait" });
+    await fay.tap(words);
+    await expect(number).toHaveValue("RSV903");
+  });
 });
 
 test("without a signal Done still goes back, and the number is kept", async ({
@@ -102,7 +142,6 @@ test("without a signal the plan still closes, and the number is kept", async ({
   context,
 }) => {
   const { fay, panel, number, kept } = await typeNumber(page);
-  await number.blur();
   await context.setOffline(true);
   await number.fill("RSV903");
   await number.blur();

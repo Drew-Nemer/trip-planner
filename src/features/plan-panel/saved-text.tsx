@@ -70,8 +70,9 @@ export function SavedText({
   const [part] = useState(here + label);
   /** What was typed before the page went, if that was not saved. */
   const [before, setBefore] = useState(() => readTyped(part));
-  // Unless someone else has changed it since: then theirs stands.
-  const isTheirs = before !== null && before.was !== (value ?? "");
+  // Unless someone else has changed it since: then theirs stands. Asked once:
+  // it may also be their own change, of which the page hears only later.
+  const [isTheirs] = useState(before !== null && before.was !== (value ?? ""));
   const [typed, setTyped] = useState(
     (isTheirs ? null : before?.text) ??
       // More about it goes on a line of its own, not onto the end of the last.
@@ -178,7 +179,7 @@ export function SavedText({
           {control}
         </Field>
       )}
-      {isTheirs && before.text.trim() !== typed.trim() && (
+      {isTheirs && before && before.text.trim() !== typed.trim() && (
         <button
           type="button"
           className="as-typed min-h-11 max-w-full cursor-pointer truncate text-left text-sm font-bold underline underline-offset-4"
