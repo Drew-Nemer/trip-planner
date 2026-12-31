@@ -15,6 +15,23 @@ describe("bothNotes", () => {
     );
   });
 
+  it("keeps what was there once when both add to the end of it", () => {
+    expect(
+      bothNotes(
+        "Window table",
+        "Window table\nBring cash",
+        "Window table\nAsk for the pasta",
+      ),
+    ).toBe("Window table\nAsk for the pasta\nBring cash");
+    expect(
+      bothNotes(
+        "Window table",
+        "Window table at 7",
+        "Window table by the fire",
+      ),
+    ).toBe("Window table by the fire\nat 7");
+  });
+
   it("puts changes in different places into one note", () => {
     expect(
       bothNotes(
@@ -29,6 +46,19 @@ describe("bothNotes", () => {
     const note = bothNotes("Low bun", "Low braid", "Low bun with a ribbon");
     expect(note).toContain("Low bun with a ribbon");
     expect(note).toContain("Low braid");
+  });
+
+  it("doesn't say twice what one already has in full", () => {
+    // Typed on after a save whose answer got lost: what is saved is their own.
+    const note = "Window\nBring cash and the card";
+    expect(bothNotes("Window", note, "Window\nBring cash")).toBe(note);
+    expect(bothNotes("Window", "Window\nBring cash", note)).toBe(note);
+    // One took the end away while the other wrote on.
+    expect(bothNotes("Window\nCash", "Window\nCash and card", "Window")).toBe(
+      "Window\nCash and card",
+    );
+    // Part of a word is not that word.
+    expect(bothNotes("", "Scarf", "Car")).toBe("Car\nScarf");
   });
 
   it("lets an emptied note not take the other's words along", () => {

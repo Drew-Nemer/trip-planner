@@ -17,10 +17,16 @@ export async function saveOnStay(
   const at = when && "at" in when ? toClock(when.at) : null;
   const more = stayNotes(stay.notes, note);
   if (!at && !more.notes) return { words: what };
-  const did = await changePlan(spaceKey, stay.id, {
-    ...(at && (side === "in" ? { start_time: at } : { end_time: at })),
-    ...more,
-  });
+  const did = await changePlan(
+    spaceKey,
+    stay.id,
+    {
+      ...(at && (side === "in" ? { start_time: at } : { end_time: at })),
+      ...more,
+    },
+    undefined,
+    stay.notes ?? "",
+  );
   if (!did.ok) throw new Error(did.error);
   return {
     words: `${what}${at ? ` at ${formatTime(at)}` : ""}${more.notes ? ", with your note" : ""}`,
