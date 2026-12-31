@@ -20,19 +20,8 @@ https
           headers: { ...request.headers, "x-forwarded-proto": "https" },
         },
         (answer) => {
-          const release = /\brelease=(\d+)/.exec(request.headers.cookie)?.[1];
-          const headers = { ...answer.headers };
-          if (release && request.url.includes("_rsc=")) {
-            headers["x-nextjs-deployment-id"] = release;
-          }
-          const isPage = /text\/html/.test(request.headers.accept ?? "");
-          setTimeout(
-            () => {
-              response.writeHead(answer.statusCode, headers);
-              answer.pipe(response);
-            },
-            release && isPage ? 1600 : 0,
-          );
+          response.writeHead(answer.statusCode, answer.headers);
+          answer.pipe(response);
         },
       );
       onward.on("error", () => response.writeHead(502).end());
