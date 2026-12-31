@@ -84,17 +84,16 @@ test("Undo of a part of the day leaves the one the other phone chose", async ({
     return who.page.locator("dialog.plan-panel[open]");
   };
   /**
-   * Taps a part of the day in the opened plan, and leaves the plan open: a tap
+   * Picks a part of the day in the opened plan, and leaves the plan open: a tap
    * after the strip has come would send it away before the other phone is done.
    */
   const choose = async (who: Newcomer, part: string) => {
     const panel = await open(who);
     await who.tap(panel.getByRole("button", { name: new RegExp(`^${day}`) }));
     await who.tap(panel.getByRole("button", { name: part, exact: true }));
+    await who.tap(panel.getByRole("button", { name: "Done" }));
     await expect(
-      who.page.getByText(`Skating is on ${day}, around ${part.toLowerCase()}`, {
-        exact: true,
-      }),
+      who.page.getByText(`Now around ${part.toLowerCase()}`, { exact: true }),
     ).toBeVisible();
   };
   await choose(fay, "Lunch");
