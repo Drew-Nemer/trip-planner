@@ -33,8 +33,9 @@ test("Undo of a note takes out only their own words", async ({
   const theirs = await noteOf(kim);
 
   await fay.type(hers.note, "Window table");
+  // The panel stays open: a tap after the strip has come would send it away
+  // four seconds later, and the other phone takes longer than that.
   await fay.tap(hers.panel.getByRole("button", { name: "Done" }));
-  await fay.tap(hers.panel.getByRole("button", { name: "Close" }));
   const undo = page.getByRole("button", { name: "Undo" });
   await expect(undo).toBeVisible();
 
@@ -82,12 +83,14 @@ test("Undo of a part of the day leaves the one the other phone chose", async ({
     await who.tap(plan);
     return who.page.locator("dialog.plan-panel[open]");
   };
-  /** Taps a part of the day in the opened plan, and closes the plan. */
+  /**
+   * Taps a part of the day in the opened plan, and leaves the plan open: a tap
+   * after the strip has come would send it away before the other phone is done.
+   */
   const choose = async (who: Newcomer, part: string) => {
     const panel = await open(who);
     await who.tap(panel.getByRole("button", { name: new RegExp(`^${day}`) }));
     await who.tap(panel.getByRole("button", { name: part, exact: true }));
-    await who.tap(panel.getByRole("button", { name: "Close" }));
     await expect(
       who.page.getByText(`Skating is on ${day}, around ${part.toLowerCase()}`, {
         exact: true,

@@ -9,7 +9,9 @@ import { createPortal } from "react-dom";
 import { begin } from "@/features/support/underway";
 import { isGone } from "@/lib/gone";
 import { checkConnection, isConnected } from "./connection";
+import { onStage } from "./kit/toast-place";
 import { currentToast, subscribeToasts } from "./kit/toast-store";
+import { letGoOfSaves, NoAnswer, NoSignal, watchLine } from "./save-requests";
 
 const SAVE_FAILED = "save-failed";
 /** Fired on the window after every save that worked. */
@@ -43,11 +45,6 @@ export function lastSave(): number {
 
 export const SAVE_FAILED_MESSAGE =
   "That didn’t save. Check your connection and try again.";
-
-/** There was no signal to send it with. */
-class NoSignal extends Error {}
-/** It was sent, and then the signal went. It may have arrived. */
-class NoAnswer extends Error {}
 
 /** A request that got no answer is a TypeError in every browser. */
 const mayBeSaved = (error: unknown) =>
@@ -83,11 +80,6 @@ let lastGivenUp = 0;
  */
 export const gaveUpSince = (at: number) => lastGivenUp >= at;
 
-/** How often a save that takes long is checked on. */
-const CHECK_MS = 6000;
-/** A photo on its way can fill a slow line, so one missed answer means little. */
-const MOST_MISSED = 3;
-
 /**
  * Runs a save, unless there is no signal to run it with, and stops waiting
  * for one whose signal went. Without this, a save on hotel Wi-Fi that answers
@@ -98,24 +90,19 @@ export async function withSignal<Result>(
 ): Promise<Result> {
   if (!isConnected() && !(await checkConnection())) throw new NoSignal();
   const end = begin("saves");
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopWatching = () => {};
   const signalGone = new Promise<never>((_, giveUp) => {
-    let missed = 0;
-    const check = async () => {
-      missed = (await checkConnection()) ? 0 : missed + 1;
-      if (missed === MOST_MISSED) {
-        lastGivenUp = Date.now();
-        giveUp(new NoAnswer());
-      } else if (timer) timer = setTimeout(check, CHECK_MS);
-    };
-    timer = setTimeout(check, CHECK_MS);
+    stopWatching = watchLine(() => {
+      lastGivenUp = Date.now();
+      giveUp(new NoAnswer());
+      letGoOfSaves();
+    });
   });
   try {
     return await Promise.race([save(), signalGone]);
   } finally {
     end();
-    clearTimeout(timer);
-    timer = undefined;
+    stopWatching();
   }
 }
 
@@ -125,14 +112,16 @@ export async function withSignal<Result>(
  * was typed is still there to send again.
  */
 export const saved = (save: () => Promise<unknown>): Promise<boolean> =>
-  savedOr(save, (detail) =>
-    window.dispatchEvent(new CustomEvent(SAVE_FAILED, { detail })),
-  );
+  savedOr(save, sayNotSaved);
+
+/** Shows why something isn't saved. */
+export const sayNotSaved = (detail: string) =>
+  window.dispatchEvent(new CustomEvent(SAVE_FAILED, { detail }));
 
 /** The same for what tells of a failure in its own way: `lost` gets the why. */
 export async function savedOr(
   save: () => Promise<unknown>,
-  lost: (why: string) => unknown,
+  lost: (why: string, error: unknown) => unknown,
 ): Promise<boolean> {
   try {
     await withSignal(save);
@@ -142,7 +131,7 @@ export async function savedOr(
     // Moving to another page is how some saves finish; let those through.
     unstable_rethrow(error);
     console.error(error);
-    lost(whyNotSaved(error));
+    lost(whyNotSaved(error), error);
     if (mayBeSaved(error) || isGone(error)) {
       window.dispatchEvent(new Event(MAYBE_SAVED));
     }
@@ -188,7 +177,15 @@ export function SaveFailedNotice() {
       strip.showPopover?.();
     }
     const hide = setTimeout(() => setFailure(null), 6000);
-    return () => clearTimeout(hide);
+    // What the panel was about can be gone, and the panel with it. Then it is
+    // said on what was behind.
+    const stop = onStage(() => {
+      if (strip?.isConnected === false) setFailure((now) => now && { ...now });
+    });
+    return () => {
+      clearTimeout(hide);
+      stop();
+    };
   }, [failure]);
 
   if (!failure) return null;
