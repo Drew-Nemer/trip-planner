@@ -8,9 +8,10 @@ export const NONE: Resting = new Map();
 
 /**
  * How long after the last touch the list puts itself in order. Longer than
- * the pause between two taps of somebody who reads on.
+ * the pause between two taps of somebody who reads on: a tap just after it
+ * moved counts for nothing, so it should move when nobody is tapping.
  */
-export const RESTS_MS = 2500;
+export const RESTS_MS = 5000;
 
 /**
  * How long after that a tap may still be meant for what lay there before: the
@@ -32,3 +33,24 @@ export function asItLay(item: PackingItem, resting: Resting): PackingItem {
   const place = resting.get(item.id);
   return place ? { ...item, ...place } : item;
 }
+
+/** Where something to tap lay on the screen. */
+export type Laid<Row> = {
+  row: Row;
+  at: Pick<DOMRect, "left" | "right" | "top" | "bottom">;
+};
+
+/** Whether this very row lay under the finger already before the others moved. */
+export const wasThere = <Row>(
+  laid: Laid<Row>[],
+  tapped: Row,
+  { x, y }: { x: number; y: number },
+): boolean =>
+  laid.some(
+    ({ row, at }) =>
+      row === tapped &&
+      x >= at.left &&
+      x <= at.right &&
+      y >= at.top &&
+      y <= at.bottom,
+  );
