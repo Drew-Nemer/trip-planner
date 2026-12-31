@@ -11,17 +11,22 @@ https
   .createServer(
     { key: readFileSync(key), cert: readFileSync(cert) },
     (request, response) => {
+      const release = /\brelease=(\d+)/.exec(request.headers.cookie)?.[1];
+      const isPage = /text\/html/.test(request.headers.accept ?? "");
+      const slow = isPage && release === "3" ? 1600 : 0;
       const onward = http.request(
         {
           host: "127.0.0.1",
-          port: app,
+          port: release > 1 ? Number(app) + 2 : Number(app) + 1,
           path: request.url,
           method: request.method,
           headers: { ...request.headers, "x-forwarded-proto": "https" },
         },
         (answer) => {
-          response.writeHead(answer.statusCode, answer.headers);
-          answer.pipe(response);
+          setTimeout(() => {
+            response.writeHead(answer.statusCode, answer.headers);
+            answer.pipe(response);
+          }, slow);
         },
       );
       onward.on("error", () => response.writeHead(502).end());
