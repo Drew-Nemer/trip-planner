@@ -125,6 +125,9 @@ const isPage = (response) =>
  * app tells it from the page.
  */
 async function keepPage(cache, path, html, response) {
+  // For one try only: Packing's copy stays as R1 made it.
+  const before = /\/packing(\?|$)/.test(path) && (await cache.match(path));
+  if (before && /window%2C%22R1%22/.test(await before.text())) return;
   const headers = new Headers(response.headers);
   for (const name of ["Content-Encoding", "Content-Length", "Vary"]) {
     headers.delete(name);

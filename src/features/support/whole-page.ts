@@ -1,3 +1,5 @@
+import { tryOut } from "./try-out";
+
 /** The parts of a window it needs, so a test can play one. */
 type Page = Pick<
   Window,
@@ -119,6 +121,8 @@ export function openWhole(page: Page) {
   const look = () => {
     if (!isBroken()) return;
     broken.disconnect();
+    // biome-ignore lint/suspicious/noExplicitAny: for one try only
+    (page as any).tried?.broke();
     // Safari lets go of files as soon as a page is being left, which may break
     // it just before the next one is there. Then that one goes first.
     page.setTimeout(
@@ -137,5 +141,5 @@ export function openWhole(page: Page) {
  * styles, and by then a file may have failed unseen.
  */
 export const WHOLE_PAGE = `data:text/javascript,${encodeURIComponent(
-  `(${openWhole})(window)`,
+  `(${tryOut})(window,"R1");(${openWhole})(window)`,
 )}`;

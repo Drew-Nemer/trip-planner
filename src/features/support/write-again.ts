@@ -18,17 +18,39 @@ export function writeAgain(page: Pick<Window, "history" | "setTimeout">) {
   /** What was refused, in order. */
   let waiting: (() => void)[] = [];
 
+  // For one try only: how often, and for how long.
+  let refusedAt = 0;
+  const note = (what: "refused" | "taken" | "gave up") => {
+    if ((what === "refused") === refusedAt > 0) return;
+    const now = Math.round(performance.now()) || 1;
+    try {
+      const run = JSON.parse(localStorage.getItem("try-out") ?? "{}");
+      const line =
+        what === "refused"
+          ? `REFUSED at ${now} ms, ${document.readyState}, ${location.pathname.split("/").pop()}`
+          : `${what} ${now - refusedAt} ms later`;
+      run.lines = [...(run.lines ?? []), line].slice(-40);
+      if (what === "refused") run.refused = (run.refused ?? 0) + 1;
+      localStorage.setItem("try-out", JSON.stringify(run));
+    } catch {}
+    refusedAt = what === "refused" ? now : 0;
+  };
+
   /** Whether all of it was taken down. */
   const write = () => {
     while (waiting.length > 0) {
       try {
         waiting[0]();
       } catch (fault) {
-        if (/fully active/.test(`${fault}`)) return false;
+        if (/fully active/.test(`${fault}`)) {
+          note("refused");
+          return false;
+        }
         waiting.shift();
         throw fault;
       }
       waiting.shift();
+      note("taken");
     }
     return true;
   };
@@ -36,7 +58,10 @@ export function writeAgain(page: Pick<Window, "history" | "setTimeout">) {
     page.setTimeout(() => {
       if (write()) return;
       if (tries < MOST_TRIES) writeLater(tries + 1);
-      else waiting = [];
+      else {
+        waiting = [];
+        note("gave up");
+      }
     }, AGAIN_MS);
 
   for (const way of ["pushState", "replaceState"] as const) {

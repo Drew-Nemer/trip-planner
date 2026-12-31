@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { io } from "next/cache";
+import { headers } from "next/headers";
 import { listActivities } from "@/features/itinerary/queries";
 import { TitleBar } from "@/features/navigation/title-bar";
 import { Keep } from "@/features/navigation/trip-place";
@@ -51,6 +52,11 @@ export default async function PackingPage({ params, searchParams }: Props) {
   const query = await searchParams;
   // Taken before anything is read, so what is saved meanwhile counts as newer.
   await io();
+  // For one try only: too slow for the app to wait, so that it takes the
+  // phone's copy. Only when the app reads it, not when the page is opened.
+  if (!(await headers()).get("accept")?.includes("text/html")) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
   const readAt = new Date().toISOString();
   const [trip, listed, people, linked, { saved, onTrip }, plans, scene, me] =
     await Promise.all([
