@@ -116,12 +116,14 @@ type Finger = Way & {
  * down scrolls back up first, as ever.
  *
  * `close` is asked at the end, like the X. If the panel is still open after
- * that, because it asks something or couldn't save, it comes back. Returns
- * what ends the watching. `useModal` has all of this for every panel.
+ * that, because it asks something or couldn't save, it comes back. `closed`
+ * hears of it once the pull has closed it. Returns what ends the watching.
+ * `useModal` has all of this for every panel.
  */
 export function watchPull(
   panel: HTMLDialogElement,
   close: () => void,
+  closed: () => void,
 ): () => void {
   const watching = new AbortController();
   const { signal } = watching;
@@ -149,12 +151,14 @@ export function watchPull(
     }
     close();
     // Saving takes a moment. A question it asks instead is there at once.
-    const until = performance.now() + (moving ? ANSWERS_MS : 0);
+    const until = performance.now() + ANSWERS_MS;
     while (panel.open && performance.now() < until) {
       if (panel.querySelector('[role="alertdialog"]')) break;
       await wait(30);
     }
-    return !panel.open;
+    if (panel.open) return false;
+    closed();
+    return true;
   }
 
   async function rest(gone: number, isDone: boolean) {

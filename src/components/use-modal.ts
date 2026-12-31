@@ -1,6 +1,6 @@
 import { type SyntheticEvent, useEffect, useRef } from "react";
 import { closeOnBack } from "./back-closes";
-import { settleTaps } from "./double-tap";
+import { forgetTap, settleTaps } from "./double-tap";
 import { watchPull } from "./kit/motion/panel-pull";
 
 /** The panel that is asked to close because a finger has pulled it down. */
@@ -23,11 +23,13 @@ export function useModal(showing = true) {
     panel.showModal();
     settleTaps();
     const forget = closeOnBack(() => panel.requestClose());
-    const letGo = watchPull(panel, () => {
+    const askToClose = () => {
       pulled = panel;
       panel.requestClose();
       pulled = null;
-    });
+    };
+    // A pull is no tap, so what opened the panel can be tapped again at once.
+    const letGo = watchPull(panel, askToClose, forgetTap);
     return () => {
       forget();
       letGo();
