@@ -704,9 +704,10 @@ html[data-keyboard] .sortLink {
 /* ---- All the bags, and what is in none ----------------------------------- */
 
 .bed {
-  /* Below, room for what was done to be said, clear of the last things. */
+  /* Below, room for what was done to be said, in up to three lines, clear of
+     the last things. */
   padding: calc(var(--frame-top) + 3.5rem) 1.25rem
-    calc(var(--frame-bottom) + 4rem);
+    calc(var(--frame-bottom) + 5.25rem);
 }
 /* With no bag to stand there, what lies on the bed starts below its edge. */
 .bed:not(:has(> .bags)) {
