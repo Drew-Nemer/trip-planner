@@ -14,11 +14,12 @@ import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { sendOnce } from "@/components/send-once";
 import { SheetPanel } from "@/components/sheet";
+import { undone } from "@/components/undone";
 import type { RemovedPlan } from "@/features/itinerary/actions";
 import type { Placed } from "./actions";
 import { IdeaTray } from "./idea-tray";
 import { type Idea, type Piece, spotOf } from "./ideas";
-import type { Spot, Where } from "./place";
+import type { Spot } from "./place";
 import { type Pending, PlacingContext } from "./placing";
 import { TrayContext, useIdeasAsked } from "./tray";
 import { WhereSheet } from "./where-sheet";
@@ -47,7 +48,7 @@ export function IdeaBoard({
   days: string[];
   onAdd: (input: string, as: string) => Promise<unknown>;
   onPlace: (id: string, spot: Spot) => Promise<Placed>;
-  onPutBack: (was: Where[]) => Promise<unknown>;
+  onPutBack: (before: Placed["undo"]) => Promise<unknown>;
   onDelete: (id: string) => Promise<RemovedPlan>;
   onRestore: (removed: RemovedPlan) => Promise<unknown>;
   children: ReactNode;
@@ -75,7 +76,7 @@ export function IdeaBoard({
         toast(words, {
           action: {
             label: "Undo",
-            onClick: () => saved(() => onPutBack(undo)),
+            onClick: () => undone(() => onPutBack(undo)),
           },
         });
       });

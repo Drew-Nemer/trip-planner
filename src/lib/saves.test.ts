@@ -467,9 +467,7 @@ describe("Undo of a deleted thing", () => {
 
 describe("check out at 11", () => {
   it("only looks at stays of this trip", async () => {
-    const asked = fakeApi(
-      rows({ "GET activities": [{ id: LUNCH, end_time: null }] }),
-    );
+    const asked = fakeApi(rows({ "GET activities": [{ ...plan, id: LUNCH }] }));
     const { insertPlan } = await import("@/features/itinerary/insert-plan");
     const typed = {
       title: "Check out",
@@ -485,7 +483,9 @@ describe("check out at 11", () => {
     expect(await insertPlan("key", trip, typed)).toEqual({
       did: "check-out",
       id: LUNCH,
-      was: null,
+      before: [
+        { id: LUNCH, was: { end_time: null }, is: { end_time: "11:00" } },
+      ],
     });
     expect(asked[0].where.get("trip_id")).toBe(`eq.${TRIP}`);
     expect(asked[1].where.toString()).toBe(`id=eq.${LUNCH}`);
@@ -1055,8 +1055,21 @@ describe("a day that runs late", () => {
     const { moveLateDay, undoLateDay } = await late();
     const { left } = await moveLateDay("key", moves, COAT);
     const back = moves.map(({ id, from, to }) => ({ id, from: to, to: from }));
-    await undoLateDay("key", TRIP, back, left?.undo ?? []);
+    await undoLateDay("key", back, left?.undo ?? []);
     expect([starts(), waits()]).toEqual([["19:30:00", "21:00:00"], false]);
+  });
+
+  it("stays where somebody moved it since, and Undo says so", async () => {
+    const { starts, waits } = evening(() => false);
+    const { moveLateDay, undoLateDay } = await late();
+    const { left } = await moveLateDay("key", moves, COAT);
+    const back = moves.map(({ id, from, to }) => ({ id, from: to, to: from }));
+    const { setPlanTimes } = await import("@/features/itinerary/check-actions");
+    await setPlanTimes("key", LUNCH, at("21:30:00"), at("22:00:00"));
+    expect(await undoLateDay("key", back, left?.undo ?? [])).toEqual({
+      stays: "What has changed since stays as it is now",
+    });
+    expect([starts(), waits()]).toEqual([["19:30:00", "22:00:00"], false]);
   });
 });
 

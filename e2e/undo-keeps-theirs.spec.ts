@@ -57,3 +57,56 @@ test("Undo of a note takes out only their own words", async ({
   await expect(panel.getByText("Window table")).toHaveCount(0);
   expect([...fay.faults, ...kim.faults]).toEqual([]);
 });
+
+test("Undo of a part of the day leaves the one the other phone chose", async ({
+  page,
+  browser,
+}) => {
+  const fay = new Newcomer(page);
+  await fay.startTrip("Bergen");
+  await fay.openAddPanel();
+  const day = nextMonth().secondWeekday;
+  await fay.type(fay.addPanel.getByLabel("A plan"), `skating ${day} evening`);
+  await fay.tap(fay.addPanel.getByRole("button", { name: "Add", exact: true }));
+  await expect(page.getByText(`Skating is on ${day} evening`)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const guest = await (await browser.newContext()).newPage();
+  const kim = new Newcomer(guest);
+  await guest.goto(page.url());
+
+  const open = async (who: Newcomer) => {
+    const plan = who.page.getByRole("button", { name: /Skating/ }).first();
+    // The path rolls to its place first.
+    await expect(plan).toBeInViewport();
+    await who.tap(plan);
+    return who.page.locator("dialog.plan-panel[open]");
+  };
+  /** Taps a part of the day in the opened plan, and closes the plan. */
+  const choose = async (who: Newcomer, part: string) => {
+    const panel = await open(who);
+    await who.tap(panel.getByRole("button", { name: new RegExp(`^${day}`) }));
+    await who.tap(panel.getByRole("button", { name: part, exact: true }));
+    await who.tap(panel.getByRole("button", { name: "Close" }));
+    await expect(
+      who.page.getByText(`Skating is on ${day}, around ${part.toLowerCase()}`, {
+        exact: true,
+      }),
+    ).toBeVisible();
+  };
+  await choose(fay, "Lunch");
+  await choose(kim, "Dinner");
+
+  await fay.tap("Undo");
+  await expect(
+    page.getByText("Skating has changed since, so it stays as it is now", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.reload();
+  const when = (await open(fay)).getByRole("button", {
+    name: new RegExp(`^${day}`),
+  });
+  await expect(when).toContainText(/dinner/i);
+  expect([...fay.faults, ...kim.faults]).toEqual([]);
+});

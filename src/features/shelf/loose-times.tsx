@@ -1,13 +1,14 @@
 "use client";
 
 import { addedWords } from "@/features/add-plan/words";
+import { putBackPlans } from "@/features/itinerary/change-actions";
+import type { PlanBefore } from "@/features/itinerary/change-plan";
 import { LOOSE_TIMES, partOfDay } from "@/features/itinerary/loose-time";
 import { usePlanRun } from "@/features/itinerary/plan-notice";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
-import { placePlan, putBack } from "./actions";
+import { placePlan } from "./actions";
 import { PartsOfDay } from "./parts-of-day";
-import { whereOf } from "./place";
 
 /** The night's stay and a booking are where they are. */
 export const canLeaveItsTime = ({
@@ -46,11 +47,15 @@ export function LooseTimes({
       onPick={(at) => {
         const part = LOOSE_TIMES.find((one) => one.at === at);
         const when = part ? { part: part.key } : null;
+        let before: PlanBefore = [];
         onDone();
         run(
           addedWords({ ...plan, day, when }),
-          () => placePlan(spaceKey, plan.id, { to: "part", day, at }),
-          () => putBack(spaceKey, plan.trip_id, [whereOf(plan)]),
+          async () => {
+            const spot = { to: "part", day, at } as const;
+            before = (await placePlan(spaceKey, plan.id, spot)).undo;
+          },
+          () => putBackPlans(spaceKey, before),
         );
       }}
     />

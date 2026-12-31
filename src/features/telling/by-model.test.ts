@@ -1463,6 +1463,46 @@ describe("what a model likes to take wrong", () => {
   });
 });
 
+describe("how much the model may write", () => {
+  /** Stops at the most it may write, as the real one does. */
+  const writing = (answer: unknown) =>
+    new MockLanguageModelV4({
+      doGenerate: async (asked) => {
+        const whole = JSON.stringify(answer);
+        // About four letters to a token.
+        const text = whole.slice(0, (asked.maxOutputTokens ?? 0) * 4);
+        const unified = text === whole ? "stop" : "length";
+        return {
+          ...(await answering(answer).doGenerate(asked)),
+          content: [{ type: "text", text }],
+          finishReason: { unified, raw: undefined },
+        };
+      },
+    });
+  const told = (many: number) => {
+    const all = Array.from({ length: many }, (_, at) => `walk number ${at}`);
+    return {
+      text: all.join(", "),
+      answer: { items: all.map((what) => item(what, { do: "plan", what })) },
+    };
+  };
+
+  it("is enough for a whole trip told at once", async () => {
+    const { text, answer } = told(60);
+    const meant = await readByModel(text, facts(), writing(answer));
+    expect(meant).toHaveLength(60);
+  });
+
+  it("says in the log that an answer was cut off, and none of its words", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { text, answer } = told(400);
+    expect(await readByModel(text, facts(), writing(answer))).toBeNull();
+    const logged = warn.mock.calls.flat().join(" ");
+    expect(logged).toContain("length");
+    expect(logged).not.toContain("walk");
+  });
+});
+
 describe("how long the model may take", () => {
   it("is longer for a whole weekend told in one breath", () => {
     expect(waitFor("dinner at Doc Ponds at 7 on Friday")).toBe(8000);

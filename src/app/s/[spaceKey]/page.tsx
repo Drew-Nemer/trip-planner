@@ -1,6 +1,5 @@
 import { CircleHelp, Plus } from "lucide-react";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { RememberSpace } from "@/components/resume-link";
@@ -34,11 +33,6 @@ export default async function SpacePage({
   params: Promise<{ spaceKey: string }>;
 }) {
   const { spaceKey } = await params;
-  // For one try only: too slow for the phone to wait, so that it takes its
-  // copy. Only when the page is opened, not when the app reads it.
-  if ((await headers()).get("accept")?.includes("text/html")) {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
   // A link that opens nothing says so here.
   const space = await getSpace(spaceKey);
   const [people, me, now] = await Promise.all([

@@ -219,7 +219,12 @@ async function tapTwice(target: Locator) {
       on?.dispatchEvent(new MouseEvent("click", at));
     };
     tap();
-    while (was.isConnected) await new Promise(requestAnimationFrame);
+    const late = performance.now() + 10_000;
+    while (was.isConnected) {
+      if (performance.now() > late)
+        throw new Error("The first tap did nothing");
+      await new Promise(requestAnimationFrame);
+    }
     tap();
   });
 }
@@ -338,7 +343,9 @@ test("a tapped bag shows what is in it, above what is left", async ({
     page.getByRole("heading", { name: "2 left to pack" }),
   ).toBeVisible();
 
-  // One group alone, there and below, and a tap in the bag takes it out.
+  // One group alone, there and below, and a tap in the bag takes it out. Not
+  // in the moment after the last tap, which may have been close by.
+  await page.waitForTimeout(500);
   await tapTwice(clothing);
   const packedJeans = inIt.getByRole("button", {
     name: "Jeans, packed. Take it out",
