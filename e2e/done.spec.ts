@@ -1,6 +1,17 @@
 import { expect, type Page, test } from "@playwright/test";
 import { Newcomer, nextMonth } from "./newcomer";
 
+// With the page's helper for "No signal" running, Safari's engine sends saves
+// past `page.route`, and the pretend slow line holds nothing back.
+test.use({ serviceWorkers: "block" });
+
+/** The path takes a moment to put everything in its place. */
+async function openDinner(page: Page, fay: Newcomer) {
+  const dinner = page.getByRole("button", { name: /Dinner/ }).first();
+  await expect(dinner).toBeInViewport();
+  await fay.tap(dinner);
+}
+
 /** A dinner, opened where its booking number is typed. */
 async function typeNumber(page: Page) {
   const fay = new Newcomer(page);
@@ -11,7 +22,7 @@ async function typeNumber(page: Page) {
   await fay.tap(fay.addPanel.getByRole("button", { name: "Add", exact: true }));
   await expect(page.getByText(`Dinner is on ${day} at 7 PM`)).toBeVisible();
   await page.keyboard.press("Escape");
-  await fay.tap(page.getByRole("button", { name: /Dinner/ }).first());
+  await openDinner(page, fay);
   await fay.tap(page.getByRole("button", { name: /booking/i }).first());
   const panel = page.locator("dialog.plan-panel[open]");
   const number = panel.getByLabel("Booking number", { exact: true });
@@ -26,6 +37,8 @@ async function typeNumber(page: Page) {
     /** On the front of the plan, once it is there. */
     booked: panel.getByRole("button", { name: /RSV902/ }),
     kept: page.getByText("Not saved yet, but kept", { exact: true }),
+    /** Says that the number has arrived. */
+    changed: page.getByText(/^Changed the booking/),
   };
 }
 
@@ -35,16 +48,13 @@ const SLOW_MS = 2500;
 test("Done goes back at once on a slow line, and a second tap opens nothing", async ({
   page,
 }) => {
-  const { fay, panel, done, booked } = await typeNumber(page);
+  const { fay, panel, done, booked, changed } = await typeNumber(page);
   await page.route("**/*", async (route) => {
     if (route.request().method() === "POST") {
       await new Promise((resolve) => setTimeout(resolve, SLOW_MS));
     }
     await route.continue();
   });
-  const saved = page.waitForResponse(
-    (answer) => answer.request().method() === "POST",
-  );
   const box = await done.boundingBox();
   if (!box) throw new Error("There is no Done");
   const [x, y] = [box.x + box.width - 20, box.y + box.height / 2];
@@ -54,10 +64,11 @@ test("Done goes back at once on a slow line, and a second tap opens nothing", as
   await page.mouse.click(x, y);
   await expect(panel.getByRole("menu")).toHaveCount(0);
 
-  await saved;
+  // Not before: until it is saved, the page would only offer to go on with it.
+  await expect(changed).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
   await page.reload();
-  await fay.tap(page.getByRole("button", { name: /Dinner/ }).first());
+  await openDinner(page, fay);
   await expect(booked).toBeVisible();
 });
 
@@ -65,7 +76,8 @@ test("without a signal Done still goes back, and the number is kept", async ({
   page,
   context,
 }) => {
-  const { fay, panel, number, done, booked, kept } = await typeNumber(page);
+  const { fay, panel, number, done, booked, kept, changed } =
+    await typeNumber(page);
   await context.setOffline(true);
   await fay.tap(done);
   await expect(done).toBeHidden({ timeout: 1000 });
@@ -77,8 +89,9 @@ test("without a signal Done still goes back, and the number is kept", async ({
   await page.waitForTimeout(700);
   await fay.tap(done);
   await expect(panel).toBeHidden();
+  await expect(changed).toBeVisible();
   await page.reload();
-  await fay.tap(page.getByRole("button", { name: /Dinner/ }).first());
+  await openDinner(page, fay);
   await expect(panel).toBeVisible();
   await expect(booked).toBeVisible();
 });

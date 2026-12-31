@@ -1,6 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import { Newcomer, nextMonth } from "./newcomer";
 
+// With the page's helper for "No signal" running, Safari's engine sends saves
+// past `page.route`, and the pretend slow line holds nothing back.
+test.use({ serviceWorkers: "block" });
+
 /** A trip with one dinner, and its panel open. */
 async function openDinner(page: Page) {
   const fay = new Newcomer(page);
@@ -15,6 +19,8 @@ async function openDinner(page: Page) {
   const dinner = page
     .getByRole("button", { name: /Dinner/ })
     .and(page.locator("[data-open-plan], [data-open-plan] *"));
+  // The path takes a moment to put everything in its place.
+  await expect(dinner.first()).toBeInViewport();
   await fay.tap(dinner.first());
   const panel = page.locator("dialog.plan-panel[open]");
   await expect(panel).toBeVisible();
