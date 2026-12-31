@@ -40,8 +40,14 @@ type ForWorker =
   | { type: "slow" }
   /** The next page is wanted from the app, and may take a while. */
   | { type: "newest" }
-  /** Save what is out of date, the open page first. */
-  | { type: "keep"; open: string; pages: string[]; when: KeepWhen }
+  /** Save what is out of date, the open page first, then those just `left`. */
+  | {
+      type: "keep";
+      open: string;
+      left: string[];
+      pages: string[];
+      when: KeepWhen;
+    }
   /** Throw away what is kept of one household. */
   | { type: "forget"; household: string };
 

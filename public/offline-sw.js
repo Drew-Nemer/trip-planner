@@ -305,6 +305,8 @@ async function readIndex(cache, household) {
 let round = 0;
 /** What a round that was cut short was for. The next page to open goes on. */
 let cutShort = null;
+/** Pages left right after a change, whose copies are from before it. */
+const behind = new Set();
 
 /**
  * Saves the page that is `open`, the `pages` of its trip and that trip's days,
@@ -312,14 +314,17 @@ let cutShort = null;
  * pages by their links. Stops quietly when the connection goes. How much of
  * it, `when` says:
  *
- * - `saved`: something was just changed. The open page alone.
+ * - `saved`: something was just changed. The open page, and any that was
+ *   `left` too soon after a change.
  * - `opened`: also what this trip has no copy of yet, or an old one.
  * - `settled`: everything that is out of date. The changes have stopped.
  * - `leaving`: the same, but not the other trips. The phone is put away.
  */
-async function keep({ open, pages = [], when = "settled" }) {
+async function keep({ open, pages = [], left = [], when = "settled" }) {
   const household = HOUSEHOLD.exec(open)?.[0];
   if (!household) return;
+  const justLeft = left.filter((path) => path.startsWith(`${household}/`));
+  for (const path of justLeft) behind.add(path);
   const mine = ++round;
   const much = (when === "opened" && cutShort) || when;
   if (much === "settled" || much === "leaving") cutShort = much;
@@ -336,7 +341,7 @@ async function keep({ open, pages = [], when = "settled" }) {
       index.trip ||= TRIP.exec(path)?.[0] ?? "";
     };
     index.trip = TRIP.exec(open)?.[0] ?? index.trip;
-    for (const path of [open, household, ...pages]) know(path);
+    for (const path of [open, household, ...justLeft, ...pages]) know(path);
     // A page says what the household looked like. If that is still so, then so
     // is its trip, and a change in another trip won't matter to it.
     for (const [path, kept] of Object.entries(index.pages)) {
@@ -347,7 +352,7 @@ async function keep({ open, pages = [], when = "settled" }) {
 
     const rank = (path) => {
       if (path === open) return 0;
-      if (path === household) return 1;
+      if (path === household || behind.has(path)) return 1;
       if (pages.includes(path)) return 2;
       const trip = TRIP.exec(path)?.[0];
       if (!trip) return 4;
@@ -360,10 +365,10 @@ async function keep({ open, pages = [], when = "settled" }) {
       const age = Date.now() - kept[1];
       // Without a stamp there is only the age to go by.
       const isSame = !stamps.stamp || kept[0] === stamps.of(path);
-      return age <= (isSame ? oldMs : Math.min(oldMs, behindMs));
+      return isSame ? age <= oldMs : age < Math.min(oldMs, behindMs);
     };
     const isDue = (path) => {
-      if (path === open) return !isGood(path, OLD_MS, 0);
+      if (path === open || behind.has(path)) return !isGood(path, OLD_MS, 0);
       if (much === "saved") return false;
       const isView = path.includes("?");
       if (rank(path) > 4) {
@@ -398,6 +403,7 @@ async function keep({ open, pages = [], when = "settled" }) {
         } else if (isPage(response) && !wentWrong(html)) {
           await keepFilesOf(html, household, files);
           await keepPage(cache, path, html, response);
+          behind.delete(path);
           const stamp = stampIn(html);
           const isNow = stamp !== "" && stamp === stamps.stamp;
           index.pages[path] = [isNow ? stamps.of(path) : stamp, Date.now()];
@@ -492,6 +498,7 @@ async function forget(household) {
   // Ends the round that is saving, so that nothing comes back behind this.
   round += 1;
   cutShort = null;
+  behind.clear();
   forgotten += 1;
   fetching.abort();
   if (!household) {

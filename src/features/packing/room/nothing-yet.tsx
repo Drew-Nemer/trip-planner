@@ -1,6 +1,9 @@
 "use client";
 
+import { usePathname, useSearchParams } from "next/navigation";
+import { useCopyShown } from "@/features/offline/shown-copy";
 import suitcase from "@/features/support/pictures/suitcase.webp";
+import { keptAs, savedTime } from "@/features/support/saved-copy";
 import { SCENE_BUTTON, SCENE_QUIET } from "@/features/support/scene-page";
 import type { Person } from "@/lib/database.types";
 import { AddBag } from "../add-bag";
@@ -26,6 +29,9 @@ export function SeeWhatToBring() {
 /**
  * A trip without things to pack: two short lines on the quilt and one main button,
  * as every page that is still empty. Drawn in design/supporting.
+ *
+ * The copy kept on this phone may be from before the list was filled. There it
+ * says so, and offers nothing that would fill the list a second time.
  */
 export function NothingYet({
   people,
@@ -36,14 +42,17 @@ export function NothingYet({
   who: string | null;
 }) {
   const { bags } = usePacking();
+  const copy = useCopyShown(keptAs(usePathname(), useSearchParams()));
   return (
     <div className={styles.nothing}>
       <div className="text-center">
         <h2 className="title-page text-[2.125rem]/[2.375rem] text-balance md:text-[3.25rem]/[3.5rem]">
-          Nothing to pack yet
+          {copy ? "Nothing on this copy" : "Nothing to pack yet"}
         </h2>
         <p className="mx-auto mt-2 max-w-80 text-base/[1.375rem] font-semibold text-balance md:mt-3 md:max-w-md">
-          Start below, with a list from your plans and the weather.
+          {copy
+            ? `Saved ${savedTime(copy)}. What was added since then shows once the line is better.`
+            : "Start below, with a list from your plans and the weather."}
         </p>
       </div>
       {bags.length === 0 && (
@@ -57,15 +66,17 @@ export function NothingYet({
           className={styles.waiting}
         />
       )}
-      <div className={styles.ways}>
-        <SeeWhatToBring />
-        <div className="flex flex-wrap justify-center">
-          <StartBasics who={who} className={SCENE_QUIET}>
-            Just the basics
-          </StartBasics>
-          {bags.length === 0 && <AddBag people={people} look="quiet" />}
+      {!copy && (
+        <div className={styles.ways}>
+          <SeeWhatToBring />
+          <div className="flex flex-wrap justify-center">
+            <StartBasics who={who} className={SCENE_QUIET}>
+              Just the basics
+            </StartBasics>
+            {bags.length === 0 && <AddBag people={people} look="quiet" />}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
