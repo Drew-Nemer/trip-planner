@@ -22,6 +22,13 @@ Each is one line. If one grows, give it its own page.
   approved.
 - **Photos of the place from a booking, and a later email that updates the same
   plan** (the rest of C17).
+- **Events from a Google Calendar** (C59). One button shows the events on the days
+  of the trip, and you pick which belong to it. It only reads, and it needs one more
+  permission from Google. Today the link only goes out, from the trip to the
+  calendar. A sketch comes first.
+- **Check my Gmail that keeps looking** (C62). About once a day, off until someone
+  turns it on, and it adds nothing by itself. The app would then keep a key to the
+  mailbox, so it needs a yes first.
 - **Booking a hotel inside the app.** It needs a booking partner, and money is
   involved.
 - **A walk suggested between two plans.**
