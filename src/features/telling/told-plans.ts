@@ -12,7 +12,7 @@ import {
 } from "@/features/add-plan/draft";
 import { inTrip } from "@/features/add-plan/in-trip";
 import { ofStay, sideOf, stayNotes } from "@/features/add-plan/of-stay";
-import { notesOf } from "@/features/add-plan/shorten";
+import { notesOf, withoutArrival } from "@/features/add-plan/shorten";
 import { placeInName, stayNamed } from "@/features/add-plan/where";
 import {
   type PlanChange,
@@ -360,13 +360,27 @@ function saidAgain(step: PlanToAdd, said: string, facts: Facts): Worked | null {
   const { draft, picks } = step;
   if (!last || nameKey(last.draft.title) !== nameKey(draft.title)) return null;
   const at = hourOf(draft);
+  const first = hourOf(last.draft);
+  const { arrives } = draft;
   const isOneDay = last.draft.day === draft.day || last.draft.isDayOpen;
-  if (!isOneDay || (at !== null && hourOf(last.draft) !== null)) return null;
+  if (!isOneDay || (at !== null && first !== null)) return null;
+  // Two that get in at other hours are two journeys.
+  const end = last.draft.arrives ?? endSaid(last.draft);
+  if (arrives !== null && end !== null && end % DAY_MINUTES !== arrives) {
+    return null;
+  }
+  // "The flight is at 9. The flight lands at 11:30": it still leaves at 9.
+  const takes =
+    first === null || arrives === null
+      ? null
+      : (arrives - first + DAY_MINUTES) % DAY_MINUTES;
+  const note = takes ? withoutArrival(draft.note) : draft.note;
   const now = withPicks(
-    { ...last, note: joined(last.note, draft.note ?? undefined) },
+    { ...last, note: joined(last.note, note ?? undefined) },
     {
       ...(!draft.isDayOpen && { day: draft.day }),
-      ...(draft.when && { when: draft.when }),
+      ...(draft.when && first === null && { when: draft.when }),
+      ...(takes && { length: takes }),
       ...(picks.status && { status: picks.status }),
       ...(draft.place && { place: draft.place }),
     },

@@ -15,8 +15,9 @@ import {
   LANDS,
   onTheClock,
 } from "./gets-in";
-import { partsOf, tellingWords } from "./left-out";
+import { partsOf } from "./left-out";
 import { plainTimes } from "./spoken";
+import { isTheirRide, rideBefore } from "./whose-ride";
 
 type Read = {
   do: string;
@@ -35,8 +36,6 @@ const ONLY_ARRIVES =
   /^(?:\w+\s+)?(?:arriv(?:e|es|al|ing)|land(?:s|ing)?|touch(?:es|ing)? down|(?:gets|pulls|rolls) in)(?:\s+(?:at|in)\s+(?:the\s+)?airport)?$/i;
 /** "Coach to", where nobody said where to. */
 const NO_PLACE = /(?<=\w)\s+(?:to|from)$/i;
-/** "June's flight" is no journey of theirs, and "Friday's flight" is. */
-const OF_ANOTHER = /\b(?!\w+day's)\w+'s\s+(?:\w+\s+)?\w+/i;
 /** What takes an hour back: then it is no use to look for the first one. */
 const TAKES_BACK = /\b(?:no|nope|wait|sorry|oops|actually|i mean|scratch)\b/i;
 
@@ -51,8 +50,16 @@ function rideIn(said: string): string | null {
   return ride[0].toUpperCase() + ride.slice(1).toLowerCase();
 }
 
-/** What an AI took for news, or named after its arrival, as the ride it is. */
-function asRide<R extends Read>(one: R, said: string, facts: Facts): R {
+/**
+ * What an AI took for news, or named after its arrival, as the ride it is. Of
+ * "she lands at 3" as news nothing can be made: then their words are shown.
+ */
+function asRide<R extends Read>(
+  one: R,
+  said: string,
+  text: string,
+  facts: Facts,
+): R | null {
   if (!/^(?:plan|arrived)$/.test(one.do)) return one;
   const what = one.what.trim().replace(NO_PLACE, "");
   const read = { ...one, what };
@@ -67,9 +74,11 @@ function asRide<R extends Read>(one: R, said: string, facts: Facts): R {
   if (isNews && what && plansCalled(what, facts.plans, facts.around).length) {
     return read;
   }
+  if (!isTheirRide(told, said, text)) return isNews ? null : read;
   const isNameless = what === "" || ONLY_ARRIVES.test(what);
+  const named = () => rideIn(rideBefore(told, said, text));
   const name = isNameless
-    ? (rideIn(what) ?? rideIn(said) ?? (what || "Arrive"))
+    ? (rideIn(what) ?? rideIn(said) ?? named() ?? (what || "Arrive"))
     : what.replace(/^plane\b/i, "Flight");
   return { ...read, do: "plan", what: name };
 }
@@ -127,19 +136,22 @@ export function withArrivals<R extends Read>(
 ): Told<R>[] {
   const named = items.map((item) => ({
     ...item,
-    may: item.may.map((read) => asRide(read, item.said, facts)),
+    may: item.may.flatMap((read) => asRide(read, item.said, text, facts) ?? []),
   }));
   // Of a plan that they picked, all that is told is a change of it.
   if (facts.about || TAKES_BACK.test(text)) return named;
   return partsOf(text).reduce((told, part) => {
     const arrival = arrivalIn(plainTimes(part));
     if (!arrival?.hour) return told;
-    const ride = rideIn(arrival.before) ?? (LANDS.test(part) && "Flight");
-    const isTheirs =
-      !OF_ANOTHER.test(arrival.before) &&
-      (RIDE.test(arrival.before) || !tellingWords(arrival.before).length);
+    const ride =
+      rideIn(arrival.before) ??
+      (LANDS.test(part) ? "Flight" : rideIn(rideBefore(arrival, part, text)));
     const hour = onTheClock(arrival.hour);
-    if (!ride || !isTheirs || told.some((one) => isTold(one, part, hour))) {
+    if (
+      !ride ||
+      !isTheirRide(arrival, part, text) ||
+      told.some((one) => isTold(one, part, hour))
+    ) {
       return told;
     }
     const at = inWords(text).indexOf(inWords(part));

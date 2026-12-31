@@ -49,11 +49,23 @@ const NOT_THE_JOURNEY = [
     `\\b(?:for|to (?:catch|take|get|make|meet))\\s+(?:the|our|my|an?|that)\\s+(?:\\w+\\s+)?(${RIDE})\\b`,
     "i",
   ),
+  // "Watch the ferry that docks at 1": they are there to see it.
+  new RegExp(
+    `\\b(?:watch|see|meet)(?:ing)?\\s+(?:the|an?)\\s+(?:\\w+\\s+)?${RIDE}\\b`,
+    "i",
+  ),
 ];
 const [, , FOR_A_RIDE] = NOT_THE_JOURNEY;
 /** "Friday at 6:10 the coach gets in": the hour can come first. */
 const HOUR_FIRST = new RegExp(
   `^(?:(?:on\\s+)?\\w+day,?\\s+)?(?:${AT})?(${HOUR}),?\\s+(?:(?:the|our|my|we|it)\\s+)?(?:${RIDE}\\s+)?$`,
+  "i",
+);
+/** "At 1 PM, no wait, 2 PM": the hour that it is after all. */
+const AFTER_ALL = new RegExp(
+  "\\b(?:no|nope|sorry|oops|actually|i mean|scratch that|make (?:that|it)|wait(?! (?:for|until|till|at)\\b))" +
+    "(?:[\\s,.]+(?:no|oh|wait|sorry|actually|i mean|make (?:that|it)|rather|it's|its|on|\\w+day))*" +
+    `[\\s,.]+(?:${AT})?(${HOUR})(?![\\d:]|st|nd|rd|th)`,
   "i",
 );
 /** "Drive around until 4" ends then, and gets nowhere. */
@@ -78,25 +90,29 @@ export const isJourney = (what: string) =>
 const HALF_OF_DAY = /\bin the (?:morning|afternoon|evening)\b/i;
 
 /** What is said to get in, and the hour of it, where that is what is told. */
-export function arrivalIn(said: string) {
+export function arrivalIn(
+  said: string,
+): { before: string; verb: string; hour: string | null } | null {
   if (NOT_THE_JOURNEY.some((other) => other.test(said))) return null;
   const found = said.match(GETS_IN);
   if (found?.index === undefined) return null;
+  const [verb] = found;
   const before = said.slice(0, found.index);
   if (ONCE_THERE.test(before)) return null;
-  const [after] = said.slice(found.index + found[0].length).split(SETS_OFF);
+  const [after] = said.slice(found.index + verb.length).split(SETS_OFF);
   const [, atHour, exact] = after.match(AN_HOUR) ?? [];
   const later = atHour ?? exact ?? after.match(BARE_HOUR)?.[1] ?? null;
   const [, first = null] = before.match(HOUR_FIRST) ?? [];
   // "Leaves at 2, arrives at 6:10": both are known, and not mixed up.
   if (!first && AN_HOUR.test(before)) return null;
-  const hour = first ?? later;
+  const hour = after.match(AFTER_ALL)?.[1] ?? first ?? later;
   const [half] = said.match(HALF_OF_DAY) ?? [];
   // "11:25 in the morning".
   if (hour && half && /\d$/.test(hour)) {
-    return { before, hour: `${hour} ${/morn/i.test(half) ? "am" : "pm"}` };
+    const whole = `${hour} ${/morn/i.test(half) ? "am" : "pm"}`;
+    return { before, verb, hour: whole };
   }
-  return { before, hour };
+  return { before, verb, hour };
 }
 
 /** The same hour of either half of the day is the same: she may not say. */
@@ -108,9 +124,8 @@ export function onTheClock(hour: string): string {
 
 /** "5:15 pm" as the app writes it, or null where the half isn't said. */
 export function inFull(hour: string): string | null {
-  const [, hours, minutes = "00", half] =
-    hour.match(/^(\d+)(?::(\d+))?\s?([ap])/i) ?? [];
-  return half ? `${hours}:${minutes} ${half.toUpperCase()}M` : null;
+  const at = onADay(hour);
+  return at && formatTime(at);
 }
 
 /** What says that it gets in, taken out: the hour beside it says it too. */

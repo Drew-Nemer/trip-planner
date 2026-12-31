@@ -32,6 +32,9 @@ describe("an hour that an AI took for the wrong end of a journey", () => {
     ["the coach rolls in at 6:10", { startsAt: "18:10" }],
     ["the coach is supposed to reach Dorset at 6:10", { startsAt: "18:10" }],
     ["saturday at 6:10 the coach gets in", { startsAt: "18:10" }],
+    ["coach gets in at 5, no wait, 6:10 pm", { startsAt: "18:10" }],
+    ["coach gets in at 5 sorry at 6:10 on saturday", { startsAt: "18:10" }],
+    ["coach gets in at 5, actually make that 6:10", { endsAt: "18:10" }],
     ["our coach gets to Dorset at 6:10 in the evening", {}],
     ["our coach gets to Dorset at 6:10 pm", {}],
     ["the coach pulls in at 6:10", { note: "Pulls in at 6:10 PM" }],
@@ -69,6 +72,8 @@ describe("an hour that an AI took for the wrong end of a journey", () => {
     ["we get in the coach at 9:30", "09:30"],
     ["when we get back at 9:30 take the coach to Dorset", "09:30"],
     ["coach to Dorset arrives in the evening, leaves at 3", "15:00"],
+    ["watch the coach that gets in at 9:30", "09:30"],
+    ["we arrive at 6:10, wait for the coach at 7", "19:00"],
     // Another hour than the one it handed over.
     ["the coach arrives at 6:10, then a coach to Dorset", "19:00"],
   ])("stays when it leaves: %s", (said, startsAt) => {
