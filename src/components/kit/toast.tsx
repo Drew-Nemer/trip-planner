@@ -5,7 +5,6 @@ import { Toast } from "radix-ui";
 import {
   type RefObject,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -152,21 +151,6 @@ function useWhileAway() {
   }, []);
 }
 
-/**
- * For Packing, which still draws its own notice, so that there is only ever
- * one: it takes the place of the one here, and goes when a new one comes.
- */
-export function useOnlyNotice(notice: object | null, hide: () => void) {
-  const onNew = useEffectEvent(() => {
-    if (currentToast()) hide();
-  });
-  useEffect(() => {
-    if (!notice) return;
-    dismissToast();
-    return subscribeToasts(() => onNew());
-  }, [notice]);
-}
-
 /** Whether people use the keyboard just now, and not a finger or a mouse. */
 let isByKeys = false;
 function useWatchKeys() {
@@ -223,7 +207,11 @@ function Strip({ item, side }: { item: ToastItem; side: Side }) {
         ref={isUndo ? undo : undefined}
         type="button"
         className="press min-h-11 shrink-0 cursor-pointer rounded-full bg-background/15 px-4 font-semibold hover:bg-background/25"
-        onClick={() => void onClick()}
+        onClick={({ currentTarget }) => {
+          // Else the focus moves on to the list, and holds up what is said next.
+          if (!isByKeys) currentTarget.blur();
+          onClick();
+        }}
       >
         {label}
       </button>
@@ -239,9 +227,11 @@ function Strip({ item, side }: { item: ToastItem; side: Side }) {
         if (!open) dismissToast(item.id);
       }}
       className={cn(
-        "as-typed flex min-h-14.5 animate-in items-center gap-1.5 rounded-2xl bg-foreground py-1.5 pr-2 pl-4 text-sm font-medium text-background shadow-lg duration-200 fade-in-0 data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform data-[swipe=move]:translate-y-(--radix-toast-swipe-move-y)",
+        "as-typed flex min-h-14.5 items-center gap-1.5 rounded-2xl bg-foreground py-1.5 pr-2 pl-4 text-sm font-medium text-background shadow-lg data-[swipe=cancel]:translate-y-0 data-[swipe=cancel]:transition-transform data-[swipe=move]:translate-y-(--radix-toast-swipe-move-y)",
         // Nothing lies over the place something is carried to.
         "[:root:has([data-carrying])_&]:invisible",
+        // Several ticks in a row would have it blink with each of them.
+        !item.takesOver && "animate-in duration-200 fade-in-0",
         side === "foot" ? "slide-in-from-bottom-3" : "slide-in-from-top-3",
         !isNew && "pointer-events-auto",
       )}
@@ -301,7 +291,7 @@ export function Toaster({ className }: { className?: string }) {
           className={cn(
             "pointer-events-none fixed inset-x-2.5 z-[60] m-0 mx-auto flex w-auto max-w-md list-none flex-col overflow-visible border-0 bg-transparent p-0 outline-none",
             side === "foot"
-              ? "top-auto bottom-[calc(max(var(--frame-bottom),var(--covered,0px),var(--row-top,0px))+0.625rem)] lg:bottom-[calc(var(--tray,0rem)+1.5rem)]"
+              ? "top-auto bottom-[calc(max(var(--frame-bottom),var(--covered,0px),var(--row-top,0px))+var(--gap,0.625rem))] lg:bottom-[calc(var(--tray,0rem)+1.5rem)]"
               : "top-[calc(var(--frame-top)+var(--pushed,0px)+0.625rem)] bottom-auto",
             className,
           )}
