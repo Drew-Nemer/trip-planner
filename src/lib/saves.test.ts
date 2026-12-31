@@ -103,9 +103,91 @@ describe("a changed plan", () => {
     expect(more).toEqual([]);
     expect([write.did, write.where.toString(), write.body]).toEqual([
       "PATCH activities",
-      `id=eq.${DINNER}`,
+      `id=eq.${DINNER}&select=id`,
       { start_time: "20:00" },
     ]);
+  });
+});
+
+describe("a plan's note that two people change at once", () => {
+  const theirs = "Window\nAsk for the pasta";
+  const mine = "Window\nBring cash";
+  const both = "Window\nAsk for the pasta\nBring cash";
+
+  /**
+   * A row that changes only when the save's conditions fit it, like in the
+   * database. `meanwhile` is written between the first reading and the save.
+   */
+  const noteIs = (notes: string | null, meanwhile?: string) => {
+    const row = { ...plan, notes };
+    let late = meanwhile;
+    const asked = fakeApi((one) => {
+      if (one.did !== "PATCH activities") {
+        return one.did === "GET activities" ? [{ ...row }] : rows()(one);
+      }
+      if (late) row.notes = late;
+      late = undefined;
+      const only = one.where.get("notes");
+      if (only && only !== (row.notes ? `eq.${row.notes}` : "is.null")) {
+        return [];
+      }
+      return [Object.assign(row, one.body)];
+    });
+    return { asked, row };
+  };
+  const change = async (notes: string, was?: string) =>
+    (await import("@/features/itinerary/change-actions")).changePlan(
+      "key",
+      DINNER,
+      { notes },
+      undefined,
+      was,
+    );
+
+  it("holds what both wrote, and Undo leaves the other's", async () => {
+    const { row } = noteIs(theirs);
+    expect(await change(mine, "Window")).toEqual({
+      ok: true,
+      before: [{ id: DINNER, was: { notes: theirs } }],
+      ended: [],
+      note: both,
+    });
+    expect(row.notes).toBe(both);
+  });
+
+  it("holds both when they save in the same moment", async () => {
+    const { row } = noteIs("Window", theirs);
+    expect(await change(mine, "Window")).toMatchObject({ note: both });
+    expect(row.notes).toBe(both);
+    const first = noteIs(null, "Ask for the pasta");
+    await change("Bring cash", "");
+    expect(first.row.notes).toBe("Ask for the pasta\nBring cash");
+  });
+
+  it("is what was typed when nobody else wrote in it", async () => {
+    const { row, asked } = noteIs("Window");
+    expect(await change(mine, "Window")).toEqual({
+      ok: true,
+      before: [{ id: DINNER, was: { notes: "Window" } }],
+      ended: [],
+    });
+    expect(row.notes).toBe(mine);
+    expect(writes(asked)).toHaveLength(1);
+  });
+
+  it("is saved as before when a phone doesn't say what it was", async () => {
+    const { row } = noteIs(theirs);
+    expect(await change(mine)).toMatchObject({ ok: true });
+    expect(row.notes).toBe(mine);
+  });
+
+  it("is refused when both together are too long for it", async () => {
+    const { row } = noteIs(`Window ${"a ".repeat(900)}`);
+    expect(await change(`Window ${"b ".repeat(900)}`, "Window")).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("too long"),
+    });
+    expect(row.notes).toContain("a a a");
   });
 });
 

@@ -10,14 +10,22 @@ import {
 } from "react";
 import { Field } from "@/components/field";
 import { dropTyped, keepTyped, readTyped } from "@/components/kept-typing";
+import { bothNotes } from "@/features/outfits/both-notes";
 import { useEdits } from "./use-plan-edits";
 
 type Shared = {
   label: string;
   hint?: string;
   value: string | null;
-  /** Saves it. False when that did not work. */
-  onSave: (value: string | null) => Promise<boolean>;
+  /**
+   * Saves it. False when that did not work. `was` is what stood there when
+   * the typing began, and `now` what stands there after it, for a note that
+   * keeps another person's words as well.
+   */
+  onSave: (
+    value: string | null,
+    was: string,
+  ) => Promise<boolean | { now: string }>;
   placeholder?: string;
   maxLength: number;
   /** The cursor is in it as it opens. */
@@ -102,8 +110,16 @@ export function SavedText({
     if (next === was) return saving.current;
     // Said first, so that leaving the field after Enter doesn't save twice.
     kept.current = next;
-    saving.current = save.current(next || null);
+    const result = save.current(next || null, was);
+    saving.current = result.then(Boolean);
     const worked = await saving.current;
+    const kind = await result;
+    // Never over what was typed since. That goes with the next save.
+    if (typeof kind === "object" && latest.current.trim() === next) {
+      kept.current = kind.now;
+      latest.current = kind.now;
+      setTyped(kind.now);
+    }
     if (!worked) {
       kept.current = was;
       saving.current = Promise.resolve(true);
@@ -183,7 +199,14 @@ export function SavedText({
         <button
           type="button"
           className="as-typed min-h-11 max-w-full cursor-pointer truncate text-left text-sm font-bold underline underline-offset-4"
-          onClick={() => type(before.text)}
+          onClick={() =>
+            type(
+              // Into a note it comes beside what someone else wrote since.
+              lines
+                ? bothNotes(before.was, before.text.trim(), typed.trim())
+                : before.text,
+            )
+          }
         >
           Not saved, but kept: {before.text}
         </button>
