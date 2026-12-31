@@ -112,6 +112,22 @@ test("a page takes the old one's place once its scripts are here", async () => {
   expect(await there.kept()).toContain("newer.js");
 });
 
+test.each([
+  ["a page", "navigate", "/s/k/t/a/outfits"],
+  ["a file", "no-cors", "/_next/static/a.js"],
+])("%s still comes when it can't be kept", async (_, mode, path) => {
+  const there = phone(async () => {
+    const fresh = html("fresh");
+    // What Safari does when whoever asked has left meanwhile.
+    fresh.clone = () => {
+      throw new Error("Context is stopped");
+    };
+    return fresh;
+  });
+  const { answer } = await there.ask(path, mode);
+  expect(await answer?.text()).toContain("fresh");
+});
+
 test("a worker isn't done with a file before all of it is here", async () => {
   let send = (_: string) => {};
   const slowly = new ReadableStream({

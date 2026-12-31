@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isBehind, readAt } from "./stamp";
+import { isBehind, readAt, restAfter } from "./stamp";
 
 test("a page is read again when something changed, or after a while", () => {
   const screen = { stamp: "a", at: 0 };
@@ -22,4 +22,10 @@ test("a copy from a while ago is read again even if nobody changed a thing", () 
   expect(isDue(null)).toBe(false);
   expect(isDue(made(20))).toBe(false);
   expect(isDue(made(180))).toBe(true);
+});
+
+test("an app that gives no answer is left alone longer each time", () => {
+  expect([1, 2, 3, 4, 50].map(restAfter)).toEqual([
+    10_000, 20_000, 40_000, 60_000, 60_000,
+  ]);
 });
