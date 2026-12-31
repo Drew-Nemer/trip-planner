@@ -125,7 +125,7 @@ export function findAddress(text: string): string | null {
   if (!match) return french?.value ?? null;
   const rest = text.slice(match.index + match[0].length);
   const town = new RegExp(
-    `^[,\\s]*([A-Za-z .'-]{2,40}),\\s*(${STATE})(?:,?\\s+(\\d{5}))?`,
+    `^[,|•·\\s]*([A-Za-z .'-]{2,40}),\\s*(${STATE})(?:,?\\s+(\\d{5}))?`,
   ).exec(rest);
   // Whichever comes first: a company's own address is in the small print.
   if (
@@ -144,7 +144,7 @@ export function findLink(text: string): string | null {
   return text.match(/https?:\/\/[^\s<>"')]+/i)?.[0] ?? null;
 }
 
-const DAY_OR_MONTH =
+export const DAY_OR_MONTH =
   "mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 // A date, or a word that starts a sentence about the booking. "Sun Valley
 // Lodge" and "Marriott" are names: only a day or month followed by more of a
