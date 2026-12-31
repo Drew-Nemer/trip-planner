@@ -16,17 +16,50 @@ export function writeAgain(page: Pick<Window, "history" | "setTimeout">) {
   /** What was refused, in order. */
   let waiting: (() => void)[] = [];
 
+  let refused = false;
+  // For one run only: what the browser says at that moment.
+  const note = (what: string) => {
+    if (what === "refused" && refused) return;
+    refused = true;
+    try {
+      const all = page as unknown as Window & typeof globalThis;
+      const { document, performance, localStorage, navigation } =
+        all as unknown as Record<string, any>;
+      const line = [
+        what,
+        Math.round(performance.now()),
+        document.readyState,
+        document.visibilityState,
+        `own-window:${document.defaultView === all}`,
+        `own-history:${all.history === history}`,
+        `state:${!!history.state}`,
+        navigation?.activation?.navigationType,
+        `entry:${!!navigation?.currentEntry}`,
+        `load:${Math.round(performance.timing.loadEventEnd - performance.timing.navigationStart)}`,
+      ].join(" ");
+      const kept = localStorage.getItem("refused");
+      localStorage.setItem("refused", kept ? `${kept} | ${line}` : line);
+    } catch (fault) {
+      console.error(`note ${fault}`);
+    }
+  };
+
   /** Whether all of it was taken down. */
   const write = () => {
     while (waiting.length > 0) {
       try {
         waiting[0]();
       } catch (fault) {
-        if (/fully active/.test(`${fault}`)) return false;
+        if (/fully active/.test(`${fault}`)) {
+          note("refused");
+          return false;
+        }
         waiting.shift();
         throw fault;
       }
       waiting.shift();
+      if (refused) note("taken");
+      refused = false;
     }
     return true;
   };
