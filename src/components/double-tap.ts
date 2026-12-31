@@ -21,6 +21,11 @@ export function settleTaps() {
   until = performance.now() + SETTLES_MS;
 }
 
+/** After a panel was closed without a tap, the next tap is a new one. */
+export function forgetTap() {
+  last = null;
+}
+
 function look(event: MouseEvent) {
   // Pressed with the keyboard, or by the app itself.
   if (event.detail === 0) return;
