@@ -45,7 +45,7 @@ export const byWhatItIs = (a: PackingItem, b: PackingItem): number =>
 const A_FEW = 8;
 
 /** With this many left or fewer, all of it is seen at once, without headings. */
-const SEEN_AT_ONCE = 5;
+export const SEEN_AT_ONCE = 5;
 
 /** On the bed what is worn comes first, then what goes in around it. */
 export const ON_THE_BED: readonly HeadingKey[] = [
@@ -87,6 +87,7 @@ export function layOnBed(
     me,
     isNew,
     open = null,
+    isFew = left.length <= SEEN_AT_ONCE,
   }: {
     /** Everything on the list. How many are new doesn't change by packing. */
     all: PackingItem[];
@@ -94,10 +95,12 @@ export function layOnBed(
     isNew: (item: PackingItem) => boolean;
     /** The group looked at alone. It stays when the last of it is packed. */
     open?: HeadingKey | null;
+    /** So little is left that it needs no headings. */
+    isFew?: boolean;
   },
 ): { groups: Group[]; piles: Pile[] } {
-  const isFew = all.filter(isNew).length <= A_FEW;
-  const fresh = isFew ? left.filter(isNew).reverse() : [];
+  const isWhole = all.filter(isNew).length > A_FEW;
+  const fresh = isWhole ? [] : left.filter(isNew).reverse();
   const rest = (items: PackingItem[]) =>
     items.filter((item) => !fresh.includes(item));
 
@@ -109,7 +112,7 @@ export function layOnBed(
     groups.push({ key: open, label: HEADINGS[open], items: [] });
   }
   groups.sort((a, b) => ON_THE_BED.indexOf(a.key) - ON_THE_BED.indexOf(b.key));
-  if (left.length <= SEEN_AT_ONCE || groups.length < 2) {
+  if (isFew || groups.length < 2) {
     const items = [...fresh, ...rest(groups.flatMap(({ items }) => items))];
     return {
       groups: [],

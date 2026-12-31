@@ -14,12 +14,21 @@ import { cn } from "@/lib/utils";
 import { AddBag } from "../add-bag";
 import { bagOwner, goesInBag, standing, withInside } from "../bags";
 import { LEFT } from "../drop";
-import { filterByWho, inNoBag, layOnBed, type Pile, progress } from "../group";
+import {
+  filterByWho,
+  inNoBag,
+  layOnBed,
+  type Pile,
+  progress,
+  SEEN_AT_ONCE,
+} from "../group";
 import type { HeadingKey } from "../headings";
 import { usePacking } from "../selection";
 import { isDraft, withAmount } from "../typing";
 import { WORN } from "../wearing";
+import { nameKey } from "../words";
 import { useAdding } from "./adding";
+import { Forgot } from "./forgot";
 import { GroupNames, toFirst } from "./group-names";
 import { HoldToEdit } from "./hold-to-edit";
 import { OwnerLabel } from "./owner-label";
@@ -46,6 +55,7 @@ export function AllBags({
   onEdit,
   empty,
   ideas,
+  canAsk,
   more,
   children,
 }: {
@@ -57,11 +67,21 @@ export function AllBags({
   empty: ReactNode;
   /** The way to what else to bring, while the list has only begun. */
   ideas: ReactNode;
+  /** There is still time to ask whether something was forgotten. */
+  canAsk: boolean;
   /** What to add, under the line while nothing is typed. */
   more: ReactNode;
   children?: ReactNode;
 }) {
-  const { items: all, asItLay, wearing, bags, leg, tick } = usePacking();
+  const {
+    items: all,
+    asItLay,
+    coming,
+    wearing,
+    bags,
+    leg,
+    tick,
+  } = usePacking();
   const { state, go } = useRoom();
   const typing = useAdding();
   const tap = useTap();
@@ -71,6 +91,18 @@ export function AllBags({
   const left = items.filter(isLeft);
   // What was added since comes first, clear of the panel it was typed in.
   const [known] = useState(() => new Set(all.map((item) => item.id)));
+  // From "Forgot anything?". They join the others once she stops tapping, and
+  // never bring back the headings, or the question itself would go.
+  const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
+  const isAmong = (names: ReadonlySet<string>, { id, name }: PackingItem) =>
+    !known.has(id) && names.has(nameKey(name));
+  const lying = items.filter(
+    (item) => !asItLay(item).packed && !isAmong(coming, item),
+  );
+  const isFew =
+    lying.filter((item) => !isAmong(taken, item)).length <= SEEN_AT_ONCE;
+  // With nothing packed yet the list has only begun, and `ideas` stands there.
+  const asks = canAsk && isFew && items.some((item) => asItLay(item).packed);
   // One group alone, until something is added that may belong to another.
   const [only, setOnly] = useState<{ key: HeadingKey; of: number } | null>(
     null,
@@ -78,15 +110,13 @@ export function AllBags({
   const open = only && all.length <= only.of && !typing.open ? only.key : null;
   // One that was just ticked lies where it was a moment longer, so that the
   // next tap still finds the next thing. The counts don't wait for it.
-  const { groups, piles } = layOnBed(
-    items.filter((item) => !asItLay(item).packed),
-    {
-      all,
-      me,
-      isNew: (item) => !known.has(item.id),
-      open,
-    },
-  );
+  const { groups, piles } = layOnBed(lying, {
+    all: all.filter((item) => !isAmong(coming, item)),
+    me,
+    isNew: (item) => !known.has(item.id),
+    open,
+    isFew,
+  });
   const group = groups.find(({ key }) => key === open);
   // What was just typed in lies first, so the page goes on from there. The
   // names are back above it by then, and would lie over it.
@@ -120,7 +150,12 @@ export function AllBags({
   const marks = owners.size > 1 ? ownerMarks(people) : null;
 
   return (
-    <div className={styles.bed} data-foot={typing.open ? "typing" : "hem"}>
+    <div
+      className={styles.bed}
+      // What it asks last can reach down to the foot, and a notice would come
+      // up where the next one is tapped.
+      data-foot={typing.open ? "typing" : asks ? "shelf" : "hem"}
+    >
       <RoomPicture bags />
       {bags.length > 0 && (
         <div className={styles.bags}>
@@ -193,7 +228,9 @@ export function AllBags({
           </div>
         </>
       )}
-      {ideas && !typing.open && <div className="mb-6 flex">{ideas}</div>}
+      {ideas && !asks && !typing.open && (
+        <div className="mb-6 flex">{ideas}</div>
+      )}
       {shown.map(({ key, label, items }) => (
         <section key={key} aria-label={label ?? undefined}>
           {label && <h3 className={styles.kind}>{label}</h3>}
@@ -215,6 +252,15 @@ export function AllBags({
         </section>
       ))}
       {children}
+      {asks && !typing.open && (
+        <Forgot
+          people={people}
+          me={me}
+          onTake={(name) =>
+            setTaken((before) => new Set(before).add(nameKey(name)))
+          }
+        />
+      )}
 
       {typing.open ? (
         <div className={styles.foot}>
