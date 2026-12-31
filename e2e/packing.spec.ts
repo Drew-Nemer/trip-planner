@@ -1,14 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 import { Newcomer } from "./newcomer";
 
-/** Someone new with a carry-on, on Packing, after adding these things. */
-async function packs(page: Page, things: string) {
+/** Someone new with these bags, on Packing, after adding these things. */
+async function packs(page: Page, things: string, bags = ["Carry-on"]) {
   const eve = new Newcomer(page);
   await page.goto("/");
   await eve.tap("Start planning");
   await eve.type(page.getByLabel("First name"), "Eve");
   await eve.tap("Next");
-  await eve.tap("Carry-on");
+  for (const bag of bags) await eve.tap(bag);
   await eve.tap("Next");
   await eve.nameTrip("Oslo");
   await eve.tap(page.getByRole("link", { name: /^Packing/ }));
@@ -19,6 +19,10 @@ async function packs(page: Page, things: string) {
   return eve;
 }
 
+/** What the strip says. It is also read aloud, with a word before it. */
+const notice = (page: Page, words: string) =>
+  page.getByText(words, { exact: true });
+
 test("a look at what was just packed leaves it packed", async ({ page }) => {
   const eve = await packs(page, "ski jacket");
   const jacket = page.getByRole("button", { name: /^Ski jacket/ });
@@ -27,7 +31,7 @@ test("a look at what was just packed leaves it packed", async ({ page }) => {
 
   // With one bag there is nothing to ask: a tap on the picture packs it there.
   await eve.tap(jacket);
-  await expect(page.getByText("Packed Ski jacket in Carry-on")).toBeVisible();
+  await expect(notice(page, "Packed Ski jacket in Carry-on")).toBeVisible();
   await eve.tap("Edit");
   const panel = page.getByRole("dialog", { name: "Edit item" });
   await expect(
@@ -80,6 +84,89 @@ test("what was forgotten is asked at the end, and one tap adds it", async ({
   }
   await page.reload();
   await expect(two).toBeVisible();
+  expect(eve.faults).toEqual([]);
+});
+
+/**
+ * The question about the first one opens over the second one. The second tap was
+ * lost on it and put the question away too.
+ */
+test("two things tapped in a hurry are asked about, and undone, together", async ({
+  page,
+}) => {
+  const eve = await packs(page, "snorkel, umbrella", ["Carry-on", "Backpack"]);
+  const both = page.getByRole("button", { name: /still to pack, no bag yet$/ });
+  await expect(both).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(eve.addPanel).toBeHidden();
+
+  await both.first().scrollIntoViewIfNeeded();
+  const spots = await both.evaluateAll((things) =>
+    things.map((thing) => {
+      const { x, y, width } = thing.getBoundingClientRect();
+      return { x: x + width / 2, y: y + 30 };
+    }),
+  );
+  // While it is new, a tap in the middle of the question is for what lies below.
+  const isInTheWay = page.evaluate(
+    () =>
+      new Promise<boolean>((tell) => {
+        const look = () => {
+          const asks = document.querySelector('[aria-label^="Which bag for"]');
+          const box = asks?.getBoundingClientRect();
+          if (!box || box.top < 0) return requestAnimationFrame(look);
+          const x = box.x + box.width / 2;
+          const hit = document.elementFromPoint(x, box.y + box.height / 2);
+          tell(!hit?.closest("main"));
+        };
+        look();
+      }),
+  );
+  for (const { x, y } of spots) await page.mouse.click(x, y);
+  expect(await isInTheWay).toBe(false);
+  const question = page.getByRole("dialog", { name: "Which bag for these 2?" });
+  await eve.tap(question.getByRole("button", { name: "Carry-on" }));
+  await expect(notice(page, "Packed 2 things in Carry-on")).toBeVisible();
+  await expect(both).toHaveCount(0);
+
+  await eve.tap("Undo");
+  await expect(notice(page, "Put back")).toBeVisible();
+  await expect(both).toHaveCount(2);
+  expect(eve.faults).toEqual([]);
+});
+
+test("a newer version lets Undo go first, then says so again", async ({
+  page,
+}) => {
+  const eve = await packs(page, "ski jacket");
+  const jacket = page.getByRole("button", { name: /^Ski jacket/ });
+  await expect(jacket).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(eve.addPanel).toBeHidden();
+
+  await page.evaluate(() => {
+    const ask = window.fetch;
+    const headers = { "X-App-Version": "newer" };
+    window.fetch = async (what, how) =>
+      what === "/sw.js" ? new Response(null, { headers }) : ask(what, how);
+    window.dispatchEvent(new Event("online"));
+  });
+  const newer = page.getByText("A newer version is ready");
+  await eve.tap(jacket);
+  await expect(notice(page, "Packed Ski jacket in Carry-on")).toBeVisible();
+  await expect(newer).toBeHidden();
+  // On an iPhone a tapped button doesn't get the focus. What it lies in does.
+  await page.evaluate(() =>
+    addEventListener("mousedown", (tap) => {
+      tap.preventDefault();
+      const spot = tap.target as HTMLElement;
+      spot.closest<HTMLElement>("[tabindex]")?.focus();
+    }),
+  );
+  await eve.tap("Undo");
+  await expect(notice(page, "Put back")).toBeVisible();
+  await expect(notice(page, "Put back")).toBeHidden();
+  await expect(newer).toBeVisible();
   expect(eve.faults).toEqual([]);
 });
 
@@ -145,6 +232,6 @@ test("a thing from far down the page can be carried to a bag", async ({
   if (!to) throw new Error("No bag in sight");
   await page.mouse.move(to.x + to.width / 2, to.y + 50, { steps: 8 });
   await page.mouse.up();
-  await expect(page.getByText("Packed Camera in Carry-on")).toBeVisible();
+  await expect(notice(page, "Packed Camera in Carry-on")).toBeVisible();
   expect(eve.faults).toEqual([]);
 });

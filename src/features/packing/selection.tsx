@@ -16,7 +16,8 @@ import {
 } from "react";
 import { checkConnection } from "@/components/connection";
 import { DragArea } from "@/components/kit/motion";
-import { useOnlyNotice } from "@/components/kit/toast";
+import { toast } from "@/components/kit/toast";
+import { currentToast, subscribeToasts } from "@/components/kit/toast-store";
 import {
   announceSaved,
   saved,
@@ -172,8 +173,8 @@ type Selection = {
   /** Inside a transition: shows changes until what they wait for is saved. */
   show: (changes: Changes) => void;
   /**
-   * Says something in the notice at the foot, and can offer to undo it, or to
-   * change the one thing it is about.
+   * Says something in the app's notice, and can offer to undo it, or to change
+   * the one thing it is about.
    */
   say: (text: string, undo?: () => Promise<unknown>, about?: string) => void;
   /** The thing whose panel is open, from wherever it was opened. */
@@ -192,11 +193,8 @@ export function usePacking(): Selection {
 
 /** Moving things into a bag ticks them, unless this was switched off. */
 const PLAN_ONLY = "move-without-packing";
-const NOTICE_MS = 7000;
 /** Time to walk back to where there is signal. */
 const WAITING_MS = 60_000;
-const NOTICE_BUTTON =
-  "min-h-10 shrink-0 cursor-pointer rounded-full bg-background/15 px-3.5 font-semibold hover:bg-background/25";
 /** A hold that never went anywhere is not a drop, even if a bag is under it. */
 const CARRIED_FAR = 24;
 const things = (count: number) =>
@@ -241,8 +239,8 @@ async function tried(save: () => Promise<unknown>): Promise<boolean> {
 
 /**
  * Holds which items are picked while several are moved or ticked at once,
- * and shows the bar of actions and the "done, undo?" notice. Wraps the
- * packing page.
+ * and shows the bar of actions. What was done is said in the app's notice,
+ * with its Undo. Wraps the packing page.
  */
 export function PackingSelection({
   spaceKey,
@@ -279,7 +277,6 @@ export function PackingSelection({
 }) {
   const [selecting, setSelecting] = useState(false);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const [notice, setNotice] = useState<Notice | null>(null);
   const [saving, startTransition] = useTransition();
   // A tick, a picked bag and a new name are kept on this phone and sent when
   // there is signal.
@@ -314,6 +311,42 @@ export function PackingSelection({
     );
   }, [items, worn, asItLay]);
   const [editing, edit] = useState<string | null>(null);
+  /** The bags she said, so that it is asked once and not for each alike thing. */
+  const said = useRef<SaidBags>(new Map());
+  /** What this page said last, for a second part of it to be added to. */
+  const last = useRef<{ id: number; notice: Notice } | null>(null);
+  const setNotice = useCallback((notice: Notice) => {
+    const { text, undo, about, isWaiting } = notice;
+    const id = toast(text, {
+      tone: isWaiting ? "problem" : undefined,
+      duration: isWaiting ? WAITING_MS : undefined,
+      more: about
+        ? {
+            label: "Edit",
+            onClick: () => {
+              said.current.clear();
+              edit(about);
+            },
+          }
+        : undefined,
+      action: undo && {
+        label: "Undo",
+        onClick: () => {
+          said.current.clear();
+          undo();
+        },
+      },
+    });
+    last.current = { id, notice };
+  }, []);
+  /** That, while it is still up and nothing else has been said since. */
+  const stillUp = useCallback(
+    () =>
+      last.current?.id === currentToast()?.id
+        ? last.current?.notice
+        : undefined,
+    [],
+  );
   /**
    * Takes something back. When that can't be saved, the notice says why and
    * still has its Undo: a deleted thing would be gone otherwise, for want of
@@ -333,17 +366,15 @@ export function PackingSelection({
         if (isBack) setNotice({ text: "Put back" });
       });
     },
-    [],
+    [setNotice],
   );
   const say = useCallback<Selection["say"]>(
     (text, undo, about) => {
       setNotice({ text, about, undo: undo && (() => undoIt(undo)) });
     },
-    [undoIt],
+    [undoIt, setNotice],
   );
   const [asking, setAsking] = useState<Asking | null>(null);
-  /** The bags she said, so that it is asked once and not for each alike thing. */
-  const said = useRef<SaidBags>(new Map());
   const pressed = useRef({ x: 0, y: 0 });
   const tapped = useRef<Element | null>(null);
   const carried = useRef(0);
@@ -356,14 +387,6 @@ export function PackingSelection({
     const { seen } = taps.changed(pressed.current);
     requestAnimationFrame(() => requestAnimationFrame(seen));
   }, [taps]);
-
-  useOnlyNotice(notice, () => setNotice(null));
-  useEffect(() => {
-    if (!notice) return;
-    const stays = notice.isWaiting ? WAITING_MS : NOTICE_MS;
-    const hide = setTimeout(() => setNotice(null), stays);
-    return () => clearTimeout(hide);
-  }, [notice]);
 
   const stop = useCallback(() => {
     setSelecting(false);
@@ -415,7 +438,7 @@ export function PackingSelection({
         });
       });
     },
-    [spaceKey, leg, showChanges, undoIt],
+    [spaceKey, leg, showChanges, undoIt, setNotice],
   );
   /**
    * Ticks things, or unticks them, then offers to undo it. Undo takes back what
@@ -438,29 +461,24 @@ export function PackingSelection({
         return now && items.length > 0 ? { ...now, items } : null;
       });
       changed();
-      setNotice((now) => {
-        const before = isNextPart ? now?.ticked : undefined;
-        const all = [...new Set([...(before?.ids ?? []), ...ids])];
-        const back = [
-          ...(before?.putBack ?? []),
-          ...(putBack ? [putBack] : []),
-        ];
-        const at = !before || before.into === into ? into : undefined;
-        return {
-          text: before
-            ? `Packed ${things(all.length)}${at ? ` in ${at}` : ""}`
-            : text,
-          about: before ? undefined : onlyOne(some),
-          ticked: { ids: all, putBack: back, into: at },
-          undo: () => {
-            if (all.length > 0) keepTick(all, !packed, leg);
-            for (const put of back) put();
-            setNotice({ text: "Put back" });
-          },
-        };
+      const before = isNextPart ? stillUp()?.ticked : undefined;
+      const all = [...new Set([...(before?.ids ?? []), ...ids])];
+      const back = [...(before?.putBack ?? []), ...(putBack ? [putBack] : [])];
+      const at = !before || before.into === into ? into : undefined;
+      setNotice({
+        text: before
+          ? `Packed ${things(all.length)}${at ? ` in ${at}` : ""}`
+          : text,
+        about: before ? undefined : onlyOne(some),
+        ticked: { ids: all, putBack: back, into: at },
+        undo: () => {
+          if (all.length > 0) keepTick(all, !packed, leg);
+          for (const put of back) put();
+          setNotice({ text: "Put back" });
+        },
       });
     },
-    [keepTick, leg, changed, rest],
+    [keepTick, leg, changed, rest, setNotice, stillUp],
   );
   /**
    * The tick and the bag are both kept on this phone, so this needs no signal.
@@ -549,14 +567,25 @@ export function PackingSelection({
         showChanges(new Map(some.map(({ id }) => [id, change])));
         if (await tried(save)) return;
         const why = (await checkConnection()) ? "try again" : "no signal";
-        setNotice((now) =>
-          now && (now.text === text || now.ticked)
-            ? { ...now, text: `Packed, but not in ${bag}: ${why}` }
-            : now,
-        );
+        const now = stillUp();
+        if (now && (now.text === text || now.ticked)) {
+          setNotice({ ...now, text: `Packed, but not in ${bag}: ${why}` });
+        }
       });
     },
-    [items, bags, more, spaceKey, tripId, leg, place, tickThese, showChanges],
+    [
+      items,
+      bags,
+      more,
+      spaceKey,
+      tripId,
+      leg,
+      place,
+      tickThese,
+      showChanges,
+      setNotice,
+      stillUp,
+    ],
   );
   const move = useCallback<Selection["move"]>(
     (ids, to, packed) => moveThese(ids, to, packed),
@@ -676,6 +705,11 @@ export function PackingSelection({
     isDrop.current = false;
   }
 
+  const isTold = useSyncExternalStore(
+    subscribeToasts,
+    () => currentToast() !== null,
+    () => false,
+  );
   const selection = useMemo(
     () => ({
       spaceKey,
@@ -770,53 +804,13 @@ export function PackingSelection({
           }}
         >
           {children}
-          {/* At the head on a phone: at the foot its Undo would come up under
-              the thumb that goes on packing, in a list as much as where the
-              bags are. Adding to the list, the line typed in is at the head.
-              Beside the bags the names of the groups are at the head, and at the
-              foot nothing can be tapped, until it asks what is forgotten. */}
+          {/* Out of the way of what can be tapped at the foot. What was done is
+              said in the app's own notice: see `kit/toast`. */}
           <div className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex flex-col items-center px-4 max-lg:group-has-data-[foot=count]/tray:top-[calc(var(--frame-top)+0.625rem)] max-lg:group-has-data-[foot=count]/tray:bottom-auto max-lg:group-has-data-[foot=adding]/tray:bottom-[calc(var(--frame-bottom)+5rem)] max-lg:group-has-data-[foot=picking]/tray:bottom-[calc(var(--frame-bottom)+0.75rem)] max-lg:group-has-data-[foot=hem]/tray:bottom-[calc(var(--frame-bottom)+0.25rem)] group-has-data-[foot=shelf]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=shelf]/tray:bottom-auto group-has-data-[foot=typing]/tray:top-[calc(var(--frame-top)+0.625rem)] group-has-data-[foot=typing]/tray:bottom-auto">
             <div className="flex max-w-full flex-col items-center gap-2 group-data-carrying/tray:invisible">
-              {saving && !notice && (
+              {saving && !isTold && (
                 <output className="rounded-full bg-foreground px-4 py-2.5 text-sm font-medium text-background shadow-lg transition-opacity delay-500 starting:opacity-0">
                   Saving…
-                </output>
-              )}
-              {notice && (
-                <output
-                  className={`pointer-events-auto flex max-w-[min(28rem,100%)] items-center gap-1.5 rounded-3xl bg-foreground py-1.5 pl-4 text-sm font-medium text-background shadow-lg ${notice.undo ? "pr-1.5" : "pr-4"}`}
-                >
-                  {/* All that was made of a dictated line is worth reading. */}
-                  <span className="mr-1.5 line-clamp-4 min-w-0 py-1.5 leading-5 wrap-anywhere">
-                    {notice.text}
-                  </span>
-                  {notice.about && (
-                    <button
-                      type="button"
-                      className={NOTICE_BUTTON}
-                      onClick={() => {
-                        said.current.clear();
-                        edit(notice.about ?? null);
-                        setNotice(null);
-                      }}
-                    >
-                      Edit
-                    </button>
-                  )}
-                  {notice.undo && (
-                    <button
-                      type="button"
-                      className={NOTICE_BUTTON}
-                      onClick={() => {
-                        const { undo } = notice;
-                        said.current.clear();
-                        setNotice(null);
-                        undo?.();
-                      }}
-                    >
-                      Undo
-                    </button>
-                  )}
                 </output>
               )}
               {selecting && <SelectionBar />}
