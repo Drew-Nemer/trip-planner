@@ -371,3 +371,30 @@ test("a tapped bag shows what is in it, above what is left", async ({
   await expect(carryOn).toBeVisible();
   expect(eve.faults).toEqual([]);
 });
+
+test("packing into a tapped bag leaves the page where it is", async ({
+  page,
+}) => {
+  const eve = await packs(page, MANY);
+  const jeans = page.getByRole("button", { name: /^Jeans, still to pack/ });
+  await expect(jeans).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(eve.addPanel).toBeHidden();
+  await eve.tap(page.getByRole("button", { name: /^Carry-on/ }).first());
+  await expect(page).toHaveURL(/tray=/);
+
+  // A little further down, as a finger does, with things still in sight.
+  await page.evaluate(() => window.scrollTo(0, 120));
+  const saved = page.waitForResponse(
+    (answer) => answer.request().method() === "POST" && answer.ok(),
+  );
+  await jeans.click();
+  const there = await page.evaluate(() => window.scrollY);
+  expect(there).toBeGreaterThan(0);
+  await expect(notice(page, "Packed Jeans in Carry-on")).toBeVisible();
+  // The page is drawn anew with the answer to what was saved.
+  await (await saved).finished();
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.scrollY)).toBe(there);
+  expect(eve.faults).toEqual([]);
+});

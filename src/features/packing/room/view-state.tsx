@@ -14,6 +14,7 @@ import {
   useTransition,
 } from "react";
 import { isConnected } from "@/components/connection";
+import { useStaysPut } from "@/components/use-stays-put";
 import type { Scene } from "@/features/pictures/scenery";
 import { inAddress, type RoomState, roomQuery } from "./state";
 
@@ -66,6 +67,7 @@ export function RoomView({
   const pathname = usePathname();
   const search = useSearchParams();
   const takenOver = useTakenOver();
+  useStaysPut();
   const state = useMemo(
     () => (takenOver ? inAddress(served, search) : served),
     [takenOver, served, search],
