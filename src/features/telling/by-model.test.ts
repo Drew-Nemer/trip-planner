@@ -368,6 +368,131 @@ describe("a coach of which only the arrival is said", () => {
   });
 });
 
+describe("an arrival that the model makes something else of", () => {
+  const FRIDAY = "2027-03-05";
+  const plan = (what: string, over: object = {}) => ({
+    do: "plan",
+    what,
+    day: FRIDAY,
+    ...over,
+  });
+  const LANDS = "Flight, Fri, Mar 5, Afternoon (Arrives at 1:05 PM)";
+  const TAXI = "Taxi, Fri, Mar 5, 1:30 PM";
+
+  it("is still to come, and no news that they are there", async () => {
+    for (const [said, what, row] of [
+      ["We land at 1:05 PM on Friday", "", LANDS],
+      ["Our flight lands at 1:05 PM on Friday", "Flight", LANDS],
+      ["Friday at 1:05 PM we land", "", LANDS],
+      ["We land Friday at 1:05 in the afternoon", "Land", LANDS],
+      [
+        "The bus rolls in at 1:05 PM on Friday",
+        "",
+        "Bus, Fri, Mar 5, Afternoon (Arrives at 1:05 PM)",
+      ],
+    ]) {
+      for (const over of [{}, { day: FRIDAY, startsAt: "13:05" }]) {
+        const read = { do: "arrived", what, ...over };
+        expect(await rowsFor(said, item(said, read)), said).toEqual([row]);
+      }
+    }
+  });
+
+  it("stays news where they say that they are there", async () => {
+    for (const said of ["we're here", "we're landing now", "we landed at 11"]) {
+      const read = { do: "arrived", what: "" };
+      expect(await rowsFor(said, item(said, read)), said).toEqual([
+        "? Nothing on your plan is due about now.",
+      ]);
+    }
+  });
+
+  it("is called after the ride, and never leaves at that hour", async () => {
+    const said = "We land at 1:05 PM on Friday";
+    for (const what of ["Land", "Landing", "Arrive at airport", "Plane"]) {
+      for (const over of [{ startsAt: "13:05" }, { endsAt: "13:05" }, {}]) {
+        const row = await rowsFor(said, item(said, plan(what, over)));
+        expect(row, what).toEqual([LANDS]);
+      }
+    }
+    const home = "Coach gets home Friday at 1:05 PM";
+    const [row] = await rowsFor(
+      home,
+      item(home, plan("Travel home", { startsAt: "13:05" })),
+    );
+    expect(row).toContain("Travel home, Fri, Mar 5, Afternoon (Arrives at");
+  });
+
+  it("is not lost beside the ride that is told after it", async () => {
+    const first = "Friday we land at 1:05 PM";
+    const second = "take the taxi at 1:30";
+    const said = `${first} and ${second}`;
+    const taxi = plan("Taxi", { startsAt: "13:30" });
+    const noted = plan("Taxi", { startsAt: "13:30", note: "Land at 1:05 PM" });
+    for (const items of [
+      [item(second, taxi)],
+      [item(first), item(second, taxi)],
+      [item(first, plan("Arrival")), item(second, taxi)],
+      [item(first, { do: "arrived", what: "" }), item(second, taxi)],
+      [item(said, taxi)],
+      [item(said, noted)],
+      [item(said, plan("Flight", { endsAt: "13:05" }), taxi)],
+    ]) {
+      expect(await rowsFor(said, ...items)).toEqual([LANDS, TAXI]);
+    }
+  });
+
+  it("takes the half of the day from what comes after it", async () => {
+    expect(
+      await rowsFor(
+        "Friday we land at 1:05 and take the taxi at 1:30",
+        item("take the taxi at 1:30", plan("Taxi", { startsAt: "13:30" })),
+      ),
+    ).toEqual([LANDS, TAXI]);
+  });
+
+  it("is there once, and only where it is theirs", async () => {
+    const taxi = item("the taxi at 1:30", plan("Taxi", { startsAt: "13:30" }));
+    const flight = item("Friday we land at 1:05 PM", plan("Flight"));
+    expect(
+      await rowsFor(
+        "Friday we land at noon, no wait, 1:05 PM and take the taxi at 1:30",
+        item("Friday we land at 1:05 PM", plan("Flight", { endsAt: "13:05" })),
+        taxi,
+      ),
+    ).toEqual([LANDS, TAXI]);
+    expect(
+      await rowsFor(
+        "Friday we land at 1:05 PM then the taxi at 1:30",
+        flight,
+        taxi,
+      ),
+    ).toEqual([LANDS, TAXI]);
+    const june =
+      "June's flight lands at 1:05 PM Friday and the taxi is at 1:30";
+    const rows = await rowsFor(june, taxi);
+    expect(rows.join()).not.toContain("Arrives");
+    const once = "Once we land at 1:05 PM Friday take the taxi at 1:30 PM";
+    expect(
+      await rowsFor(once, item(once, plan("Taxi", { startsAt: "13:30" }))),
+    ).toHaveLength(1);
+  });
+
+  it("is when they are there for the coach, and not when it gets in", async () => {
+    const said = "We arrive at 9:30 AM on Friday for the coach";
+    for (const [what, over] of [
+      ["Coach", { note: "Arrives at 9:30 AM" }],
+      ["Coach to", { note: "Arrives at 9:30 AM" }],
+      ["Coach", { endsAt: "09:30" }],
+      ["Coach", { startsAt: "09:30" }],
+    ] as const) {
+      expect(await rowsFor(said, item(said, plan(what, over)))).toEqual([
+        "Coach, Fri, Mar 5, 9:30 AM",
+      ]);
+    }
+  });
+});
+
 describe("asking a model", () => {
   it("goes only to who keeps and learns nothing, is paid for already, and gets no more than it needs", async () => {
     const model = answering({ items: [] });

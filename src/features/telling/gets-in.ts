@@ -27,13 +27,14 @@ const AN_HOUR = new RegExp(`\\b(?:${AT}(${HOUR})|(${EXACT}))(?![\\d:])`, "i");
 const BARE_HOUR = /^\s+(?:\w+day\s+)?(\d{1,2})(?![\d:])/i;
 const RIDE =
   "(?:coach|bus|train|shuttle|ferry|boat|flight|plane|tram|taxi|cab)";
-/** Not "get in the taxi" or "get back on the bus": they set off then. */
+/** Not "get in the taxi", "get back on the bus" or "at the docks". */
 const GETS_IN = new RegExp(
   "\\b(?:arriv(?:es?|ing|al)|" +
     "(?:gets?|getting)(?: us| me)? (?:in(?:to)?(?! (?:the|an?|our|my)\\b)|back(?! (?:on|in(?:to)?) (?:the|an?|our|my)\\b)|home)|" +
     `gets(?: us| me)? (?:there|to(?! (?:the|our|my) ${RIDE}\\b))|` +
-    "(?:pulls?|pulling) in(?:to)?|due (?:in(?:to)?|back)|touch(?:es|ing)? down|" +
-    "lands?|landing|reach(?:es|ing))\\b",
+    "(?:pulls?|pulling|rolls?|rolling) in(?:to)?|due (?:in(?:to)?|back)|" +
+    "touch(?:es|ing)? down|lands?|landing|reach(?:es|ing)?|" +
+    "(?<!\\bthe )docks|(?<=\\bwe )dock)\\b",
   "i",
 );
 const SETS_OFF = /\b(?:leav(?:es?|ing)|depart\w*|sets? off|sets? out)\b/i;
@@ -45,10 +46,16 @@ const NOT_THE_JOURNEY = [
   /\b(?:on|upon|from|for)\s+(?:(?:the|our|my|your|their)\s+)?arrival/i,
   /\b(?:(?:arriv\w*|pulls? in)\s+(?:at|to)|gets to|pulls? into)\s+(?:(?:the|our|my)\s+)?(?:\w+\s+)?(?:station|stop|terminal|airport|gate|dock|pier)\b/i,
   new RegExp(
-    `\\b(?:for|to (?:catch|take|get|make|meet))\\s+(?:the|our|my|an?|that)\\s+(?:\\w+\\s+)?${RIDE}\\b`,
+    `\\b(?:for|to (?:catch|take|get|make|meet))\\s+(?:the|our|my|an?|that)\\s+(?:\\w+\\s+)?(${RIDE})\\b`,
     "i",
   ),
 ];
+const [, , FOR_A_RIDE] = NOT_THE_JOURNEY;
+/** "Friday at 6:10 the coach gets in": the hour can come first. */
+const HOUR_FIRST = new RegExp(
+  `^(?:(?:on\\s+)?\\w+day,?\\s+)?(?:${AT})?(${HOUR}),?\\s+(?:(?:the|our|my|we|it)\\s+)?(?:${RIDE}\\s+)?$`,
+  "i",
+);
 /** "Drive around until 4" ends then, and gets nowhere. */
 const GOES_ON = /\b(?:until|till?)\b/i;
 
@@ -57,7 +64,7 @@ const ARRIVAL_IN_NAME =
   /(?<!\b(?:on|upon|after|before|from|for|at|the|our))\s+(?:to\s+)?arrivals?$/i;
 /** "Lands Saturday at 6:10 PM", at the start of a note. */
 const IN_NOTE = new RegExp(
-  `^(?:arriv(?:es?|ing|al)|lands|gets (?:in|back|there)|pulls in|due (?:in|back)|touches down)(?:\\s+(?:on\\s+)?\\w+day)?\\s+(?:${AT})?(${HOUR})(?![\\d:])[.,;]?\\s*`,
+  `^(?:arriv(?:es?|ing|al)|lands|gets (?:in|back|there)|pulls in|rolls in|docks|due (?:in|back)|touches down)(?:\\s+(?:on\\s+)?\\w+day)?\\s+(?:${AT})?(${HOUR})(?![\\d:])[.,;]?\\s*`,
   "i",
 );
 
@@ -65,47 +72,83 @@ const isClock = (at: string | null) =>
   at !== null && /^([01]\d|2[0-3]):[0-5]\d$/.test(at);
 
 /** Asked the way a new plan is, so that a "coach" is one too. */
-const isJourney = (what: string) =>
+export const isJourney = (what: string) =>
   shorten(what, guessActivityCategory(what), null).category === "travel";
 
-/** The hour that was said for getting in, as it was said. */
-function saidToGetIn(said: string): string | null {
+const HALF_OF_DAY = /\bin the (?:morning|afternoon|evening)\b/i;
+
+/** What is said to get in, and the hour of it, where that is what is told. */
+export function arrivalIn(said: string) {
   if (NOT_THE_JOURNEY.some((other) => other.test(said))) return null;
   const found = said.match(GETS_IN);
   if (found?.index === undefined) return null;
   const before = said.slice(0, found.index);
-  // "Leaves at 2, arrives at 6:10": both are known, and not mixed up.
-  if (ONCE_THERE.test(before) || AN_HOUR.test(before)) return null;
+  if (ONCE_THERE.test(before)) return null;
   const [after] = said.slice(found.index + found[0].length).split(SETS_OFF);
   const [, atHour, exact] = after.match(AN_HOUR) ?? [];
-  return atHour ?? exact ?? after.match(BARE_HOUR)?.[1] ?? null;
+  const later = atHour ?? exact ?? after.match(BARE_HOUR)?.[1] ?? null;
+  const [, first = null] = before.match(HOUR_FIRST) ?? [];
+  // "Leaves at 2, arrives at 6:10": both are known, and not mixed up.
+  if (!first && AN_HOUR.test(before)) return null;
+  const hour = first ?? later;
+  const [half] = said.match(HALF_OF_DAY) ?? [];
+  // "11:25 in the morning".
+  if (hour && half && /\d$/.test(hour)) {
+    return { before, hour: `${hour} ${/morn/i.test(half) ? "am" : "pm"}` };
+  }
+  return { before, hour };
 }
 
 /** The same hour of either half of the day is the same: she may not say. */
-function onTheClock(hour: string): string {
+export function onTheClock(hour: string): string {
   const [, hours, minutes = "0"] = hour.match(/^(\d+)(?::(\d+))?/) ?? [];
   // Noon and midnight have no number.
   return hours ? `${Number(hours) % 12}:${Number(minutes)}` : "0:0";
 }
 
 /** "5:15 pm" as the app writes it, or null where the half isn't said. */
-function inFull(hour: string): string | null {
+export function inFull(hour: string): string | null {
   const [, hours, minutes = "00", half] =
     hour.match(/^(\d+)(?::(\d+))?\s?([ap])/i) ?? [];
   return half ? `${hours}:${minutes} ${half.toUpperCase()}M` : null;
 }
 
 /** What says that it gets in, taken out: the hour beside it says it too. */
-export const withoutGettingIn = (said: string) => said.replace(GETS_IN, " ");
+export const withoutGettingIn = (said: string) =>
+  said
+    .replace(GETS_IN, " ")
+    .replace(/\b(?:is |are )?supposed to\b/i, " ")
+    .replace(/\bplane\b/i, "flight");
 
-const LANDS = /\b(?:land(?:s|ing)?|touch(?:es|ing)? down)\b/i;
+export const LANDS = /\b(?:land(?:s|ing)?|touch(?:es|ing)? down)\b/i;
 /** Whether what was said is of this one: a shuttle waits for the coach. */
-function isOfThis(what: string, said: string): boolean {
+export function isOfThis(what: string, said: string): boolean {
   const at = said.search(LANDS);
   // "We land at 3, then a taxi" is of a flight, and "the ferry lands" isn't.
   const first =
     at < 0 ? travelModeIn(said) : (travelModeIn(said.slice(0, at)) ?? "plane");
-  return !first || first === travelModeIn(what);
+  const own = travelModeIn(what);
+  // "Travel home" names no way of travelling: it is the one that was told.
+  return !first || !own || first === own;
+}
+
+/** "9:30 AM" as a model writes an hour, "09:30". */
+function onADay(hour: string): string | null {
+  const [, hours, minutes = "00", half] =
+    hour.match(/^(\d+)(?::(\d+))?\s?([ap])m?/i) ?? [];
+  if (!half) return null;
+  const past = (Number(hours) % 12) + (/p/i.test(half) ? 12 : 0);
+  return `${String(past).padStart(2, "0")}:${minutes}`;
+}
+
+/**
+ * "We arrive at 9:30 for the coach" is when they are there to get on it. Taken
+ * for when the coach gets in, they would come hours too late.
+ */
+function isThereFor(what: string, said: string): boolean {
+  const [, ride] = said.match(FOR_A_RIDE) ?? [];
+  const own = travelModeIn(what);
+  return Boolean(ride) && own !== null && travelModeIn(ride) === own;
 }
 
 /** What an AI read of a journey, with when it gets in where that belongs. */
@@ -117,16 +160,22 @@ export function withItsArrival<R extends Read>(read: R, said: string): R {
   const starts = isClock(read.startsAt) ? read.startsAt : null;
   const ends = isClock(read.endsAt) ? read.endsAt : null;
   if (starts && ends && starts !== ends) return { ...read, what };
-  const theirs = isOfThis(what, said) ? saidToGetIn(plainTimes(said)) : null;
+  const [inNote, hourInNote] = read.note?.match(IN_NOTE) ?? [];
+  const rest = read.note?.slice(inNote?.length ?? 0) ?? "";
+  if (!starts && isThereFor(what, said)) {
+    const at = ends ?? (hourInNote ? onADay(hourInNote) : null);
+    if (at)
+      return { ...read, what, startsAt: at, endsAt: null, note: rest || null };
+  }
+  const told = isOfThis(what, said) ? arrivalIn(plainTimes(said)) : null;
+  const theirs = told?.hour ?? null;
   if (starts && !isNamedSo) {
     if (!theirs || onTheClock(theirs) !== onTheClock(starts)) return read;
   }
   if (!starts && GOES_ON.test(said)) return { ...read, what };
-  const [inNote, hourInNote] = read.note?.match(IN_NOTE) ?? [];
   const at = starts ?? ends;
   const hour = at ? formatTime(at) : (hourInNote ?? (theirs && inFull(theirs)));
   if (!hour) return { ...read, what };
-  const rest = read.note?.slice(inNote?.length ?? 0) ?? "";
   const note = notesOf([`Arrives at ${hour}`, rest]);
   return { ...read, what, startsAt: null, endsAt: null, note };
 }
