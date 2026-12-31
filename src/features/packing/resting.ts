@@ -7,10 +7,16 @@ export type Resting = ReadonlyMap<string, Place>;
 export const NONE: Resting = new Map();
 
 /**
- * How long after the last touch the list puts itself in order. Long enough to
- * tick the next thing where she sees it.
+ * How long after the last touch the list puts itself in order. Longer than
+ * the pause between two taps of somebody who reads on.
  */
-export const RESTS_MS = 1500;
+export const RESTS_MS = 2500;
+
+/**
+ * How long after that a tap may still be meant for what lay there before: the
+ * finger was on its way when everything moved.
+ */
+export const MOVED_MS = 500;
 
 /** These were just ticked. What rests already keeps the place it had first. */
 export function withResting(now: Resting, some: PackingItem[]): Resting {

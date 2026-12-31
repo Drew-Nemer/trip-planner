@@ -222,6 +222,9 @@ function besideOf(tapped: Element | null): Asking["beside"] {
   };
 }
 
+/** What lies elsewhere once a list has put itself in order. */
+const MOVES = "[data-thing], label:has([type=checkbox])";
+
 /** Runs a save that nothing hangs on, and only answers whether it worked. */
 async function tried(save: () => Promise<unknown>): Promise<boolean> {
   try {
@@ -294,7 +297,7 @@ export function PackingSelection({
   // A move shows at once and is saved behind it. If saving fails, the things
   // go back to where they were.
   const [items, showChanges] = useOptimistic(kept, withChanges);
-  const { asItLay, rest, touched } = useResting();
+  const { asItLay, rest, touched, justMoved } = useResting();
   const wearing = useMemo(() => {
     const those = new Set(worn);
     return new Set(
@@ -733,6 +736,8 @@ export function PackingSelection({
             again.current = taps.isAgain(pressed.current);
             if (event.target instanceof Element) {
               tapped.current = event.target;
+              if (event.target.closest(MOVES) && justMoved())
+                again.current = true;
               // The empty place of what just went in closes all the same.
               if (!event.target.closest("[data-gap]")) touched();
             }
