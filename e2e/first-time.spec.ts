@@ -216,6 +216,8 @@ test("a day on a phone starts with its first plans and slides to the last", asyn
   const row = page.getByRole("region", { name: `${secondWeekday}’s plans` });
   const plans = row.getByRole("listitem");
   await expect(plans).toHaveCount(4);
+  // The row is drawn before the page wakes up, and can't be slid until then.
+  await expect(row.locator("[data-slides]")).toBeVisible();
   /** Which of them can be seen from one side to the other. */
   const seen = async () => {
     const card = await row.boundingBox();

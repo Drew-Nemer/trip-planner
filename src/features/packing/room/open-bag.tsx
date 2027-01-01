@@ -5,8 +5,6 @@ import {
   type CSSProperties,
   type PointerEvent,
   type ReactNode,
-  useEffect,
-  useEffectEvent,
   useRef,
   useState,
 } from "react";
@@ -60,7 +58,9 @@ import { isPiled, pileNamed, pileOf, pilesOf } from "./piles";
 import styles from "./room.module.css";
 import { RoomPicture } from "./room-picture";
 import { StandingBag } from "./standing-bag";
+import { ALL_BAGS } from "./state";
 import { Finds, TypeIn } from "./type-in";
+import { useEscape } from "./use-escape";
 import { useTap } from "./use-tap";
 import { isAimed, type Typing } from "./use-typing";
 import { useRoom } from "./view-state";
@@ -103,6 +103,7 @@ export function OpenBag({
   const {
     items: everything,
     asItLay,
+    changed,
     wearing,
     bags,
     leg,
@@ -191,7 +192,11 @@ export function OpenBag({
       : items
           .filter((item) => waitsFor(bag, [lay(item)], bags).length > 0)
           .filter((item) => !pile || pile.kinds.includes(pileOf(item)))
-          .sort(byWhatItIs);
+          // What is ticked already only needs a bag, so it comes last.
+          .sort(
+            (a, b) =>
+              Number(lay(a).packed) - Number(lay(b).packed) || byWhatItIs(a, b),
+          );
   const loose = looseOf((item) => item);
   // One that is ticked already is no more to pack. It only has no bag.
   const toPack = loose.filter((item) => !item.packed);
@@ -221,6 +226,8 @@ export function OpenBag({
         "max-lg:w-17!",
         LONG_WORD.test(item.name) &&
           "tracking-tight hyphens-auto max-lg:text-[11px]!",
+        // As on the page of all bags: packed, and only its bag is open.
+        item.packed && "line-through *:first:opacity-40",
       )}
     >
       <Drawn item={item} />
@@ -252,6 +259,7 @@ export function OpenBag({
           }
         >
           {shelfFace(item, goesIn)}
+          {item.packed && <span className="sr-only">packed, no bag yet</span>}
           {leftBehind.has(item.id) && (
             <span className="block max-w-17 text-center text-[11px] leading-3.5 text-muted-foreground lg:max-w-none">
               Left at home?
@@ -311,7 +319,14 @@ export function OpenBag({
     setLookId(null);
     if (pile) go({ pile: null });
   };
-  const close = () => around && go({ bag: around.id });
+  // Back to where it was opened: the bag it lies in, or the tray of that one.
+  const close = () =>
+    around &&
+    go(
+      state.tray === around.id
+        ? { bag: ALL_BAGS, tray: around.id }
+        : { bag: around.id },
+    );
   const pull = useSwipeDown(around && close);
   useEscape(pile || look ? showAll : around && close);
   const [ghost, endGhost] = useFirstTime("slide-to-pack", waits.length > 0);
@@ -458,7 +473,10 @@ export function OpenBag({
               floors={floors}
               organizers={inFront.length}
               marks={marks}
-              onOpen={(pile) => go({ pile }, { push: true })}
+              onOpen={(pile) => {
+                changed();
+                go({ pile }, { push: true });
+              }}
             />
           ) : (
             <Spread
@@ -641,25 +659,6 @@ function Behind({ bag }: { bag: BagOnTrip }) {
 
 /** How far a finger goes down to put the small bag away. */
 const SWIPED = 60;
-
-/** Escape leaves what is open here, once nothing lies over the page. */
-function useEscape(onEscape: (() => void) | null) {
-  const leave = useEffectEvent(() => onEscape?.());
-  useEffect(() => {
-    // Heard first: a menu that this closes is gone by the time others hear it.
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing) return;
-      const isTyping =
-        event.target instanceof Element && event.target.closest("input");
-      if (!isTyping && !document.querySelector(OVER_THE_PAGE)) leave();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
-}
-/** A panel, a menu, or a thing in the hand: Escape is for those. */
-const OVER_THE_PAGE =
-  "dialog[open], [data-radix-popper-content-wrapper], [data-carrying]";
 
 /** A swipe down that starts on none of the things. */
 function useSwipeDown(onSwipe: (() => void) | null) {

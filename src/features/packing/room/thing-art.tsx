@@ -150,5 +150,7 @@ export function artFor(
   const usual = objectOf(item.category);
   if (usual) return drawObject(usual);
 
-  return iconOf(iconFor(what, PACKING_CATEGORIES[item.category].icon));
+  // Gear is anything from an ice scraper to a tent, and no backpack.
+  const kind = item.category === "gear" ? "other" : item.category;
+  return iconOf(iconFor(what, PACKING_CATEGORIES[kind].icon));
 }

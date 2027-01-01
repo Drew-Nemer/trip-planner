@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
+import { insertOnce } from "@/features/itinerary/insert-plan";
 import type { TravelMode } from "@/lib/database.types";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { id } from "@/lib/forms";
@@ -38,6 +39,8 @@ export async function setTripTravelMode(
 export async function addWayBack(
   spaceKey: string,
   planId: string,
+  /** The id it gets, made on the phone: see `sendOnce`. */
+  as?: string,
 ): Promise<string | null> {
   const client = db(spaceKey);
   const { trip_id, space_id } = unwrapRow(
@@ -51,24 +54,23 @@ export async function addWayBack(
   const plan = ground.plans.find((each) => each.id === planId);
   const back = plan && wayBack(plan, ground, known);
   if (!plan || !back) return null;
-  const [added] = unwrap(
-    await client
-      .from("activities")
-      .insert({
-        title: wayBackTitle(plan, back.to).slice(0, 120),
-        category: "travel",
-        status: "planned",
-        day: plan.day,
-        place_at: rightAfter(plan),
-        goes_to: back.to.kind,
-        travel_mode: plan.travel_mode && !departsBy(plan) ? back.mode : null,
-        goers: plan.goers,
-        trip_id,
-        space_id,
-      })
-      .select("id"),
+  const added = await insertOnce(
+    spaceKey,
+    {
+      title: wayBackTitle(plan, back.to).slice(0, 120),
+      category: "travel",
+      status: "planned",
+      day: plan.day,
+      place_at: rightAfter(plan),
+      goes_to: back.to.kind,
+      travel_mode: plan.travel_mode && !departsBy(plan) ? back.mode : null,
+      goers: plan.goers,
+      trip_id,
+      space_id,
+    },
+    id.optional().parse(as) ?? null,
   );
   after(() => locateTrip(spaceKey, trip_id));
   refresh();
-  return added.id;
+  return added;
 }

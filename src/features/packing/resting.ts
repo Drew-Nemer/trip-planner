@@ -14,6 +14,12 @@ export const NONE: Resting = new Map();
 export const RESTS_MS = 5000;
 
 /**
+ * How long a shelf with nothing left to tap stays bare, though there is more
+ * to pack: long enough to see the last thing go in.
+ */
+export const BARE_MS = 800;
+
+/**
  * How long after that a tap may still be meant for what lay there before: the
  * finger was on its way when everything moved.
  */

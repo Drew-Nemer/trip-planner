@@ -7,7 +7,7 @@ import { readScene } from "@/features/pictures/scene-names";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { getTrip } from "@/features/trips/queries";
 import type { Stop } from "@/lib/database.types";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { addOnce, db, unwrap } from "@/lib/db";
 import {
   day,
   deletedMeanwhile,
@@ -16,10 +16,12 @@ import {
   parseForm,
   text,
 } from "@/lib/forms";
+import type { PutBack } from "@/lib/stays";
 
 const stop = z.object({ place: text(120), arrive_on: day });
 
 type Dates = { start_date: string; end_date: string };
+type Fields = z.infer<typeof stop>;
 
 /** What a stop changed, for taking it back. */
 export type StopSaved =
@@ -27,8 +29,8 @@ export type StopSaved =
       ok: true;
       /** The trip's days, when the stop made the trip longer. */
       longer: { was: Dates; is: Dates } | null;
-      /** The stop, and what it was before. Null when it is new. */
-      stop: { id: string; was: { place: string; arrive_on: string } | null };
+      /** The stop, what it was before and what it is now. New, it was null. */
+      stop: { id: string; was: Fields | null; is?: Fields };
     }
   | Failure;
 
@@ -55,12 +57,16 @@ export async function addStop(
   const parsed = parseForm(stop, formData);
   if ("failure" in parsed) return parsed.failure;
   const trip = await getTrip(spaceKey, tripId);
-  const added = unwrapRow(
-    await db(spaceKey)
-      .from("stops")
-      .insert({ ...parsed.data, trip_id: trip.id, space_id: trip.space_id })
-      .select("id")
-      .single(),
+  const row = { ...parsed.data, trip_id: trip.id };
+  const stops = () => db(spaceKey).from("stops");
+  const added = await addOnce(
+    parsed.as,
+    (id) => stops().insert({ ...row, id, space_id: trip.space_id }),
+    (id) =>
+      stops()
+        .select("id")
+        .match({ ...row, id })
+        .maybeSingle(),
   );
   const longer = await stretchTrip(spaceKey, trip.id, parsed.data.arrive_on);
   // Plans are looked up by name in their stop's town, so a new stop moves them.
@@ -85,15 +91,15 @@ export async function updateStop(
   );
   if (!was) return deletedMeanwhile("stop");
   const { trip_id, ...before } = was;
+  const is = { ...before, ...parsed.changes };
   const changed: StopSaved = {
     ok: true,
     longer: null,
-    stop: { id: stopId, was: before },
+    stop: { id: stopId, was: before, is },
   };
   if (!parsed.changes) return changed;
   unwrap(await client.from("stops").update(parsed.changes).eq("id", stopId));
-  const { arrive_on } = { ...before, ...parsed.changes };
-  changed.longer = await stretchTrip(spaceKey, trip_id, arrive_on);
+  changed.longer = await stretchTrip(spaceKey, trip_id, is.arrive_on);
   after(() => locateTrip(spaceKey, trip_id));
   refresh();
   return changed;
@@ -104,7 +110,7 @@ const saved = z.object({
     was: z.object({ start_date: day, end_date: day }),
     is: z.object({ start_date: day, end_date: day }),
   }),
-  stop: z.object({ id, was: stop.nullable() }),
+  stop: z.object({ id, was: stop.nullable(), is: stop.optional() }),
 });
 
 /** Takes back a stop that made the trip longer, and the days it added. */
@@ -112,15 +118,27 @@ export async function undoStop(
   spaceKey: string,
   tripId: string,
   change: z.input<typeof saved>,
-) {
+): Promise<PutBack> {
   const { longer, stop: changed } = saved.parse(change);
   const client = db(spaceKey);
-  const stops = client.from("stops");
-  unwrap(
-    changed.was
-      ? await stops.update(changed.was).eq("id", changed.id)
-      : await stops.delete().eq("id", changed.id),
-  );
+  const stops = () => client.from("stops");
+  if (changed.was) {
+    const isBack = { id: changed.id, ...changed.was };
+    const put = unwrap(
+      await stops()
+        .update(changed.was)
+        .match({ id: changed.id, ...changed.is })
+        .select("id"),
+    );
+    // Undone twice, because the first answer got lost, it is back as well.
+    if (
+      put.length === 0 &&
+      unwrap(await stops().select("id").match(isBack)).length === 0
+    ) {
+      refresh();
+      return { stays: "The stop has changed since, so it stays as it is now" };
+    }
+  } else unwrap(await stops().delete().eq("id", changed.id));
   // Only the days this stop set: someone may have changed them since.
   unwrap(
     await client
@@ -132,6 +150,7 @@ export async function undoStop(
   );
   after(() => locateTrip(spaceKey, tripId));
   refresh();
+  return { stays: null };
 }
 
 /** Hands back what it removed, so `restoreStop` can undo it. */

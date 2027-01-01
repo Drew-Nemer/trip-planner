@@ -3,12 +3,14 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { readLine } from "@/features/add-plan/line";
+import { REACHED } from "@/features/leaving/steps";
+import { AGAIN } from "@/features/leaving/tick-again";
 import { locateTrip } from "@/features/travel/locate-trip";
 import { TRAVEL_MODE_VALUES } from "@/features/travel/modes";
 import { getTrip } from "@/features/trips/queries";
-import type { Activity } from "@/lib/database.types";
+import type { Activity, SaidThen } from "@/lib/database.types";
 import { addDays, eachDay } from "@/lib/dates";
-import { db, unwrap, unwrapRow } from "@/lib/db";
+import { db, unwrap, unwrapOrNone, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -23,7 +25,7 @@ import {
 import { refresh } from "@/lib/refresh";
 import { ACTIVITY_CATEGORY_VALUES, ACTIVITY_STATUS_VALUES } from "./categories";
 import { writeDownDeleted } from "./deleted-plans";
-import { insertPlan } from "./insert-plan";
+import { insertOnce, insertPlan } from "./insert-plan";
 import { looseTimeStart } from "./loose-time";
 import { link } from "./plan-fields";
 import { timeInName } from "./quick-add";
@@ -97,14 +99,13 @@ export async function saveActivity(
       plan.start_time === null && plan.end_time === null
         ? timeInName(plan.title)
         : null;
-    unwrap(
-      await client.from("activities").insert({
-        ...plan,
-        ...typed,
-        trip_id: trip.id,
-        space_id: trip.space_id,
-      }),
-    );
+    const row = {
+      ...plan,
+      ...typed,
+      trip_id: trip.id,
+      space_id: trip.space_id,
+    };
+    await insertOnce(spaceKey, row, parsed.as ?? null);
   }
   after(() => locateTrip(spaceKey, tripId));
   refresh();
@@ -130,6 +131,8 @@ export type RemovedPlan = {
   plan: Omit<Activity, "space_id">;
   /** The outfits that were picked for it. */
   outfits: string[];
+  /** What was said about it. Left out by a page from before there was this. */
+  said?: SaidThen[];
 };
 
 /**
@@ -177,6 +180,15 @@ const removedPlan: z.ZodType<RemovedPlan> = z.object({
     created_at: z.string(),
   }),
   outfits: z.array(id),
+  said: z
+    .array(
+      z.object({
+        leave_on: day,
+        step: z.enum(REACHED),
+        created_at: z.iso.datetime({ offset: true }),
+      }),
+    )
+    .default([]),
 });
 
 /**
@@ -189,16 +201,22 @@ export async function removePlan(
 ): Promise<RemovedPlan> {
   const client = db(spaceKey);
   id.parse(activityId);
-  const [links, [there]] = await Promise.all([
+  const [links, said, [there]] = await Promise.all([
     client
       .from("outfit_activities")
       .select("outfit_id")
       .eq("activity_id", activityId)
       .then(unwrap),
+    // "We're here" and the like go with the plan, in the database.
+    client
+      .from("leaving_ticks")
+      .select("leave_on, step, created_at")
+      .eq("plan_id", activityId)
+      .then((read) => unwrapOrNone(read, "What was said about a plan")),
     client.from("activities").select("*").eq("id", activityId).then(unwrap),
   ]);
   const outfits = links.map((link) => link.outfit_id);
-  if (there) await writeDownDeleted(spaceKey, there, outfits);
+  if (there) await writeDownDeleted(spaceKey, there, outfits, said);
   const { space_id: _, ...plan } = unwrapRow(
     await client
       .from("activities")
@@ -210,7 +228,7 @@ export async function removePlan(
   // The plan after it is now reached from somewhere else.
   after(() => locateTrip(spaceKey, plan.trip_id));
   refresh();
-  return { plan, outfits };
+  return { plan, outfits, said };
 }
 
 /** Puts back a plan that was deleted a while ago, from the end of its day. */
@@ -222,16 +240,17 @@ export async function bringBackPlan(spaceKey: string, planId: string) {
       .eq("id", id.parse(planId))
       .single(),
   );
-  await restorePlan(spaceKey, { plan, outfits });
+  await restorePlan(spaceKey, { plan, outfits, said: plan.said });
 }
 
 /**
- * Puts a deleted plan back under the id it had, with its outfits. A second
+ * Puts a deleted plan back under the id it had, with its outfits and what was
+ * said about it, so it doesn't ask again whether they are there. A second
  * Undo, after the signal went before the answer came, puts back what is
  * missing and leaves the rest.
  */
 export async function restorePlan(spaceKey: string, removed: RemovedPlan) {
-  const { plan, outfits } = removedPlan.parse(removed);
+  const { plan, outfits, said = [] } = removedPlan.parse(removed);
   const client = db(spaceKey);
   const trip = await getTrip(spaceKey, plan.trip_id);
   unwrap(
@@ -255,6 +274,19 @@ export async function restorePlan(spaceKey: string, removed: RemovedPlan) {
           space_id: trip.space_id,
         })),
         { ignoreDuplicates: true },
+      ),
+    );
+  }
+  if (said.length > 0) {
+    unwrap(
+      await client.from("leaving_ticks").upsert(
+        said.map((one) => ({
+          ...one,
+          plan_id: plan.id,
+          trip_id: trip.id,
+          space_id: trip.space_id,
+        })),
+        AGAIN,
       ),
     );
   }
@@ -324,11 +356,13 @@ export async function setEntryReady(
   activityId: string,
   ready: boolean,
 ) {
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("activities")
       .update({ entry_ready: z.boolean().parse(ready) })
-      .eq("id", id.parse(activityId)),
+      .eq("id", id.parse(activityId))
+      .select("id")
+      .single(),
   );
   refresh();
 }

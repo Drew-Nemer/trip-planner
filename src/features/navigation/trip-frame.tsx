@@ -1,5 +1,4 @@
 import { type ReactNode, Suspense } from "react";
-import { ConfirmButton } from "@/components/confirm-button";
 import { PackingTone } from "@/components/kit/day";
 import { Sheet } from "@/components/sheet";
 import { AddHost } from "@/features/add-plan/add-host";
@@ -7,6 +6,7 @@ import { AddPanelFor } from "@/features/add-plan/add-panel-for";
 import { ChecksPanel } from "@/features/itinerary/checks-panel";
 import { forLeg, legOf } from "@/features/packing/leg";
 import { listTicks } from "@/features/packing/queries";
+import { SayIdeas } from "@/features/shelf/say-ideas";
 import { getMe } from "@/features/spaces/me";
 import { listStops } from "@/features/stops/queries";
 import { layOutRoute } from "@/features/stops/route";
@@ -14,7 +14,7 @@ import { StopsStrip } from "@/features/stops/stops-strip";
 import { RememberTrip } from "@/features/support/seen-trip";
 import { setTripTravelMode } from "@/features/travel/actions";
 import { TripModeSelect } from "@/features/travel/trip-mode-select";
-import { deleteTrip } from "@/features/trips/actions";
+import { DeleteTrip } from "@/features/trips/delete-trip";
 import { EditTrip } from "@/features/trips/edit-trip";
 import { getTrip } from "@/features/trips/queries";
 import { eachDay } from "@/lib/dates";
@@ -47,17 +47,19 @@ export async function TripFrame({
   ]);
 
   const leg = legOf(trip);
+  const things = forLeg(ticks, leg).filter((item) => !item.wearing);
 
   return (
     <PackingTone trip={trip}>
-      <div className="group/trip flex min-w-0 flex-1 flex-col">
+      <div className="group/trip has-menu flex min-w-0 flex-1 flex-col">
         <RememberTrip
           tripId={tripId}
           name={trip.name}
           start_date={trip.start_date}
           end_date={trip.end_date}
         />
-        <TripNav trip={trip} things={forLeg(ticks, leg)} leg={leg} {...menu} />
+        <TripNav trip={trip} things={things} leg={leg} {...menu} />
+        <SayIdeas spaceKey={spaceKey} tripId={tripId} />
         <Suspense fallback={null}>
           <RememberPage spaceKey={spaceKey} tripId={tripId} />
         </Suspense>
@@ -91,16 +93,7 @@ export async function TripFrame({
           <EditTrip
             spaceKey={spaceKey}
             trip={trip}
-            footer={
-              <ConfirmButton
-                action={deleteTrip.bind(null, spaceKey, trip.id)}
-                confirmLabel="Delete everything in it"
-                pendingLabel="Deleting…"
-                careful
-              >
-                Delete trip
-              </ConfirmButton>
-            }
+            footer={<DeleteTrip spaceKey={spaceKey} tripId={trip.id} />}
           />
         </Sheet>
         <Suspense fallback={null}>

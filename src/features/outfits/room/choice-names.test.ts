@@ -20,6 +20,23 @@ describe("telling choices apart", () => {
     expect(choiceNames(looks, PIECES)).toEqual(["Coat", "Cardigan", "Skirt"]);
   });
 
+  it("tells two of a kind apart, not twice Boots", () => {
+    const more = [
+      { id: "snow", name: "Black snow boots", slot: "shoes" as const },
+      { id: "heeled", name: "Black heeled boots", slot: "shoes" as const },
+      { id: "wool", name: "Wool trousers", slot: "bottom" as const },
+      { id: "leather", name: "Leather trousers", slot: "bottom" as const },
+    ];
+    const names = (...ids: string[]) =>
+      choiceNames(
+        ids.map((id) => [id]),
+        [...PIECES, ...more],
+      );
+    expect(names("snow", "heeled")).toEqual(["Snow boots", "Boots"]);
+    expect(names("wool", "leather")).toEqual(["Wool", "Leather"]);
+    expect(names("coat", "wool")).toEqual(["Coat", "Trousers"]);
+  });
+
   it("says what is missing when nothing is new", () => {
     expect(choiceNames([A, ["dress", "bag"]], PIECES)).toEqual([
       "Coat",

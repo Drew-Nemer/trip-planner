@@ -57,10 +57,12 @@ const AFTER_AN_HOUR = new RegExp(
   `(?<=\\b(?:at|by|until|to) ${CLOCK})\\s+(?=${DOES})`,
   "gu",
 );
+/** "At 10 Saturday and lunch at 1": the day is of what was said before it. */
+const DAY_OF_IT = `(?:(?:this|next|the) )?(?:${DAY}|next day|same day|today|tomorrow|tonight)(?: (?:morning|afternoon|evening|night))? (?:and|then|but|before|after)\\b`;
 /** "Sledding at 11 karaoke at 9 PM": an hour each, so it is two things. */
 const BETWEEN_HOURS = new RegExp(
-  `(?<=\\b(?:at|by) ${CLOCK})\\s+(?!(?:[apAP]\\.?[mM]\\b|be\\b|arriv|land|end|leav|start|meet (?:at|in)\\b|sharp\\b|change\\b|rest\\b|relax|shower|nap\\b|freshen|unwind))(?=(?:(?!\\b(?:at|by) ${CLOCK}).)+\\bat ${CLOCK})`,
-  "gu",
+  `(?<=\\b(?:at|by) ${CLOCK})\\s+(?!${DAY_OF_IT}|(?:[apAP]\\.?[mM]\\b|be\\b|arriv|land|end|leav|start|meet (?:at|in)\\b|sharp\\b|change\\b|rest\\b|relax|shower|nap\\b|freshen|unwind))(?=(?:(?!\\b(?:at|by) ${CLOCK}).)+\\bat ${CLOCK})`,
+  "giu",
 );
 const BEFORE_AN_HOUR = new RegExp(`\\s+(?=at ${CLOCK})`, "gu");
 const BEFORE_A_DAY = new RegExp(

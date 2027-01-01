@@ -3,6 +3,7 @@
 import { Pencil } from "lucide-react";
 import { type ComponentProps, useState, useTransition } from "react";
 import { frost } from "@/components/kit/day/frost";
+import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { cn } from "@/lib/utils";
 import styles from "./figure-picker.module.css";
@@ -20,20 +21,53 @@ export function NameOnPlate({
 }: {
   /** Null when nobody has said it yet. */
   value: string | null;
-  onSave?: (name: string) => Promise<unknown>;
+  /**
+   * `was` is the name when the typing began. Gives back the one that is saved
+   * now, or null when they were taken out.
+   */
+  onSave?: (name: string, was: string) => Promise<string | null>;
 } & Omit<ComponentProps<"input">, "value" | "onChange" | "onBlur">) {
   const [typed, setTyped] = useState(value ?? "");
+  /** The saved name, as far as it stands here. */
+  const [known, setKnown] = useState(value ?? "");
+  const [latest, setLatest] = useState(value);
   const [, startTransition] = useTransition();
   const { placeholder = "Your name" } = input;
 
-  function save(onSaved: NonNullable<typeof onSave>) {
-    const next = typed.trim();
-    setTyped(next || (value ?? ""));
-    if (next && next !== value) {
-      startTransition(async () => {
-        await saved(() => onSaved(next));
+  // Renamed on another phone: it shows here too, but never over what is typed.
+  if (onSave && value !== latest) {
+    setLatest(value);
+    if (typed === known) stands(value ?? "");
+  }
+  function stands(name: string) {
+    setKnown(name);
+    setTyped(name);
+  }
+
+  function save(
+    onSaved: NonNullable<typeof onSave>,
+    next = typed.trim(),
+    was = known,
+  ) {
+    if (!next || next === was) return setTyped(was);
+    stands(next);
+    startTransition(async () => {
+      const did: { now: string | null } = { now: null };
+      const worked = await saved(async () => {
+        did.now = await onSaved(next, was);
       });
-    }
+      const { now } = did;
+      if (!worked) return setKnown(was);
+      if (now === next) return;
+      if (now === null) {
+        toast(`${was} was taken out on another device`);
+        return;
+      }
+      stands(now);
+      toast(`Just renamed ${now} on another device`, {
+        action: { label: "Use mine", onClick: () => save(onSaved, next, now) },
+      });
+    });
   }
 
   return (

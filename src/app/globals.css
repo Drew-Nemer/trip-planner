@@ -910,11 +910,17 @@
   }
 }
 
+/* The frame a popover is placed with is as big as the popover, and would catch
+   the taps that one lets through. */
+[data-radix-popper-content-wrapper]:has(> [data-goes-through]) {
+  pointer-events: none;
+}
+
 /* A panel: a card that floats clear of the edges, over the page it belongs to.
    At the bottom of a phone, in the middle of a tablet, and under the right end
    of the bar on a computer, where the page stays in plain sight beside it. */
 dialog.sheet {
-  @apply mx-auto mt-auto mb-[calc(0.625rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-1.25rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100%-1.25rem)] max-w-lg overflow-y-auto overscroll-contain rounded-3xl p-0 text-foreground sm:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-104;
+  @apply mx-auto mt-auto mb-[calc(0.625rem+var(--panel-foot))] max-h-[calc(100dvh-1.25rem-env(safe-area-inset-top)-var(--panel-foot))] w-[calc(100%-1.25rem)] max-w-lg overflow-y-auto overscroll-contain rounded-3xl p-0 text-foreground sm:mb-auto lg:mt-[calc(var(--frame-top)+0.625rem)] lg:mr-3 lg:max-h-[calc(100dvh-var(--frame-top)-1.25rem)] lg:w-104;
   background: var(--glass-strong);
   border: 1px solid var(--glass-border);
   box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
@@ -925,18 +931,36 @@ dialog.sheet {
 /* On a phone's keyboard while that is up, and no higher than what is in sight
    above it: see `useAboveKeyboard`. */
 dialog.sheet[data-stays-on-keys] {
-  bottom: max(0px, var(--keyboard, 0px) - env(safe-area-inset-bottom));
+  bottom: max(0px, var(--keyboard, 0px) - var(--panel-foot));
   /* Clear of Save, which sticks to the foot: see `useFieldInSight`. */
   scroll-padding: 1rem 0 6.25rem;
 }
 @media (width < 64rem) {
   dialog.sheet[data-stays-on-keys] {
-    max-height: calc(
+    max-height: min(
+      100dvh -
+      1.25rem -
+      env(safe-area-inset-top) -
+      var(--panel-foot),
       var(--in-view, 100dvh) -
       1.25rem -
       env(safe-area-inset-top) -
       env(safe-area-inset-bottom)
     );
+  }
+}
+/* Its title and the cross stay in sight too, however far it rolls. Not on a
+   phone on its side, where they and the keyboard would leave no room for the
+   line that is typed in. */
+@media (height >= 30rem) {
+  dialog.sheet > div > header[data-stays] {
+    @apply sticky top-0 z-10 -mx-5 -mt-5 mb-2 px-5 pt-5 pb-2 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6;
+    background: var(--glass-strong);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  dialog.sheet:has(> div > header[data-stays]) {
+    scroll-padding-top: 5.5rem;
   }
 }
 /* The button that saves stays in reach at the foot of the panel, and is never
@@ -1090,6 +1114,14 @@ dialog.plan-panel {
   /* Just above the phone's home line. */
   --tab-bar-edge: max(14px, env(safe-area-inset-bottom) - 10px);
   --frame-bottom: calc(54px + var(--tab-bar-edge));
+  /* What a panel at the foot of a phone stands clear of: the home line, and
+     inside a trip the menu, which would look out from under it by half. */
+  --panel-foot: env(safe-area-inset-bottom, 0px);
+}
+@media (width < 48rem) {
+  .has-menu {
+    --panel-foot: var(--frame-bottom);
+  }
 }
 @media (width >= 48rem) {
   :root {

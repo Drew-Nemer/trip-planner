@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { newPlanFrom } from "@/features/add-plan/new-plan";
 import { readTold } from "./by-rules";
 import type { Facts } from "./facts";
 import type { Meant } from "./meant";
@@ -117,6 +118,51 @@ describe("a plan that is told in two sentences", () => {
     ],
   ])("is one: %s", (text, expected) => {
     expect(tell(text)).toEqual(expected);
+  });
+});
+
+describe("a journey told by when it leaves and when it gets in", () => {
+  const leaves = "Flight Mar 5 9 AM";
+  const lands = "Flight Mar 5 Arrives at 11:30 AM";
+  it.each([
+    ["one after the other", leaves, lands, [["09:00", "11:30"]]],
+    ["the other way round", lands, leaves, [["09:00", "11:30"]]],
+    [
+      "over night",
+      "Flight Mar 5 10 PM",
+      "Flight Mar 5 Arrives at 6 AM",
+      [["22:00", "06:00"]],
+    ],
+    ["the same one twice", lands, lands, [[null, "11:30"]]],
+    [
+      "beside another one",
+      "Flight Mar 5 9 AM - 11:30 AM",
+      "Flight Mar 5 Arrives at 5 PM",
+      [
+        ["09:00", "11:30"],
+        [null, "17:00"],
+      ],
+    ],
+    [
+      "as two that get in",
+      lands,
+      "Flight Mar 5 Arrives at 5 PM",
+      [
+        [null, "11:30"],
+        [null, "17:00"],
+      ],
+    ],
+  ])("keeps both hours: %s", (_, first, second, expected) => {
+    const told = [first, second].map(
+      (line): Meant => ({ said: line, may: [{ do: "plan", line }] }),
+    );
+    const { heard } = workOut(told, bare());
+    const saved = heard.map(({ may: [step] }) => {
+      if (step.do !== "plan") return step.do;
+      const { start_time, end_time } = newPlanFrom(step.draft);
+      return [start_time, end_time].map((at) => at?.slice(0, 5) ?? null);
+    });
+    expect(saved).toEqual(expected);
   });
 });
 

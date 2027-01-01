@@ -79,7 +79,9 @@ export async function noteTodo(
     const { notes } = unwrapRow(
       await row().select("notes").eq("id", id.parse(todoId)).single(),
     );
-    const both = bothNotes(was, mine, notes?.trim() ?? "").slice(0, 2000);
+    const both = bothNotes(was, mine, notes?.trim() ?? "");
+    // Never cut short: what was typed stays in the field instead.
+    if (both.length > 2000) throw new Error("Both notes together are too long");
     const change = row()
       .update({ notes: both || null })
       .eq("id", todoId);
@@ -102,11 +104,13 @@ export async function setTodoDone(
   todoId: string,
   done: boolean,
 ) {
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("todos")
       .update({ done, done_at: done ? new Date().toISOString() : null })
-      .eq("id", id.parse(todoId)),
+      .eq("id", id.parse(todoId))
+      .select("id")
+      .single(),
   );
   refresh();
 }

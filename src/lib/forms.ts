@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { readChanged } from "./changed-fields";
+import { SENT_AS } from "./sent-as";
 
 /** What every form action reports back to the form that called it. */
 export type ActionResult = { ok: true } | Failure;
@@ -37,7 +38,8 @@ export const point = z.strictObject({
  * Validates a submitted form against a schema. Returns the parsed values, or
  * a result naming the first field that failed, ready to hand back to the form.
  *
- * To add something, use `data`. To edit something, write only `changes`, so
+ * To add something, use `data`, and `as` for the id it was sent with (see
+ * `addOnce`). To edit something, write only `changes`, so
  * that what someone else changed meanwhile is kept. It is null when nothing
  * was changed.
  */
@@ -49,6 +51,7 @@ export function parseForm<T extends z.ZodObject>(
       data: z.infer<T>;
       changes: Partial<z.infer<T>> | null;
       changed: (field: keyof z.infer<T> & string) => boolean;
+      as: string | undefined;
     }
   | { failure: Failure } {
   const parsed = schema.safeParse(Object.fromEntries(formData));
@@ -64,6 +67,8 @@ export function parseForm<T extends z.ZodObject>(
           ? (Object.fromEntries(changes) as Partial<z.infer<T>>)
           : null,
       changed,
+      // A page from before the app was updated sends none.
+      as: id.safeParse(formData.get(SENT_AS)).data,
     };
   }
   const issue = parsed.error.issues[0];

@@ -66,9 +66,19 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
 
   newcomer:
-    name: Someone new sets up a trip, in a browser
+    name: Someone new sets up a trip, in a browser (${{ matrix.device }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # One after the other they took 17 minutes. Each tells by itself what
+    # failed, so none stops the others.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { device: phone, browser: chromium }
+          - { device: iphone, browser: webkit }
+          - { device: computer, browser: chromium }
+    # Some days the parts for Safari's engine take GitHub ten minutes and more.
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17
@@ -94,9 +104,9 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
       - name: Browsers
-        run: npx playwright install --with-deps chromium webkit
+        run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: The walk
-        run: npm run test:e2e
+        run: npm run test:e2e -- --project=${{ matrix.device }}
         env:
           DATABASE_URL: postgres://postgres@localhost:5432/postgres
       # Readable on the check itself, for whoever can't open the recording.
@@ -112,7 +122,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: failed-walk
+          name: failed-walk-${{ matrix.device }}
           path: |
             playwright-report
             test-results

@@ -27,6 +27,7 @@ import { WhatToBring } from "../suggest/what-to-bring";
 import { FromTrip } from "./from-trip";
 import styles from "./room.module.css";
 import { SORT_WITH, SortBags } from "./sort-bags";
+import { bagInView } from "./state";
 import { Offer, Whose } from "./type-in";
 import { useBegun } from "./use-begun";
 import { type Typing, useTyping } from "./use-typing";
@@ -37,6 +38,9 @@ const AddingContext = createContext<Typing | null>(null);
 /** Opens the panel with everything this trip asks for. */
 const IdeasContext = createContext<() => void>(() => {});
 export const useIdeas = () => useContext(IdeasContext);
+/** What the trip asks for, not awaited. */
+const FactsContext = createContext<Promise<TripFacts | null> | null>(null);
+export const useFacts = () => useContext(FactsContext);
 
 /** `?start=ideas` in the address opens it right away. */
 const START = "start";
@@ -69,7 +73,8 @@ export function Adding({
 }) {
   const { bags } = usePacking();
   const { state } = useRoom();
-  const bag = bags.find((one) => one.id === state.bag) ?? null;
+  const into = bagInView(state);
+  const bag = bags.find((one) => one.id === into) ?? null;
   const typing = useTyping(bag, people, me);
   const [isOpen, setOpen] = useState(false);
   const { who, setWho } = typing;
@@ -94,7 +99,7 @@ export function Adding({
   return (
     <AddingContext value={typing}>
       <IdeasContext value={open}>
-        {children}
+        <FactsContext value={facts}>{children}</FactsContext>
         {isOpen && (
           <WhatToBring
             facts={facts}
@@ -254,7 +259,11 @@ export function StartBasics({
             ids = await addBasics(spaceKey, tripId, who);
           });
           if (worked) {
-            say(`Added ${ids.length} things`, () => removeItems(spaceKey, ids));
+            startTransition(() =>
+              say(`Added ${ids.length} things`, () =>
+                removeItems(spaceKey, ids),
+              ),
+            );
           }
         })
       }

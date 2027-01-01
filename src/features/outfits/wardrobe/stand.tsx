@@ -3,6 +3,7 @@ import Image, { type StaticImageData } from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { Letter, NamePlate } from "@/components/kit/day";
 import { wornPiece } from "@/features/board/stops";
+import { isToPack } from "@/features/packing/leg";
 import { figureOf } from "@/features/spaces/avatar";
 import type { Activity, PackingItem, Person } from "@/lib/database.types";
 import { routes } from "@/lib/routes";
@@ -26,24 +27,22 @@ import styles from "./wardrobe.module.css";
 const worn = (pieces: PackingItem[]) => pieces.map(wornPiece);
 
 const toPack = (pieces: PackingItem[]) =>
-  pieces
-    .filter(({ packed }) => !packed)
-    .map((piece) => ({
-      ...wornPiece(piece),
-      packed: false,
-      packed_at: piece.packed_at,
-    }));
+  pieces.filter(isToPack).map((piece) => ({
+    ...wornPiece(piece),
+    packed: false,
+    packed_at: piece.packed_at,
+  }));
 
 /** What a screen reader hears: "Ski, 9:30 AM, all packed". */
 function lookLabel(stand: Stand, outfit: OutfitView): string {
-  const { left, text } = packingState(outfit);
+  const { text } = packingState(outfit);
   const choices = outfit.looks.length;
   return [
     stand.name,
     timeOfStand(stand),
     choices > 1 &&
       `${choices} choices, ${CHOICE_LETTERS[shownChoice(outfit) - 1]} counts`,
-    outfit.pieces.length > 0 && left === 0 ? "all packed" : text.toLowerCase(),
+    text === "Packed" ? "all packed" : text.toLowerCase(),
     isLocked(outfit) && "locked",
   ]
     .filter(Boolean)
@@ -89,9 +88,12 @@ const Rod = () => <span className={styles.rod} />;
 const Subject = ({ object }: { object: StaticImageData | null }) =>
   object && <Image src={object} alt="" className={styles.subject} />;
 
-/** For someone who wears nothing yet: it says that a tap starts a look. */
-const HangerPlus = () => (
-  <span className={styles.plus}>
+/**
+ * Says that a tap on an empty hanger starts a look: loud for someone who wears
+ * nothing yet, and only an outline beside looks that are there.
+ */
+const HangerPlus = ({ isFirst }: { isFirst: boolean }) => (
+  <span className={styles.plus} data-loud={isFirst ? "" : undefined}>
     <Plus className="size-5" strokeWidth={2.4} aria-hidden />
   </span>
 );
@@ -99,16 +101,16 @@ const HangerPlus = () => (
 /** Nothing to wear yet: an empty hanger on a short rail. */
 const Hanger = ({
   object,
-  plus = false,
+  plus,
 }: {
   object: StaticImageData | null;
-  plus?: boolean;
+  plus?: ReactNode;
 }) => (
   <>
     <Rod />
     <span className={styles.hanger}>
       <HangerDrawing />
-      {plus && <HangerPlus />}
+      {plus}
     </span>
     <Subject object={object} />
   </>
@@ -200,7 +202,7 @@ export function LookStand({
           bare ? (
             <>
               <HangerDrawing />
-              {isFirst && <HangerPlus />}
+              <HangerPlus isFirst={isFirst} />
             </>
           ) : (
             figure(front)
@@ -306,7 +308,7 @@ export function EmptyStand({
         }
         className={styles.look}
       >
-        <Hanger object={object} plus={isFirst} />
+        <Hanger object={object} plus={<HangerPlus isFirst={isFirst} />} />
       </ToLook>
       {told && <p className={styles.told}>{told}</p>}
       <Plate name={stand.name} empty />

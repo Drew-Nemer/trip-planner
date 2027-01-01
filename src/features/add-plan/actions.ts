@@ -6,8 +6,10 @@ import {
   ACTIVITY_CATEGORY_VALUES,
   ACTIVITY_STATUS_VALUES,
 } from "@/features/itinerary/categories";
+import { putBackPlans } from "@/features/itinerary/change-actions";
 import { type Inserted, insertPlan } from "@/features/itinerary/insert-plan";
 import { readByAMeal } from "@/features/itinerary/loose-time";
+import { planBefore } from "@/features/itinerary/plan-fields";
 import { addOutfit } from "@/features/outfits/actions";
 import { placeAtEnd } from "@/features/outfits/place";
 import * as packing from "@/features/packing/actions";
@@ -29,6 +31,7 @@ import { getTrip } from "@/features/trips/queries";
 import { db, unwrap } from "@/lib/db";
 import { day, id, point, text, time } from "@/lib/forms";
 import { refresh } from "@/lib/refresh";
+import type { PutBack } from "@/lib/stays";
 
 const typed = z.object({
   title: text(120),
@@ -84,12 +87,7 @@ export async function addPlan(
 
 const inserted: z.ZodType<Inserted> = z.discriminatedUnion("did", [
   z.object({ did: z.literal("added"), ids: z.array(id).max(8) }),
-  z.object({
-    did: z.literal("check-out"),
-    id,
-    was: time.nullable(),
-    notes: z.string().nullable().optional(),
-  }),
+  z.object({ did: z.literal("check-out"), id, before: planBefore }),
 ]);
 
 /** Undo for `addPlan`, and for a booking that was added. */
@@ -97,22 +95,13 @@ export async function takeBack(
   spaceKey: string,
   tripId: string,
   what: Inserted,
-) {
+): Promise<PutBack> {
   const added = inserted.parse(what);
-  const table = db(spaceKey);
-  unwrap(
-    added.did === "added"
-      ? await table.from("activities").delete().in("id", added.ids)
-      : await table
-          .from("activities")
-          .update({
-            end_time: added.was,
-            ...(added.notes !== undefined && { notes: added.notes }),
-          })
-          .eq("id", added.id),
-  );
+  if (added.did === "check-out") return putBackPlans(spaceKey, added.before);
+  unwrap(await db(spaceKey).from("activities").delete().in("id", added.ids));
   after(() => locateTrip(spaceKey, id.parse(tripId)));
   refresh();
+  return { stays: null };
 }
 
 /**

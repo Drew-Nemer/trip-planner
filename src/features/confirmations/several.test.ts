@@ -74,11 +74,13 @@ describe("a paste with bookings of several sellers", () => {
   });
 
   it("reads a restaurant and a tour", () => {
-    const boat = "Lake Sample Boat Tours 2027-01-02 15:30  LS-48213";
+    const boat = "Sunset boat tour 2027-01-02 15:30  LS-48213";
     expect(read(TABLE, TOUR)).toEqual([DINNER, boat]);
     expect(read(TOUR, TABLE)).toEqual([boat, DINNER]);
     expect(read(HOTEL, TOUR)).toEqual([STAY, boat]);
     expect(read(TOUR)).toEqual([boat]);
+    // Whose boat it is stands where it is.
+    expect(readBookings(TOUR, trip)[0].location).toBe("Lake Sample Boat Tours");
   });
 
   it("keeps the seller's name with the thanks under it", () => {

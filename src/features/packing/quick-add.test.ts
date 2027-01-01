@@ -322,6 +322,29 @@ describe("a line that was dictated without a pause", () => {
     expect(made(line)).toEqual(things);
   });
 
+  it.each([
+    ["two bras a nude one and a black one", ["Nude bra", "Black bra"]],
+    ["two bras, a nude one and a black one", ["Nude bra", "Black bra"]],
+    ["two bras one nude and one black", ["Nude bra", "Black bra"]],
+    [
+      "three sweaters a gray one a light blue one and a red one and boots",
+      ["Gray sweater", "Light blue sweater", "Red sweater", "Boots"],
+    ],
+    [
+      "my hat two jeans a blue one and a black one",
+      ["Hat", "Blue jeans", "Black jeans"],
+    ],
+    // One of them is not told, and none may be lost.
+    [
+      "three bras, a red one and a black one",
+      ["Bras ×3", "Red one and a black one"],
+    ],
+    ["two bras one scarf and one belt", ["Bras ×2", "Scarf", "Belt"]],
+    ["two bras and a red dress", ["Bras ×2", "Red dress"]],
+  ])("makes one of each that is described: %s", (line, things) => {
+    expect(made(line)).toEqual(things);
+  });
+
   it("leaves every name the app offers as it is", () => {
     const names = [
       ...PACKING_KINDS.flatMap(({ offer }) => offer),
@@ -342,6 +365,14 @@ describe("a line that was dictated without a pause", () => {
   it("reads its own names back the same", () => {
     const once = made("I need two dresses my boots and some hand cream");
     expect(made(once.join(", "))).toEqual(once);
+  });
+
+  it("completes the last of several that were described", () => {
+    expect(lastThing("two bras a nude one and a black one")).toEqual({
+      before: "nude bra, ",
+      typed: "black bra",
+    });
+    expect(lastThing("boots, ").typed).toBe("");
   });
 
   it("completes only the last thing", () => {

@@ -12,13 +12,14 @@ import {
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
 import { Sheet } from "@/components/sheet";
+import { tookBack } from "@/components/undone";
 import type { TravelMode } from "@/lib/database.types";
 import { formatShortDay } from "@/lib/dates";
 import type { ActionResult } from "@/lib/forms";
 import { setEntryReady } from "./actions";
 import { ActivityForm } from "./activity-form";
 import type { BeforeYouGo } from "./before-you-go";
-import { setCheckQuiet, setPlanTimes } from "./check-actions";
+import { setCheckQuiet, setPlanTimes, undoPlanTimes } from "./check-actions";
 import { findingHref, type TripFinding } from "./finding";
 import type { TripFix } from "./fixes";
 
@@ -220,7 +221,7 @@ function ToSettle({
         return;
       }
       settleWith(change.done, () =>
-        saved(() => setPlanTimes(spaceKey, planId, to, from)),
+        tookBack(() => undoPlanTimes(spaceKey, planId, from, to)),
       );
     });
 

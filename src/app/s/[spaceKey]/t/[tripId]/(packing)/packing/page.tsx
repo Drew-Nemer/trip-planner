@@ -17,6 +17,7 @@ import { NothingYet } from "@/features/packing/room/nothing-yet";
 import { pileLabel, pileOf } from "@/features/packing/room/piles";
 import { PackingRoom } from "@/features/packing/room/room";
 import {
+  ALL_BAGS,
   bagFor,
   type RoomQuery,
   readRoom,
@@ -27,6 +28,7 @@ import { ViewMenu } from "@/features/packing/room/view-menu";
 import { RoomView } from "@/features/packing/room/view-state";
 import { PackingSelection } from "@/features/packing/selection";
 import { readTripFacts } from "@/features/packing/suggest/read";
+import { isWearing, wornThere } from "@/features/packing/wearing";
 import { WhichBag } from "@/features/packing/which-bag";
 import { PetsPackingLink } from "@/features/pets/pet-links";
 import { sceneOfTrip } from "@/features/pictures/trip-scenery";
@@ -72,6 +74,8 @@ export default async function PackingPage({ params, searchParams }: Props) {
   const leg = legOf(trip);
   const bags = sortBags(onTrip, people);
   const items = forLeg(listed, leg);
+  const worn = wornThere(trip, plans, linked);
+  const onThem = new Set(worn);
   // Someone alone has no use for a bag picked by whose it is.
   const wanted =
     query.bag ??
@@ -100,7 +104,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
   const beside = (which: string, stop: (typeof stops)[number] | undefined) =>
     stop && {
       label: `${which}, ${stop.name}`,
-      href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id, pile: null })}`,
+      href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, bag: stop.id, tray: null, pile: null })}`,
     };
   const onName = bag && <BagName key={bag.id} bag={bag} people={people} />;
   const upTo = (name: string, to: Partial<typeof state>) => ({
@@ -108,10 +112,15 @@ export default async function PackingPage({ params, searchParams }: Props) {
     href: `${routes.packing(spaceKey, tripId)}${roomQuery({ ...state, pile: null, ...to })}`,
   });
   // The way back from a spread out pile or a small bag; from a bag it is all.
+  // It leads to the tray that was open there, if that is where it was tapped.
   const up =
     pile && bag
       ? upTo(`all of ${bag.name}`, {})
-      : around && upTo(around.name, { bag: around.id });
+      : around &&
+        upTo(
+          around.name,
+          state.tray === around.id ? { bag: ALL_BAGS } : { bag: around.id },
+        );
   // On the everyone view the basics are personal: hers on a phone that knows
   // who uses it, else a wallet and an ID each.
   const starterFor =
@@ -139,8 +148,7 @@ export default async function PackingPage({ params, searchParams }: Props) {
         leg={leg}
         readAt={readAt}
         items={items}
-        // Off until every count in the app leaves out what someone wears there.
-        worn={[]}
+        worn={leg === "out" ? worn : []}
         gone={notComing(listed, leg)}
         bags={bags}
         more={saved.filter(({ id }) => !onTrip.some((one) => one.id === id))}
@@ -197,7 +205,9 @@ export default async function PackingPage({ params, searchParams }: Props) {
             days={days}
             starts={trip.start_date}
             leftBehind={listed
-              .filter((item) => mayBeAtHome(item, trip))
+              .filter(
+                (item) => mayBeAtHome(item, trip) && !isWearing(item, onThem),
+              )
               .map((item) => item.id)}
             more={
               <AddMore

@@ -289,8 +289,11 @@ function answerForLook(step: Dressing, among: Step[]): string {
     list.format(pieces.map(({ says }) => says)),
     isElsewhere && to(step),
   ].filter(Boolean);
-  return words.join(", for ") || namesOf(goingOn(step));
+  return words.join(", for ") || namesOf(goingOn(step)) || takesOff(step);
 }
+/** Where nothing goes on, an answer would have no words at all. */
+const takesOff = ({ off, look }: Dressing) =>
+  [`Take off ${namesOf(off)}`, look?.name].filter(Boolean).join(", ");
 
 /** Only what tells a new plan from the others: "Saturday", or its name. */
 function answerForPlan({ draft }: PlanToAdd, among: Step[]): string {
@@ -341,7 +344,9 @@ export function answerFor(step: Step, among: Step[]): string {
       return step.items.length === 2 ? "Both" : `All ${step.items.length}`;
     case "wear":
       return isMixed
-        ? `Wear ${namesOf(goingOn(step))} instead`
+        ? goingOn(step).length > 0
+          ? `Wear ${namesOf(goingOn(step))} instead`
+          : takesOff(step)
         : answerForLook(step, among);
     case "amount":
       return `${step.quantity} ${step.item.name}`;

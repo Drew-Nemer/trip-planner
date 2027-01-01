@@ -41,11 +41,11 @@ export function progress(items: PackingItem[]) {
 export const byWhatItIs = (a: PackingItem, b: PackingItem): number =>
   byKind(a, b) || a.name.localeCompare(b.name);
 
-/** More than these at once are a whole list, which is put in order. */
+/** More new things than these are a whole list, which is put in order. */
 const A_FEW = 8;
 
 /** With this many left or fewer, all of it is seen at once, without headings. */
-const SEEN_AT_ONCE = 5;
+export const SEEN_AT_ONCE = 5;
 
 /** On the bed what is worn comes first, then what goes in around it. */
 export const ON_THE_BED: readonly HeadingKey[] = [
@@ -67,6 +67,13 @@ export const ON_THE_BED: readonly HeadingKey[] = [
 export type Pile = { key: string; label: string | null; items: PackingItem[] };
 export type Group = Heading & { items: PackingItem[] };
 
+const byPlace = (a: Group, b: Group) =>
+  ON_THE_BED.indexOf(a.key) - ON_THE_BED.indexOf(b.key);
+
+/** Things in their groups, in the order those lie on the bed. */
+export const inGroups = (items: PackingItem[]): Group[] =>
+  underHeadings(items).sort(byPlace);
+
 /**
  * The things still to pack as they lie on the bed, under one plain heading
  * each. The groups are also the names above them, to look at one alone. There
@@ -76,22 +83,37 @@ export type Group = Heading & { items: PackingItem[] };
  * In a group the things of whoever uses this phone come first, then the shared
  * ones. What was added just now lies on top, clear of the panel it was typed
  * in.
+ *
+ * Packing a thing never changes the order of the others, or the next tap would
+ * land on something else.
  */
 export function layOnBed(
   left: PackingItem[],
   {
+    all,
     me,
     isNew,
     open = null,
+    isFew = left.length <= SEEN_AT_ONCE,
+    hasTray = false,
   }: {
+    /** Everything on the list. How many are new doesn't change by packing. */
+    all: PackingItem[];
     me: string | null;
     isNew: (item: PackingItem) => boolean;
     /** The group looked at alone. It stays when the last of it is packed. */
     open?: HeadingKey | null;
+    /** So little is left that it needs no headings. */
+    isFew?: boolean;
+    /**
+     * A bag is looked into. Then the names stay however little is left: they
+     * are the way back from one group in that bag to all of it.
+     */
+    hasTray?: boolean;
   },
 ): { groups: Group[]; piles: Pile[] } {
-  const typed = left.filter(isNew).reverse();
-  const fresh = typed.length > A_FEW ? [] : typed;
+  const isWhole = all.filter(isNew).length > A_FEW;
+  const fresh = isWhole ? [] : left.filter(isNew).reverse();
   const rest = (items: PackingItem[]) =>
     items.filter((item) => !fresh.includes(item));
 
@@ -102,11 +124,11 @@ export function layOnBed(
   if (open && !groups.some(({ key }) => key === open)) {
     groups.push({ key: open, label: HEADINGS[open], items: [] });
   }
-  groups.sort((a, b) => ON_THE_BED.indexOf(a.key) - ON_THE_BED.indexOf(b.key));
-  if (left.length <= SEEN_AT_ONCE || groups.length < 2) {
-    const items = [...fresh, ...rest(sorted)];
+  groups.sort(byPlace);
+  if (isFew || groups.length < 2) {
+    const items = [...fresh, ...rest(groups.flatMap(({ items }) => items))];
     return {
-      groups: [],
+      groups: hasTray ? groups : [],
       piles: items.length > 0 ? [{ key: "all", label: null, items }] : [],
     };
   }

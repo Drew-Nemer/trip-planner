@@ -12,7 +12,7 @@ import {
 } from "@/features/add-plan/draft";
 import { inTrip } from "@/features/add-plan/in-trip";
 import { ofStay, sideOf, stayNotes } from "@/features/add-plan/of-stay";
-import { notesOf } from "@/features/add-plan/shorten";
+import { notesOf, withoutArrival } from "@/features/add-plan/shorten";
 import { placeInName, stayNamed } from "@/features/add-plan/where";
 import {
   type PlanChange,
@@ -245,7 +245,7 @@ function otherName(was: Activity, to: string): PlanChange {
 const BESIDE = /^(?:(?:right|just|straight|directly) )?(after|before) (.+)$/i;
 
 /** "Right after the yoga": when that ends, or somewhere past it. */
-function besidePlan(
+export function besidePlan(
   to: string,
   was: Activity,
   { plans, around }: Facts,
@@ -360,13 +360,27 @@ function saidAgain(step: PlanToAdd, said: string, facts: Facts): Worked | null {
   const { draft, picks } = step;
   if (!last || nameKey(last.draft.title) !== nameKey(draft.title)) return null;
   const at = hourOf(draft);
+  const first = hourOf(last.draft);
+  const { arrives } = draft;
   const isOneDay = last.draft.day === draft.day || last.draft.isDayOpen;
-  if (!isOneDay || (at !== null && hourOf(last.draft) !== null)) return null;
+  if (!isOneDay || (at !== null && first !== null)) return null;
+  // Two that get in at other hours are two journeys.
+  const end = last.draft.arrives ?? endSaid(last.draft);
+  if (arrives !== null && end !== null && end % DAY_MINUTES !== arrives) {
+    return null;
+  }
+  // "The flight is at 9. The flight lands at 11:30": it still leaves at 9.
+  const takes =
+    first === null || arrives === null
+      ? null
+      : (arrives - first + DAY_MINUTES) % DAY_MINUTES;
+  const note = takes ? withoutArrival(draft.note) : draft.note;
   const now = withPicks(
-    { ...last, note: joined(last.note, draft.note ?? undefined) },
+    { ...last, note: joined(last.note, note ?? undefined) },
     {
       ...(!draft.isDayOpen && { day: draft.day }),
-      ...(draft.when && { when: draft.when }),
+      ...(draft.when && first === null && { when: draft.when }),
+      ...(takes && { length: takes }),
       ...(picks.status && { status: picks.status }),
       ...(draft.place && { place: draft.place }),
     },
@@ -503,7 +517,7 @@ function besideStep(
   return withPicks(step, { day, when: isNext ? { at: ends } : null }, facts);
 }
 
-export const plan: Way<"plan"> = (meaning, said, facts) => {
+export const plan: Way<"plan"> = (meaning, said, facts, before) => {
   const step = besideStep(meaning, said, facts) ?? planStep(meaning, facts);
   const { draft } = step;
   if (!draft.title) return why("");
@@ -513,6 +527,9 @@ export const plan: Way<"plan"> = (meaning, said, facts) => {
       saidAgain(step, said, facts) ??
       afterWaking(step, said, facts);
     if (joins) return joins;
+  }
+  if (facts.about && !facts.soFar?.told.length) {
+    return ofPicked(facts.about, step, said, meaning, facts, before);
   }
   const { plans: found, isStated } =
     step.outside || !draft.day
@@ -571,6 +588,50 @@ function asChange(
     return was.startsWith(value) || saysMore;
   });
   return { there, isSame, step: changeStep(there, change, facts) };
+}
+
+/** "10 AM - 12 PM": its end was said too, and is no guess. */
+const SAYS_END = /\d[^,]* (?:-|to|until) \d/i;
+
+/**
+ * A line that reads like a new plan, said of the one she picked: another
+ * place, another name, or more about it. With a name that has nothing of that
+ * plan it may be a new one after all, so then she is asked.
+ */
+function ofPicked(
+  about: Activity,
+  step: PlanToAdd,
+  said: string,
+  meaning: Of<"plan">,
+  facts: Facts,
+  before: Heard[],
+): Worked {
+  const { draft } = step;
+  const last = before.at(-1)?.may[0];
+  const so = last?.do === "change" ? last : null;
+  const words = wordsOf(draft.title);
+  const isItself = wordsOf(about.title).some((word) => words.includes(word));
+  const { title, ...other } = otherName(about, draft.title);
+  const { end_time, ...when } = whenOf(draft, about);
+  const change: PlanChange = {
+    ...so?.change,
+    ...(!isItself
+      ? { ...other, title }
+      : words.length > wordsOf(about.title).length && { title: draft.title }),
+    ...(!draft.isDayOpen && draft.day && { day: draft.day }),
+    ...when,
+    ...(end_time && SAYS_END.test(meaning.line) && { end_time }),
+    ...(meaning.isBooked && { status: "booked" as const }),
+    ...(draft.place?.choice.location && {
+      location: draft.place.choice.location,
+    }),
+    ...(meaning.note && {
+      notes: notesOf([about.notes ?? "", meaning.note]),
+    }),
+  };
+  const changed = changeStep(about, change, facts);
+  if (isItself) return so ? replaced(before, changed) : pick(said, [changed]);
+  return pick(said, [changed, step]);
 }
 
 const TO_A_DAY =
@@ -651,11 +712,16 @@ export const change: Way<"change"> = (
     }
     if (last?.do === "change") {
       // Both changes together, against the plan as it was.
-      const now = changeTo(to, last.now, facts);
+      const now = isName
+        ? { title: capital(to) }
+        : to || !ends
+          ? changeTo(to, last.now, facts)
+          : {};
       if (typeof now === "string") return why(now);
+      const end = ends && { end_time: ends };
       return replaced(
         before,
-        changeStep(last.was, { ...last.change, ...now }, facts),
+        changeStep(last.was, { ...last.change, ...now, ...end }, facts),
       );
     }
     if (last?.do === "wear" || last?.do === "restyle") {
@@ -725,8 +791,15 @@ export const book: Way<"book"> = (
       const now = { ...last, picks };
       return instead(before, { ...now, draft: draftOf(now, facts.around) });
     }
-    if (last?.do === "change" && !isNotYet) {
-      const both: PlanChange = { ...last.change, status: "booked" };
+    if (last?.do === "change") {
+      if (isNotYet && last.now.status !== "booked") {
+        return soAlready("Not booked yet, as it stands.");
+      }
+      const both: PlanChange = {
+        ...last.change,
+        ...(to && newTime(to, last.now, facts.around)),
+        status: isNotYet ? "planned" : "booked",
+      };
       return replaced(before, changeStep(last.was, both, facts));
     }
     return why("");

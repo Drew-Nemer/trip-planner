@@ -6,6 +6,7 @@ import {
   startTransition,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useOptimistic,
   useRef,
@@ -163,18 +164,23 @@ export function Calendar({
     ? across > MOST_ACROSS.phone
     : across > MOST_ACROSS.wide || width < across * LEAST_COLUMN;
 
-  const inView = useRef(view.day);
+  // The same for what runs between two drawings. A saved copy is drawn for no
+  // day and told the right one only then, so it has to follow every change.
+  const inView = useRef(left);
+  useLayoutEffect(() => {
+    inView.current = left;
+  }, [left]);
   const onDay = useCallback(
     (day: string) => {
       if (inView.current === day) return;
-      inView.current = day;
       setLeft(day);
       noteInAddress({ day });
       keepPlace(trip.id, { day });
     },
     [trip.id],
   );
-  const goTo = (to: Days, day = inView.current) => {
+  const goTo = (to: Days) => {
+    const day = left;
     if (to === 1) {
       router.push(
         tripHref(spaceKey, trip.id, {
@@ -186,8 +192,6 @@ export function Calendar({
       );
       return;
     }
-    inView.current = day;
-    setLeft(day);
     setView({ asked, span: to, day });
     noteInAddress({ days: String(to), day });
     keepPlace(trip.id, { look: "calendar", days: to, day });
@@ -374,7 +378,7 @@ export function Calendar({
           look: "calendar",
           days: level,
           levels,
-          onPick: (to) => goTo(to),
+          onPick: goTo,
         }}
         add={add}
       />

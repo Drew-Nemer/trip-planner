@@ -31,7 +31,7 @@ const SAYS_NOTHING = new Set(
 /** "Skiing" and "ski" start the same, and so do "sled" and "sledding". */
 const isLike = (one: string, other: string) =>
   one.startsWith(other.slice(0, 4)) || other.startsWith(one.slice(0, 4));
-const tellingWords = (text: string) =>
+export const tellingWords = (text: string) =>
   wordsOf(text)
     .map((word) => word.replace(/'/g, ""))
     .filter((word) => !SAYS_NOTHING.has(word) && !/^\d/.test(word));
@@ -107,24 +107,27 @@ export const withWhatIsLost = (told: Meant[]): Meant[] =>
     return [one, ...lost.map((said): Meant => ({ said, may: [] }))];
   });
 
-/** The parts of a text that share no word with what came back, in order. */
-export function leftOut(text: string, heard: string): string[] {
-  const known = [...new Set(tellingWords(heard))];
-  return text
+/** A text in the parts that each tell one thing, as far as that shows. */
+export const partsOf = (text: string): string[] =>
+  text
     .replace(/[’‘]/g, "'")
     .split(/[.!?;\n]+(?=\s|$)/)
     .flatMap((sentence) => partRunOn(sentence.trim()))
     .flatMap((part) => part.split(PARTS))
-    .map((part) => part.trim())
-    .filter((part) => {
-      const words = tellingWords(part);
-      // One word alone, with no hour or day to it, is only talk.
-      const isEnough = words.length > (HAS_WHEN.test(part) ? 0 : 1);
-      return (
-        isEnough &&
-        !isHalfSaid(part) &&
-        !IS_WHY.test(part) &&
-        !words.some((word) => isIn(word, known))
-      );
-    });
+    .map((part) => part.trim());
+
+/** The parts of a text that share no word with what came back, in order. */
+export function leftOut(text: string, heard: string): string[] {
+  const known = [...new Set(tellingWords(heard))];
+  return partsOf(text).filter((part) => {
+    const words = tellingWords(part);
+    // One word alone, with no hour or day to it, is only talk.
+    const isEnough = words.length > (HAS_WHEN.test(part) ? 0 : 1);
+    return (
+      isEnough &&
+      !isHalfSaid(part) &&
+      !IS_WHY.test(part) &&
+      !words.some((word) => isIn(word, known))
+    );
+  });
 }

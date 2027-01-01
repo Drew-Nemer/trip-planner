@@ -90,11 +90,11 @@ function Opened({ facts: reading, people, typing, onClose }: Props) {
           turnedDown={turnedDown}
           onAdd={(one) => typing.add(one.typed, { shared: one.shared })}
           onAddMany={addMany}
-          onAddRest={async (some) => {
-            const worked = await addMany(some);
-            if (worked) onClose();
-            return worked;
+          onAddRest={(some) => {
+            onClose();
+            return addMany(some);
           }}
+          onDone={onClose}
           onTurn={turn}
         />
       ) : (

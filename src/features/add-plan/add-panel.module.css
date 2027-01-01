@@ -4,7 +4,7 @@
   --edge: 0.625rem;
   position: fixed;
   inset: auto 0 calc(var(--edge) + max(var(--keyboard, 0px), var(--foot))) 0;
-  --foot: env(safe-area-inset-bottom, 0px);
+  --foot: var(--panel-foot);
   /* A notice stands above the panel, never over the line it is about. */
   --tray: calc(
     var(--panel-height, 0px) +
@@ -39,11 +39,15 @@
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  max-height: calc(
+  max-height: min(
+    100dvh -
+    5rem -
+    env(safe-area-inset-top, 0px) -
+    var(--foot),
     var(--seen, 100dvh) -
     5rem -
     env(safe-area-inset-top, 0px) -
-    var(--foot)
+    env(safe-area-inset-bottom, 0px)
   );
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -54,6 +58,16 @@
   box-shadow: 0 26px 44px -16px rgb(34 58 74 / 0.6);
   -webkit-backdrop-filter: blur(22px) saturate(1.6);
   backdrop-filter: blur(22px) saturate(1.6);
+}
+
+/* Rows to pick from. They slide under the heading, which stays with its way
+   back. */
+.list {
+  min-height: 0;
+  margin: 0 -0.75rem -0.75rem;
+  padding: 0 0.75rem 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .line {
@@ -122,8 +136,7 @@
   white-space: nowrap;
   opacity: 1;
 }
-.add,
-.paste {
+.add {
   flex: none;
   min-width: 4rem;
   height: 2.75rem;
@@ -132,16 +145,11 @@
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
-}
-.add {
   background: var(--primary);
   color: var(--primary-foreground);
 }
 .add:disabled {
   opacity: 0.6;
-}
-.paste {
-  background: var(--secondary);
 }
 .pick {
   position: relative;
@@ -161,7 +169,6 @@
   height: 1.5rem;
 }
 .add:focus-visible,
-.paste:focus-visible,
 .pick:has(:focus-visible),
 .adds button:focus-visible {
   outline: 2px solid var(--ring);
@@ -211,6 +218,9 @@
   font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.25;
+}
+.done p + p {
+  margin-top: 0.5rem;
 }
 .done span {
   flex: 1;

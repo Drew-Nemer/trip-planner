@@ -165,6 +165,29 @@ test("one address that fails leaves the others found, and is tried again", async
   expect(logged).not.toContain("Pine");
 });
 
+test("a place the map doesn't know by name is found by its street", async () => {
+  tables.activities = plans(
+    "Example Spa, 2 Pine Road, Example Town",
+    "3 Pine Road, Example Town",
+    "Example Hall, Example Town",
+  );
+  onMap = (query) =>
+    query.startsWith("Example") ? Response.json([]) : undefined;
+  await lookUp();
+  expect(asked.map).toEqual([
+    "Example Spa, 2 Pine Road, Example Town",
+    "2 Pine Road, Example Town",
+    "3 Pine Road, Example Town",
+    "Example Hall, Example Town",
+  ]);
+  expect(tables.activities.map(({ lat }) => lat)).toEqual([44.2, 44.3, null]);
+
+  // It is found under its own words, and isn't asked again.
+  asked.map = [];
+  await lookUp();
+  expect(asked.map).toEqual([]);
+});
+
 test("a service that is away is left alone, and nothing is kept as its answer", async () => {
   tables.activities = plans("1 Oak Road", "2 Oak Road", "3 Oak Road");
   onMap = () => new Response("too many", { status: 429 });

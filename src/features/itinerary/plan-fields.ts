@@ -81,10 +81,18 @@ const asItWas: z.ZodType<Partial<PlanFields>> = z
     goers,
     place_at: placeAt,
     skipped_from: z.enum(["idea", "planned", "booked", "done"]).nullable(),
+    on_shelf: z.boolean(),
   })
   .partial();
 
 export const planBefore: z.ZodType<PlanBefore> = z
-  .array(z.object({ id, was: asItWas }))
-  .min(1)
-  .max(20);
+  .array(
+    z.object({
+      id,
+      was: asItWas,
+      is: asItWas.optional(),
+      quiet: z.boolean().optional(),
+    }),
+  )
+  // Each change while a plan is open is one of them.
+  .max(500);

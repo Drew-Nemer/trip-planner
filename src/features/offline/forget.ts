@@ -1,5 +1,5 @@
 import { forgetSpaces, WAYS_BACK } from "@/components/resume-link";
-import { outboxesWaiting, sendOutboxes } from "./outboxes";
+import { outboxesWaiting, sendOutboxes, staysWaiting } from "./outboxes";
 import { householdsWithTicks, sendTicks, ticksAt, ticksOf } from "./tick-store";
 import { waitingIn } from "./ticks";
 
@@ -9,6 +9,16 @@ const SEND_MS = 6000;
 const WORKER_MS = 3000;
 
 const after = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** The households with ticks the app never got. */
+const unsentTicks = () =>
+  householdsWithTicks().filter(
+    (spaceKey) => waitingIn(ticksOf(spaceKey)).length > 0,
+  );
+
+/** Whether something made on this phone still has to be sent. */
+export const isAnythingWaiting = () =>
+  unsentTicks().length > 0 || outboxesWaiting().length > 0;
 
 /** The ticks and taps still waiting here go to the app first, if they can. */
 export const sendWhatWaits = () =>
@@ -31,11 +41,9 @@ const whatStays = (names: string[]) => [
   ...names.filter((name) => name.startsWith("reminders:")),
   ...WAYS_BACK,
   // Ticks the app never got. They name nothing, and go out once these trips
-  // are opened here again.
-  ...householdsWithTicks()
-    .filter((spaceKey) => waitingIn(ticksOf(spaceKey)).length > 0)
-    .map(ticksAt),
-  ...outboxesWaiting().map(({ storedAt }) => storedAt),
+  // are opened here again. A new name for a thing does, so it doesn't stay.
+  ...unsentTicks().map(ticksAt),
+  ...staysWaiting(),
 ];
 
 /**

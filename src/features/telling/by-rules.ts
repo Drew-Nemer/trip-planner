@@ -26,7 +26,9 @@ import { ALL_OF_IT, EXCEPT, isPlainlyAll } from "./all-of-it";
 import { asAllPacked } from "./done-packing";
 import { moreIn } from "./how-many";
 import type { Meaning, Meant } from "./meant";
+import { hasSomeOut } from "./not-packed";
 import { mostlyThings, onlyThings } from "./only-things";
+import { inPlainWords } from "./plain-words";
 import { askOf, isPlainlyAsked } from "./questions";
 import { partRunOn } from "./run-on";
 import {
@@ -65,6 +67,7 @@ import {
   plansInClothes,
   saysWhatFor,
   WORN,
+  wornTogether,
 } from "./worn-words";
 
 /** Between sentences, and where "then" starts the next thing. */
@@ -237,6 +240,10 @@ const ASKINGS: Asking[] = [
       `(?:need|have|want|got|going|remember|don't (?:let me )?forget|do not forget|make sure|remind me)(?: me)? (?:to )?(?:pack (?!up\\b|${BAGS})|bring )(.+?)(?: in(?:to)? ${OUR} (.+))?`,
     ),
     (things, bag) => [packs(things, bag)],
+  ],
+  [
+    new RegExp(`^pack(?:ing)? (${ALL_OF_IT})${EXCEPT} (.+)$`, "i"),
+    (all, but) => [packs(without(all, but))],
   ],
   [
     on(
@@ -446,11 +453,12 @@ const ASKINGS: Asking[] = [
     (what, to) => [{ do: "change", what, to }],
   ],
   [
-    /^(?:move|push|shift|bump|slide|make(?! (?:(?:my|our|the) )?way\b)) (.+?)(?: (?:back|out))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: later)?)$/i,
+    /^(?:move|push|shift|bump|slide|make(?! (?:(?:my|our|the) )?way\b)) (?!.* (?:up|forward) (?:by )?(?:an?|half|\d+|two|three)\b)(.+?)(?: (?:back|out))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: later)?)$/i,
     (what, by) => [
       { do: "change", what, to: / later$/i.test(by) ? by : `${by} later` },
     ],
   ],
+  // "Move the spa up an hour" is an hour earlier.
   [
     /^(?:move|push|shift|bump|slide|make) (.+?)(?: (?:up|forward))? (?:by )?((?:an?|half an?|\d+|two|three)(?: and a half)? (?:hours?|minutes?|mins?|days?)(?: earlier| sooner)?)$/i,
     (what, by) => [
@@ -646,6 +654,18 @@ function signsIn(part: string, around: Around) {
 const saysWhen = (signs: ReturnType<typeof signsIn>) =>
   signs.hour || signs.day || signs.part;
 
+const HOUR = "(?:\\d{1,2}(?::\\d\\d)?(?:\\s?[ap]\\.?m\\b\\.?)?|noon|midnight)";
+const ONLY_HOUR = new RegExp(
+  `^(?=.*(?:[ap]\\.?m|:|noon|midnight)|(?:at|around|by|from) )(?:(?:at|around|by|from) )?${HOUR}(?:\\s?(?:-|–|to|until|till)\\s?${HOUR})?$`,
+  "i",
+);
+/** "Saturday 10 am": a day, an hour or both, and not what happens then. */
+function isOnlyWhen(part: string, around: Around): boolean {
+  const { rest, day, part: of, outside } = readDay(part, around);
+  const left = (outside ? part.replace(outside, "") : rest).trim();
+  return left ? ONLY_HOUR.test(left) : Boolean(day || of || outside);
+}
+
 /** "Friday to Sunday" is when they stay at what stands beside it. */
 function isOnlyFromTo(part: string, around: Around): boolean {
   const found = readFromTo(part, around);
@@ -658,6 +678,8 @@ function belongs(
   joint: string,
   part: string,
   around: Around,
+  /** "Saturday 10 am, sledding, noon, lunch" says when before each. */
+  isWhenFirst: boolean,
 ): boolean {
   const now = signsIn(part, around);
   if (wornIn(before)) {
@@ -666,6 +688,12 @@ function belongs(
   }
   if (isList(before)) return !now.hour && !now.startsWithDay;
   if (before.may && before.may[0].do !== "todo") return false;
+  // "Sleigh ride, Saturday 10 am": a phone puts a comma before the day.
+  if (joint.includes(",") && isOnlyWhen(part, around)) {
+    const was = signsIn(before.said, around);
+    if (isWhenFirst || isOnlyWhen(before.said, around)) return false;
+    return !(now.hour && was.hour) && !(now.day && was.day);
+  }
   if (ONLY_NIGHTS.test(part)) return true;
   if (isOnlyFromTo(before.said, around)) return !now.day;
   const was = signsIn(before.said, around);
@@ -781,6 +809,8 @@ function clausesOf(
   before: Clause | undefined,
 ): Clause[] {
   const pieces = holdAddress(sentence).split(PARTS);
+  const isWhenFirst =
+    isOnlyWhen(pieces[0], around) && signsIn(pieces[0], around).hour;
   const clauses: Clause[] = [];
   let joint = "";
   let isTakenBack = false;
@@ -840,7 +870,11 @@ function clausesOf(
     ) {
       // "Dinner at 7, red dress."
       clauses.push({ said: part, may: asked(`wearing ${part}`) });
-    } else if (last && !may && belongs(last, joint, part, around)) {
+    } else if (
+      last &&
+      !may &&
+      belongs(last, joint, part, around, isWhenFirst)
+    ) {
       const worn = wornIn(last);
       if (worn) {
         // "To dinner, and gold heels": they are worn, and no part of dinner.
@@ -944,15 +978,20 @@ function hourOfIt(sentence: string, last: Meant | undefined): Meaning[] | null {
   return [{ do: "change", what: "that", to: when }];
 }
 
+/** "Packed the kite and the wig stays out": which is which, no rule can tell. */
+const withoutMixedUp = (one: Meant): Meant =>
+  one.may.some((read) => "things" in read && hasSomeOut(read.things ?? ""))
+    ? { ...one, may: [] }
+    : one;
+
 /** Each thing that was told, in the order it was said. */
 export function readTold(text: string, around: Around): Meant[] {
   const told: Meant[] = [];
   /** The day that was said last. After a change it is that plan's own. */
   let near: string | undefined;
+  const { plain } = inPlainWords(text);
   const spoken = heardRight(
-    plainTimes(
-      inOrder(asCorrected(withItsBag(withItsPerson(asAllPacked(text))))),
-    ),
+    plainTimes(inOrder(asCorrected(withItsBag(withItsPerson(plain))))),
   );
   const sentences = spoken
     .replace(EXCEPT_ALONE, "$1 ")
@@ -975,7 +1014,9 @@ export function readTold(text: string, around: Around): Meant[] {
     }
     const theirs = sentence.replace(/\s*\?+$/, "");
     const bagged = allBut(theirs) ?? intoABag(theirs);
-    const dressed = bagged ? null : (dressedFor(theirs) ?? pieceFor(theirs));
+    const dressed = bagged
+      ? null
+      : (wornTogether(theirs) ?? dressedFor(theirs) ?? pieceFor(theirs));
     const all = bagged ? [bagged] : dressed ? asked(dressed) : null;
     if (all) {
       told.push({ said: theirs, may: all });
@@ -1112,12 +1153,14 @@ export function readTold(text: string, around: Around): Meant[] {
       });
     }
   }
-  return withWhatOneIs(told);
+  return withWhatOneIs(told.map(withoutMixedUp));
 }
 
 /** "Black dress and heels to dinner" is what is worn, unless it is to pack. */
 export function inFullFor(into: "plan" | "pack" | "look", text: string) {
   const line = text.trim();
+  // "Take off X and put on Y" says all of it by itself.
+  if (inPlainWords(line).turns.length > 0) return text;
   const isLook =
     into === "look"
       ? wornElsewhere(line)
@@ -1231,6 +1274,12 @@ const LONG_NAME = 5;
 /** "Have breakfast in jeans", "pack a brush and get chargers": things done. */
 const TELLS_DOING =
   /^(?:have|having|return|get(?:ting)? (?:ready|dressed)|go (?:to )?\w+ing|do (?:my |her )?(?:hair|make-?up|nails))\b|\band (?:get|do|take|put|bring|wear)\b|\bwear(?:ing)? \S/i;
+/** "Finish packing and head out at 9", which no outfit is called. */
+const DOES_AT =
+  /^(?:finish|start|stop)(?:ing)? packing\b|^(?:(?:please|then|and|so|we|i)\s+)*(?:finish|head|leave|go|get|meet|drive|pack|start|pick|check|wake|eat|have|do|take|call|shower|stop|be|need to|have to)\b.*(?:\b(?:at|by|around) (?:\d|noon|midnight)|\d\s?[ap]\.?m\b)/i;
+/** "Pack all the sweaters", which are on the list. */
+const PACKS_ALL =
+  /^(?:(?:please|now|just)\s+)*pack(?:ing)? (?:everything|all|both)\b/i;
 const WHEN =
   "(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|morning|afternoon|evening|night|breakfast|brunch|lunch|dinner)(?:'s)?";
 const ONLY_WHEN = new RegExp(`^(?:the )?${WHEN}(?: ${WHEN})*(?:$|:)`, "i");
@@ -1277,7 +1326,7 @@ const NAMES_WHEN = new RegExp(`\\b${WHEN}\\b`, "i");
  * packed, or what is to be changed about a piece.
  */
 function isSaidOfClothes(text: string, told: Meant[]): boolean {
-  if (asAllPacked(text) !== text) return true;
+  if (asAllPacked(text) !== text || DOES_AT.test(text)) return true;
   const isDone = (one: Meaning) =>
     /^(?:wear|restyle|change)$/.test(one.do) ||
     (one.do === "pack" && (one.isPacked !== undefined || Boolean(one.bag)));
@@ -1313,11 +1362,14 @@ export function isTelling(
   if (into !== "look" && inOrder(text) !== text.trim()) return true;
   // "Done packing, except my hat" is no thing with a long name.
   if (into !== "look" && asAllPacked(text) !== text) return true;
+  // "Leave the hat out for the morning", "swap the hat and the beret".
+  if (inPlainWords(text).turns.length > 0) return true;
   // "Black boots, 3 sweaters" is what the line for things is for.
   // But "the dress with heels and a scarf for dinner" is a look for it.
   if (into === "pack" && isToWear(text, around)) return true;
   // "A round brush to the suitcase" says where it goes.
   if (into === "pack" && INTO_BAG.test(text)) return true;
+  if (into === "pack" && PACKS_ALL.test(text)) return true;
   if (into === "plan" && pieceFor(text)) return true;
   // Typed as a plan it would be called "Bought tickets".
   if (into === "plan" && hasTickets(text)) return true;
@@ -1351,9 +1403,14 @@ export function leavesDayOpen(text: string, around: Around): boolean {
   return days.slice(0, 2).every((near) => {
     const on = { ...around, near };
     // After "move the spa to 2" it is the day of the spa.
+    // After "the boots for skating" it is the day of the skating.
     const first = readTold(text, on)
       .flatMap(({ may }) => may.slice(0, 1))
-      .find((one) => /^(?:plan|change|book|reach)$/.test(one.do));
+      .find(
+        (one) =>
+          /^(?:plan|change|book|reach)$/.test(one.do) ||
+          (one.do === "wear" && one.plan),
+      );
     if (first?.do !== "plan") return false;
     const from = { ...on, near: first?.near ?? near };
     return readDay(first.line, from).day === null && from.near === near;
@@ -1397,3 +1454,19 @@ export const isInOwnWords = (text: string) =>
   MINE.test(text.replace(/[’‘]/g, "'")) &&
   !LETTER.test(text) &&
   text.trim().split(/\n+/).length <= LINES;
+
+/** Stands in no sentence about one's own trip. */
+const ONLY_IN_LETTERS =
+  /\b(?:dear|unsubscribe|receipt|invoice|e-?ticket)\b|\bthank(?:s| you) for (?:your|booking|choosing|staying)\b|https?:|\S@\S/i;
+/** Stands in one now and then, but not in that many lines. */
+const IN_BOOKINGS =
+  /\b(?:confirmation|reservation|booking|itinerary|total)\b|[$€£] ?\d/i;
+
+/**
+ * True for a letter or a booking that was copied whole. Such a text is read
+ * on the phone and by the rules, and never goes to the model.
+ */
+export const isLetter = (text: string) =>
+  ONLY_IN_LETTERS.test(text) ||
+  (text.trim().split(/\n+/).length > LINES &&
+    (LETTER.test(text) || IN_BOOKINGS.test(text)));

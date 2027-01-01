@@ -19,7 +19,7 @@ export type Kept = {
 };
 
 /** Each household's own, so that one never sees what was typed in another. */
-function nameOf(part: string): string {
+export function nameOf(part: string): string {
   const [, spaceKey = ""] = /^\/s\/([^/]+)/.exec(location.pathname) ?? [];
   return `${PREFIX}${spaceKey}-${part}`;
 }

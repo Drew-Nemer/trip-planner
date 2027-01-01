@@ -1,13 +1,10 @@
 "use client";
 
-import { addedWords } from "@/features/add-plan/words";
+import type { PlanChange } from "@/features/itinerary/change-plan";
 import { LOOSE_TIMES, partOfDay } from "@/features/itinerary/loose-time";
-import { usePlanRun } from "@/features/itinerary/plan-notice";
 import type { Activity } from "@/lib/database.types";
 import { formatWeekday } from "@/lib/dates";
-import { placePlan, putBack } from "./actions";
 import { PartsOfDay } from "./parts-of-day";
-import { whereOf } from "./place";
 
 /** The night's stay and a booking are where they are. */
 export const canLeaveItsTime = ({
@@ -18,41 +15,33 @@ export const canLeaveItsTime = ({
 
 /**
  * For the opened plan: a part of the day in place of a time. It does by tap
- * and keyboard what dragging does on the days.
+ * and keyboard what dragging does on the days. Like a day or a time it is
+ * marked at once, and Done goes back: one that went back by itself took Done
+ * away from under the finger (TST-7 run 8, finding 23).
  */
 export function LooseTimes({
   plan,
-  spaceKey,
-  day,
-  onDone,
+  onChange,
 }: {
   plan: Activity;
-  spaceKey: string;
-  /** The day picked for it, which may be another than it is on. */
-  day: string;
-  onDone: () => void;
+  onChange: (change: PlanChange) => void;
 }) {
-  const run = usePlanRun();
   if (!canLeaveItsTime(plan)) return null;
   // One put between two others stands for the part the days show it in.
   const words = partOfDay(plan);
   const part = LOOSE_TIMES.find(({ label }) => label === words);
   return (
     <PartsOfDay
-      label={`Without a set time on ${formatWeekday(day)}`}
-      current={
-        plan.start_time || plan.day !== day ? undefined : (part?.at ?? null)
+      label={`Without a set time on ${formatWeekday(plan.day)}`}
+      current={plan.start_time ? undefined : (part?.at ?? null)}
+      onPick={(at) =>
+        onChange({
+          start_time: null,
+          place_at: at,
+          // Once it has a place it is a plan, no longer a maybe.
+          ...(plan.status === "idea" && { status: "planned" }),
+        })
       }
-      onPick={(at) => {
-        const part = LOOSE_TIMES.find((one) => one.at === at);
-        const when = part ? { part: part.key } : null;
-        onDone();
-        run(
-          addedWords({ ...plan, day, when }),
-          () => placePlan(spaceKey, plan.id, { to: "part", day, at }),
-          () => putBack(spaceKey, plan.trip_id, [whereOf(plan)]),
-        );
-      }}
     />
   );
 }

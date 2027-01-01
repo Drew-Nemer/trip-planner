@@ -184,6 +184,16 @@ export function bagKind(bag: Pick<Bag, "kind">) {
   return BAG_KINDS[readKind(bag.kind)];
 }
 
+const KIND_NAMES = new Set(
+  Object.values(BAG_KINDS).map(({ label }) => label.toLowerCase()),
+);
+
+/** A bag in a sentence: "the suitcase", or the name someone gave it. */
+export function bagInWords({ name }: Pick<Bag, "name">): string {
+  const lower = name.trim().toLowerCase();
+  return KIND_NAMES.has(lower) ? `the ${lower}` : name;
+}
+
 /** What a new one is made in, so that a few of them can be told apart. */
 const NEW_COLORS: Partial<Record<BagKind, (BagColor | null)[]>> = {
   cube: ["blue", "rose", "teal", "olive", "plum", "grey", "brown", "black"],

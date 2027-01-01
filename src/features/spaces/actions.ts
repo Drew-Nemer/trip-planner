@@ -11,7 +11,7 @@ import {
   HAIR_STYLES,
 } from "@/features/outfits/croquis/croquis";
 import { locateTrip } from "@/features/travel/locate-trip";
-import { db, unwrap } from "@/lib/db";
+import { db, unwrap, unwrapRow } from "@/lib/db";
 import {
   type ActionResult,
   blankable,
@@ -56,7 +56,7 @@ export async function addPerson(
 ): Promise<ActionResult> {
   const parsed = parseForm(z.object({ name: text(40) }), formData);
   if ("failure" in parsed) return parsed.failure;
-  await insertPerson(spaceKey, parsed.data.name);
+  await insertPerson(spaceKey, parsed.data.name, parsed.as);
   refresh();
   return ok;
 }
@@ -81,11 +81,13 @@ export async function setAvatar(
   personId: string,
   avatar: unknown,
 ) {
-  unwrap(
+  unwrapRow(
     await db(spaceKey)
       .from("people")
       .update({ avatar: figure.parse(avatar) })
-      .eq("id", id.parse(personId)),
+      .eq("id", id.parse(personId))
+      .select("id")
+      .single(),
   );
   refresh();
 }

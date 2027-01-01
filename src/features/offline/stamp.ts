@@ -32,6 +32,18 @@ const COPY_MS = 60 * 60_000;
 export const readAt = (copy: Date | null, now: number) =>
   copy && now - copy.getTime() > COPY_MS ? copy.getTime() : now;
 
+/** What to ask again after, the first time and at most. */
+const REST_MS = 10_000;
+const MOST_REST_MS = 60_000;
+
+/**
+ * How long to leave the app alone once it gave no answer this many times in a
+ * row. The phone stops waiting after a while, but the app goes on working on
+ * every question, so asking on and on keeps a slow one slow.
+ */
+export const restAfter = (misses: number) =>
+  Math.min(REST_MS * 2 ** (misses - 1), MOST_REST_MS);
+
 /** Whether what is on screen has to be read again. */
 export function isBehind(
   screen: { stamp: string | null; at: number },

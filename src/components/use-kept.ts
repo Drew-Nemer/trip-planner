@@ -99,12 +99,31 @@ type Back = { says: string; open?: () => void };
 /** As much of a long line as a notice has room for. */
 const MOST_SAID = 40;
 
+/** Her words in a notice. What was tapped, not typed, has none. */
+export function quoted(words: string, unsaid = "That"): string {
+  const said = words.trim();
+  if (!said) return unsaid;
+  return `“${said.length > MOST_SAID ? `${said.slice(0, MOST_SAID).trim()}…` : said}”`;
+}
+
+/** Says that something may not be saved, with what opens it again. */
+export const sayUnsure = (
+  what: string,
+  open?: () => void,
+  again = "add it again",
+) =>
+  toast(`${what} may not be saved. Look before you ${again}.`, {
+    tone: "problem",
+    action: open && { label: "Go on", onClick: open },
+    duration: TOAST_WITH_ACTION_MS,
+  });
+
 /**
  * Sends what a line says, which is emptied right away. The words are held on
  * this phone until they are saved, so they are not lost with an app that is
  * closed while a slow line still gives no answer. What did not save goes back
- * in the line at once, and what never got an answer when the line is next
- * here, with a notice: it may have been saved after all.
+ * in the line at once, with a notice if that is closed, and what never got an
+ * answer when the line is next here: it may have been saved after all.
  *
  * `bringBack` puts words in the line. While it holds others it returns null,
  * and they come after the next save.
@@ -127,16 +146,7 @@ export function useSending(
   const takeUp = useCallback(() => {
     const back = takeSent(part, (words) => latest.current(words));
     if (!back) return;
-    const { says, open } = back;
-    const words =
-      says.length > MOST_SAID ? `${says.slice(0, MOST_SAID).trim()}…` : says;
-    notice.current = toast(
-      `“${words}” may not be saved. Look before you add it again.`,
-      {
-        action: open && { label: "Go on", onClick: open },
-        duration: TOAST_WITH_ACTION_MS,
-      },
-    );
+    notice.current = sayUnsure(quoted(back.says), back.open);
   }, [part]);
   useEffect(takeUp, [takeUp]);
 
@@ -166,8 +176,13 @@ export function useSending(
         held.drop();
         throw move;
       }
-      if ((bringAllBack ?? latest.current)(words)) held.drop();
-      else held.leave();
+      const back = bringAllBack?.() ?? latest.current(words);
+      if (!back) held.leave();
+      else {
+        held.drop();
+        // Its line is closed, so nobody sees that the words are back in it.
+        if (back.open) notice.current = sayUnsure(quoted(back.says), back.open);
+      }
       return false;
     },
     [part, takeUp],

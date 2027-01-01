@@ -230,6 +230,11 @@ export type PackingItem = {
   /** Got on the trip: only on the list for going home. */
   home_only: boolean;
   created_at: string;
+  /**
+   * Not saved: they have it on when they leave, so nobody packs it. Read
+   * through `isToPack`. `listPackingItems` says it, from the outfits.
+   */
+  wearing?: true;
 };
 
 /** A bag the household owns. It lives on between trips. */
@@ -429,13 +434,17 @@ export type PlanPhoto = {
   left_at: string | null;
 };
 
+/** What was said about a plan before it was deleted, such as "We're here". */
+export type SaidThen = Pick<LeavingTick, "leave_on" | "step" | "created_at">;
+
 /** A plan that was deleted, and everything it needs to come back. */
 export type DeletedPlan = {
   /** The id the plan had, and gets again. */
   id: string;
   space_id: string;
   trip_id: string;
-  plan: Omit<Activity, "space_id">;
+  /** What was said about it is in here too, when there was any. */
+  plan: Omit<Activity, "space_id"> & { said?: SaidThen[] };
   /** The outfits that were picked for it. */
   outfits: string[];
   deleted_at: string;

@@ -5,19 +5,29 @@ import { z } from "zod";
 import { db, unwrap, unwrapRow } from "@/lib/db";
 import { id, text } from "@/lib/forms";
 
-/** Renames a person. Their things and looks stay theirs. */
+/**
+ * Renames a person. Their things and looks stay theirs. Returns their name as
+ * it is now: another one when somebody else renamed them since `was`, or null
+ * when they were taken out.
+ */
 export async function renamePerson(
   spaceKey: string,
   personId: string,
   name: string,
-) {
-  unwrap(
-    await db(spaceKey)
-      .from("people")
-      .update({ name: text(40).parse(name) })
-      .eq("id", id.parse(personId)),
-  );
+  /** The name as it was when the typing began. */
+  was?: string,
+): Promise<string | null> {
+  const people = () => db(spaceKey).from("people");
+  let change = people()
+    .update({ name: text(40).parse(name) })
+    .eq("id", id.parse(personId));
+  if (was !== undefined) change = change.eq("name", text(40).parse(was));
+  const [renamed] = unwrap(await change.select("name"));
+  const [person] = renamed
+    ? [renamed]
+    : unwrap(await people().select("name").eq("id", personId));
   refresh();
+  return person?.name ?? null;
 }
 
 const details = z

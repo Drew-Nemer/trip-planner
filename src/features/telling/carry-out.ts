@@ -32,6 +32,7 @@ import { nameKey } from "@/features/packing/words";
 import { addTodo, deleteTodo } from "@/features/todos/actions";
 import { getTrip } from "@/features/trips/queries";
 import { db, unwrap } from "@/lib/db";
+import { type PutBack, staysIn } from "@/lib/stays";
 import type { Deed, Groups, SentDeed, ToWear } from "./deeds";
 
 type On = { spaceKey: string; tripId: string };
@@ -146,13 +147,19 @@ const CARRY: {
     undo: ({ spaceKey, tripId }, was) => takeBack(spaceKey, tripId, was),
   },
   change: {
-    save: async ({ spaceKey }, { id, change }) => {
-      const changed = await changePlan(spaceKey, id, change);
+    save: async ({ spaceKey }, { id, change, noteWas }) => {
+      const changed = await changePlan(
+        spaceKey,
+        id,
+        change,
+        undefined,
+        noteWas,
+      );
       if (!changed.ok) throw new Refused(changed.error);
       return changed.before;
     },
     undo: async ({ spaceKey }, was) => {
-      if (was.length > 0) await putBackPlans(spaceKey, was);
+      if (was.length > 0) return putBackPlans(spaceKey, was);
     },
   },
   drop: {
@@ -295,8 +302,12 @@ const undo = <One extends Do>(on: On, done: { do: One; was: Was[One] }) =>
   CARRY[done.do].undo(on, done.was);
 
 /** Takes everything back, the last first. */
-export async function undoAll(on: On, done: DoneDeed[]) {
-  for (const one of [...done].reverse()) await undo(on, one);
+export async function undoAll(on: On, done: DoneDeed[]): Promise<PutBack> {
+  const stays: (string | null)[] = [];
+  for (const one of [...done].reverse()) {
+    stays.push(staysIn(await undo(on, one)));
+  }
+  return { stays: stays.filter(Boolean).join(". ") || null };
 }
 
 /**

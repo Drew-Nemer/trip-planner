@@ -10,8 +10,8 @@ import styles from "./room.module.css";
 
 /**
  * A bag standing on the bed in its own color, with its name, how much is in
- * it and whose it is. A tap opens it, or answers "Which bag?" while that is
- * asked.
+ * it and whose it is. A tap shows what is in it, or answers "Which bag?" while
+ * that is asked.
  */
 export function StandingBag({
   bag,
@@ -22,6 +22,7 @@ export function StandingBag({
   height,
   aimed = false,
   movable = false,
+  look,
   onClick,
 }: {
   bag: Bag;
@@ -37,6 +38,11 @@ export function StandingBag({
   aimed?: boolean;
   /** It can be carried into another bag. */
   movable?: boolean;
+  /**
+   * Where a tap shows what is in it on the same page: whether it does so now,
+   * or is set aside while another one does.
+   */
+  look?: "open" | "closed" | "aside";
   onClick: () => void;
 }) {
   const { asking, answer } = usePacking();
@@ -52,7 +58,10 @@ export function StandingBag({
     // Where packed things fly to: `flyIntoBag`.
     "data-bag": "",
     "data-tour": "bag",
-    "data-aimed": aimed ? "" : undefined,
+    "data-aimed": aimed || look === "open" ? "" : undefined,
+    "data-aside": look === "aside" ? "" : undefined,
+    // While it answers a question, a tap opens nothing.
+    "aria-expanded": look && !asking ? look === "open" : undefined,
     className: styles.standingBag,
     "aria-label": [bag.name, owner, inside].filter(Boolean).join(", "),
   };

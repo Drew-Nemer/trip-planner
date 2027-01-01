@@ -14,6 +14,7 @@ import { PANEL_TITLE } from "@/components/kit/small-panel";
 import { dismissToast, toast } from "@/components/kit/toast-store";
 import { useFieldInSight } from "@/features/add-plan/field-in-sight";
 import { useAboveKeyboard } from "@/features/add-plan/use-keyboard";
+import { areaUnder } from "@/features/navigation/area-under";
 import { watchTyping } from "./unsaved";
 import { useKeysFirst } from "./use-keys-first";
 import { hasClosed, useModal } from "./use-modal";
@@ -119,7 +120,7 @@ export function Sheet({
 
 /**
  * The panel itself. It stands on a phone's keyboard while that is up, so what
- * is typed in and the button that saves stay in sight.
+ * is typed in, the button that saves and the cross stay in sight.
  *
  * With `usePanel` it keeps what was typed when it closes. Without it, it is
  * open for as long as it is rendered, for a screen where many things open the
@@ -187,11 +188,17 @@ export function SheetPanel({
       onClick={(event) => {
         // A click on the dialog element itself is a click on the backdrop.
         if (event.target !== dialog.current || keys.wereUp()) return;
+        const area = areaUnder(event);
         leave();
+        // Not while it asks about what was typed.
+        if (!event.currentTarget.open) area?.click();
       }}
     >
       <div className="p-5 sm:p-6">
-        <header className="mb-4 flex items-center justify-between gap-4">
+        <header
+          data-stays
+          className="mb-4 flex items-center justify-between gap-4"
+        >
           <h2 id={name} className={PANEL_TITLE}>
             {title}
           </h2>

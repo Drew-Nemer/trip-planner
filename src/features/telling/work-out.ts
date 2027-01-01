@@ -7,7 +7,7 @@ import { toMinutes } from "@/features/itinerary/slots";
 import { nameKey } from "@/features/packing/words";
 import { readTodo } from "@/features/todos/read-todo";
 import type { Activity } from "@/lib/database.types";
-import { allOfIt, isAllOfIt, isLeftOut } from "./all-of-it";
+import { allOfIt, isAllOfIt, isLeftOut, thingsNamedIn } from "./all-of-it";
 import { plansCalled } from "./called";
 import {
   type Beside,
@@ -20,11 +20,12 @@ import {
   why,
 } from "./facts";
 import type { Meaning, Meant } from "./meant";
+import { asOfOne } from "./of-one";
 import type { Heard, Step, Told, Unread } from "./steps";
 import { byWearer, wear } from "./told-looks";
 import { restyle } from "./told-pieces";
 import { book, change, drop, plan } from "./told-plans";
-import { asItIs, get, leave, pack, unpack } from "./told-things";
+import { AS_IT_IS, asItIs, get, leave, pack, unpack } from "./told-things";
 
 /** "We're here" long before a plan starts is not about that plan. */
 const EARLY = 90;
@@ -103,6 +104,15 @@ const work = <Do extends Meaning["do"]>(
 
 type SoFar = NonNullable<Facts["soFar"]>;
 
+/** The plan something is worn to, where there is only one it can be. */
+function wornTo({ may }: Heard): SoFar["plan"] {
+  const plans = may.map((step) =>
+    step.do === "wear" && step.for && "plan" in step.for ? step.for.plan : null,
+  );
+  const [plan] = plans;
+  return plans.every((one) => one === plan) ? plan : null;
+}
+
 /** The plan that a row is about, if it is about one. */
 function planIn(row: Heard | undefined): SoFar["plan"] {
   const step = row?.may[0];
@@ -113,6 +123,8 @@ function planIn(row: Heard | undefined): SoFar["plan"] {
       return step.now;
     case "reach":
       return step.plan;
+    case "wear":
+      return row ? wornTo(row) : null;
     default:
       return null;
   }
@@ -212,11 +224,67 @@ function besideAll({ said, may, isQuestion }: Meant, facts: Facts): Beside[] {
     }
   });
 }
+/** "It" may be the last thing told, or else the plan she picked. */
+const hasIt = (before: Heard[]) =>
+  /^(?:plan|change)$/.test(before.at(-1)?.may[0]?.do ?? "");
+
+/** "It's at 3", of a plan that is at three. */
+const isAsItWas = ({ may: [step] }: Heard) =>
+  step?.do === "change" &&
+  JSON.stringify(step.was) === JSON.stringify(step.now);
+
+/**
+ * What is left out of "everything" may have a row of its own as well. Then that
+ * one stands, and nothing says of the others that they stay as they are.
+ */
+function onceOut(heard: Heard[], rest: Unread[], facts: Facts): Told {
+  const isAuto = (step: Step) => step.do === "tick" && step.isLeftOut === true;
+  const own = new Set(
+    heard
+      .flatMap(({ may }) => may)
+      .filter((step) => !isAuto(step))
+      .flatMap((step) =>
+        step.do === "place" ||
+        step.do === "leave" ||
+        (step.do === "tick" && !step.isPacked)
+          ? step.items
+          : [],
+      ),
+  );
+  const out = heard.flatMap(({ may: [step] }) =>
+    step.do === "tick" && step.isLeftOut ? step.items : [],
+  );
+  if (out.length === 0) return { heard, rest };
+  return {
+    heard: heard.flatMap((row): Heard[] => {
+      const [step] = row.may;
+      if (step.do !== "tick" || !step.isLeftOut) return [row];
+      const items = step.items.filter((item) => !own.has(item));
+      return items.length > 0 ? [{ ...row, may: [{ ...step, items }] }] : [];
+    }),
+    rest: rest.filter(
+      ({ said, why }) =>
+        why !== AS_IT_IS ||
+        !thingsNamedIn(said, facts.things).some((item) => out.includes(item)),
+    ),
+  };
+}
+
 /** Everything she said, held against the trip, in the order she said it. */
 export function workOut(told: Meant[], facts: Facts): Told {
+  const { about } = facts;
   const heard: Heard[] = [];
   const rest: Unread[] = [];
   let before: Heard[] = [];
+  /** What was said of the picked plan so far, or that plan as it is. */
+  const ofAbout = (said: string): Heard[] => {
+    if (!about) return [];
+    const row = heard.find(({ may: [step] }) =>
+      step?.do === "change" ? step.was.id === about.id : false,
+    );
+    const as: Step = { do: "change", was: about, now: about, change: {} };
+    return [row ?? { said, may: [as] }];
+  };
   let plan: SoFar["plan"] = null;
   const all = told.flatMap((one) => byWearer(one, facts));
   const hasAll = all.some(isAllOfIt);
@@ -257,9 +325,12 @@ export function workOut(told: Meant[], facts: Facts): Told {
         hasAll,
       },
     };
-    const worked: Worked[] = may.map((meaning) =>
-      work(meaning, said, known, before),
-    );
+    let was = about && !hasIt(before) ? ofAbout(said) : before;
+    const worked: Worked[] = may.map((meaning) => {
+      const ofIt = asOfOne(meaning, facts);
+      if (ofIt) was = ofAbout(said);
+      return work(ofIt ?? meaning, said, known, was);
+    });
     // "Only the scarf is still wet", beside "everything": it stays as it is.
     if (may.length === 0 && hasAll && isLeftOut(said, facts)) {
       worked.push(asItIs);
@@ -290,9 +361,15 @@ export function workOut(told: Meant[], facts: Facts): Told {
       done.flatMap((one) => one.rows.flatMap((row) => row.may)),
     );
     before = done.length > 1 ? [{ said, may: both }] : rows;
-    if (isInstead) heard.pop();
-    heard.push(...before);
+    const instead = isInstead ? heard.lastIndexOf(was[was.length - 1]) : -1;
+    if (instead >= 0) heard.splice(instead, 1);
+    if (about && before.every(isAsItWas)) {
+      rest.push({ said, why: "It says so already.", isSo: true });
+      before = [];
+      continue;
+    }
+    heard.splice(instead >= 0 ? instead : heard.length, 0, ...before);
     plan = planIn(before.at(-1)) ?? plan;
   }
-  return { heard, rest };
+  return onceOut(heard, rest, facts);
 }

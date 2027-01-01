@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { type BagKind, readKind } from "@/features/packing/bags";
+import { isToPack } from "@/features/packing/leg";
 import { standingHeight } from "@/features/packing/room/bag-picture";
 import { BagPicture } from "@/features/pictures/bag-picture";
 import { cn } from "@/lib/utils";
@@ -44,7 +45,8 @@ export function SmallBag({
   const [side, setSide] = useState<"left" | "top">("left");
   const small = useRef<HTMLButtonElement>(null);
   if (inLook.length === 0 || (bagOpen && wide === false)) return null;
-  const missing = inLook.filter((piece) => !piece.packed).length;
+  const missing = inLook.filter(isToPack).length;
+  const isWorn = inLook.some(({ wearing }) => wearing);
   const packed = inLook.filter(
     (piece) =>
       piece.packed &&
@@ -76,7 +78,7 @@ export function SmallBag({
           data-shut={missing === 0 ? "" : undefined}
           aria-label={
             missing === 0
-              ? `${name}, this whole outfit is in. Open it`
+              ? `${name}, ${isWorn ? "nothing of this outfit left to pack" : "this whole outfit is in"}. Open it`
               : `${name}, ${missing} of this outfit still to pack. Open it`
           }
           className={styles.case}

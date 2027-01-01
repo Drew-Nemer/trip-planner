@@ -32,7 +32,7 @@ import {
 } from "@/components/kit/small-panel";
 import { toast } from "@/components/kit/toast-store";
 import { saved } from "@/components/save-failed";
-import { undone } from "@/components/undone";
+import { sayPutBack, undone } from "@/components/undone";
 import { CroquisFigure } from "@/features/outfits/croquis/croquis-figure";
 import { PieceEditor, usePiece } from "@/features/outfits/croquis/piece-editor";
 import type { Restyled } from "@/features/outfits/croquis/restyle";
@@ -63,6 +63,7 @@ import {
   withFacts,
 } from "../details";
 import { keepBags } from "../kept-bags";
+import { keepName } from "../kept-names";
 import { inShort, usePacking } from "../selection";
 import { artFor } from "./thing-art";
 
@@ -127,7 +128,8 @@ export function ThingPanel({
       toast(words, {
         action: {
           label: "Undo",
-          onClick: () => undone(() => changeThing(spaceKey, item.id, before)),
+          onClick: () =>
+            undone(() => changeThing(spaceKey, item.id, before), sayPutBack),
         },
       });
     });
@@ -145,15 +147,11 @@ export function ThingPanel({
     toast(whereNow(called, into?.name, pocket), {
       action: {
         label: "Undo",
-        onClick: () =>
-          keepBags(spaceKey, tripId, [
-            {
-              id: item.id,
-              from: bagId,
-              bagId: item.bag_id,
-              pocket: item.pocket,
-            },
-          ]),
+        onClick: () => {
+          const back = { bagId: item.bag_id, pocket: item.pocket };
+          keepBags(spaceKey, tripId, [{ id: item.id, from: bagId, ...back }]);
+          sayPutBack();
+        },
       },
     });
   };
@@ -169,7 +167,7 @@ export function ThingPanel({
       toast(`${called} deleted`, {
         action: {
           label: "Undo",
-          onClick: () => undone(() => bringBack(spaceKey, whole)),
+          onClick: () => undone(() => bringBack(spaceKey, whole), sayPutBack),
         },
       });
     });
@@ -279,11 +277,10 @@ export function ThingPanel({
                 ownName={item.name}
                 max={120}
                 kept={typed}
-                onSave={async (name) =>
-                  // It always has a name: none typed leaves it as it was.
-                  !name.trim() ||
-                  saved(() => changeThing(spaceKey, item.id, { name }))
-                }
+                onSave={async (name) => {
+                  keepName(spaceKey, item, name);
+                  return true;
+                }}
               />
               {detailTags(item).length > 0 && (
                 <p className="as-typed text-[13px] leading-4 font-semibold text-muted-foreground">
@@ -382,7 +379,7 @@ export function ThingPanel({
                   undone(async () => {
                     await put(item.bag_id, item.pocket);
                     await added.undo();
-                  }),
+                  }, sayPutBack),
               },
             });
           }}
@@ -504,7 +501,7 @@ function ItsLook({
 /** What the thing shows while a change is being saved. */
 function shownAs(
   item: PackingItem,
-  { name, quantity, category, person_id, ...facts }: ThingChange,
+  { quantity, category, person_id, ...facts }: ThingChange,
 ): Partial<PackingItem> {
   return {
     ...(quantity !== undefined && { quantity: Number(quantity) }),

@@ -19,6 +19,18 @@ export function pullStart(
   return dy > Math.abs(dx) * (isOnRail ? 2 : 1) ? "pull" : "no";
 }
 
+/** A finger that taps may slip this far, so nothing moves before that. */
+export const SLIPS = 12;
+/** One that stays down longer is no tap. */
+const TAPS_MS = 500;
+
+/**
+ * Whether a finger that began to pull was only a tap that slipped. `most` is
+ * the furthest down it has been, and `ms` how long it was there.
+ */
+export const isSlip = (gone: { dx: number; most: number; ms: number }) =>
+  Math.hypot(gone.dx, gone.most) <= SLIPS && gone.ms <= TAPS_MS;
+
 /** This share of a panel closes it, however slowly, within these bounds. */
 const FAR = { share: 0.3, least: 64, most: 180 };
 /** So does a flick: this far, at this many pixels a millisecond. */

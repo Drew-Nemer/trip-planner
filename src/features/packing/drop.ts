@@ -7,6 +7,12 @@ export const OUT = "out";
 /** The shelf of things still to pack, beside an open bag. */
 export const SHELF = "shelf";
 
+/** The tray with what is in a bag: what is let go there goes in that bag. */
+const TRAY = "tray:";
+export const trayOf = (bagId: string) => TRAY + bagId;
+export const placeAt = (target: string) =>
+  target.startsWith(TRAY) ? target.slice(TRAY.length) : target;
+
 /** The kinds of thing in the hand: one still to pack, and one from the bag. */
 export const LEFT = "left";
 export const IN_BAG = "in";
